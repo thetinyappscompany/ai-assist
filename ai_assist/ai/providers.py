@@ -1,0 +1,254 @@
+# ai_assist/ai/providers.py
+# Multi-provider LLM client. One entrypoint (chat) speaking the OpenAI messages/tools
+# dialect; Anthropic is adapted to it. Provider + key come from AI Assist Settings
+# (site-wide platform key) unless the caller passes overrides.
+
+import json
+
+import frappe
+import requests
+
+OPENAI_COMPAT = {
+	"openai": {"base": "https://api.openai.com/v1", "model": "gpt-4o"},
+	"groq": {"base": "https://api.groq.com/openai/v1", "model": "llama-3.3-70b-versatile"},
+	"deepseek": {"base": "https://api.deepseek.com", "model": "deepseek-chat"},
+	"mistral": {"base": "https://api.mistral.ai/v1", "model": "mistral-large-latest"},
+	"qwen": {
+		"base": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+		"model": "qwen-plus",
+	},
+}
+
+VISION_MODELS = {
+	"openai": "gpt-4o",
+	"groq": "meta-llama/llama-4-scout-17b-16e-instruct",
+	"mistral": "pixtral-12b-2409",
+	"anthropic": "claude-sonnet-4-20250514",
+}
+
+TIMEOUT = 120
+
+
+def get_settings():
+	"""Resolved provider config: (provider, api_key, model, vision_model)."""
+	s = frappe.get_cached_doc("AI Assist Settings")
+	provider = (s.provider or "groq").lower()
+	api_key = s.get_password("api_key", raise_exception=False) or ""
+	model = (s.model or "").strip() or None
+	vision_model = (s.vision_model or "").strip() or None
+	return provider, api_key, model, vision_model
+
+
+class ProviderError(Exception):
+	pass
+
+
+def _post(url, headers, payload):
+	last = None
+	for attempt in range(3):
+		try:
+			r = requests.post(url, headers=headers, json=payload, timeout=TIMEOUT)
+			if r.status_code in (429, 500, 502, 503, 529):
+				last = f"HTTP {r.status_code}: {r.text[:200]}"
+				import time
+
+				time.sleep(1.5 * (attempt + 1))
+				continue
+			if r.status_code >= 400:
+				raise ProviderError(f"HTTP {r.status_code}: {r.text[:300]}")
+			return r.json()
+		except requests.RequestException as e:
+			last = str(e)
+			import time
+
+			time.sleep(1.5 * (attempt + 1))
+	raise ProviderError(last or "provider unreachable")
+
+
+def chat(messages, system=None, tools=None, provider=None, api_key=None, model=None, max_tokens=4096):
+	"""One completion turn.
+
+	messages: OpenAI-style [{role, content, tool_calls?, tool_call_id?}, ...]
+	tools:    OpenAI-style [{type:"function", function:{name, description, parameters}}]
+	Returns {"text": str, "tool_calls": [{"id","name","arguments"(dict)}], "raw_message": dict}
+	"""
+	if not provider or not api_key:
+		p, k, m, _ = get_settings()
+		provider = provider or p
+		api_key = api_key or k
+		model = model or m
+	if not api_key:
+		raise ProviderError("No AI key configured — set one in AI Assist Settings.")
+
+	provider = provider.lower()
+	if provider == "anthropic":
+		return _chat_anthropic(messages, system, tools, api_key, model, max_tokens)
+	if provider == "gemini":
+		# Served through Google's OpenAI-compatible endpoint to keep one code path.
+		conf = {"base": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-2.0-flash"}
+		return _chat_openai(messages, system, tools, api_key, model or conf["model"], conf["base"], max_tokens)
+	conf = OPENAI_COMPAT.get(provider)
+	if not conf:
+		raise ProviderError(f"Unknown provider: {provider}")
+	return _chat_openai(messages, system, tools, api_key, model or conf["model"], conf["base"], max_tokens)
+
+
+def _chat_openai(messages, system, tools, api_key, model, base, max_tokens):
+	msgs = ([{"role": "system", "content": system}] if system else []) + messages
+	payload = {"model": model, "messages": msgs, "max_tokens": max_tokens}
+	if tools:
+		payload["tools"] = tools
+	data = _post(
+		f"{base}/chat/completions",
+		{"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+		payload,
+	)
+	choice = (data.get("choices") or [{}])[0]
+	msg = choice.get("message") or {}
+	calls = []
+	for tc in msg.get("tool_calls") or []:
+		fn = tc.get("function") or {}
+		try:
+			args = json.loads(fn.get("arguments") or "{}")
+		except Exception:
+			args = {}
+		calls.append({"id": tc.get("id"), "name": fn.get("name"), "arguments": args})
+	return {"text": msg.get("content") or "", "tool_calls": calls, "raw_message": msg}
+
+
+def _chat_anthropic(messages, system, tools, api_key, model, max_tokens):
+	# Adapt OpenAI-dialect history to Anthropic content blocks.
+	amsgs = []
+	for m in messages:
+		role = m.get("role")
+		if role == "tool":
+			amsgs.append(
+				{
+					"role": "user",
+					"content": [
+						{
+							"type": "tool_result",
+							"tool_use_id": m.get("tool_call_id"),
+							"content": str(m.get("content") or ""),
+						}
+					],
+				}
+			)
+		elif role == "assistant" and m.get("tool_calls"):
+			blocks = []
+			if m.get("content"):
+				blocks.append({"type": "text", "text": m["content"]})
+			for tc in m["tool_calls"]:
+				fn = tc.get("function") or {}
+				try:
+					args = json.loads(fn.get("arguments") or "{}")
+				except Exception:
+					args = {}
+				blocks.append(
+					{"type": "tool_use", "id": tc.get("id"), "name": fn.get("name"), "input": args}
+				)
+			amsgs.append({"role": "assistant", "content": blocks})
+		else:
+			amsgs.append({"role": role, "content": m.get("content") or ""})
+
+	payload = {
+		"model": model or "claude-sonnet-4-20250514",
+		"max_tokens": max_tokens,
+		"messages": amsgs,
+	}
+	if system:
+		payload["system"] = system
+	if tools:
+		payload["tools"] = [
+			{
+				"name": t["function"]["name"],
+				"description": t["function"].get("description", ""),
+				"input_schema": t["function"].get("parameters", {"type": "object"}),
+			}
+			for t in tools
+		]
+	data = _post(
+		"https://api.anthropic.com/v1/messages",
+		{"x-api-key": api_key, "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
+		payload,
+	)
+	text, calls = "", []
+	for block in data.get("content") or []:
+		if block.get("type") == "text":
+			text += block.get("text") or ""
+		elif block.get("type") == "tool_use":
+			calls.append({"id": block.get("id"), "name": block.get("name"), "arguments": block.get("input") or {}})
+	# raw_message in OpenAI dialect so the agent loop stays provider-agnostic
+	raw = {"role": "assistant", "content": text or None}
+	if calls:
+		raw["tool_calls"] = [
+			{
+				"id": c["id"],
+				"type": "function",
+				"function": {"name": c["name"], "arguments": json.dumps(c["arguments"])},
+			}
+			for c in calls
+		]
+	return {"text": text, "tool_calls": calls, "raw_message": raw}
+
+
+def vision(image_data_url, prompt, provider=None, api_key=None, model=None, max_tokens=2048):
+	"""Single-image extraction. Returns the model's text reply."""
+	p, k, m, vm = get_settings()
+	provider = (provider or p).lower()
+	api_key = api_key or k
+	model = model or vm or VISION_MODELS.get(provider)
+	if provider == "deepseek" or not model:
+		# DeepSeek has no vision — fall back to any configured vision-capable provider.
+		raise ProviderError(f"Provider '{provider}' has no vision model configured.")
+	if not api_key:
+		raise ProviderError("No AI key configured — set one in AI Assist Settings.")
+
+	if provider == "anthropic":
+		import re
+
+		mt = re.match(r"^data:(image/[a-zA-Z+]+);base64,(.+)$", image_data_url, re.S)
+		if not mt:
+			raise ProviderError("Unsupported image format")
+		data = _post(
+			"https://api.anthropic.com/v1/messages",
+			{"x-api-key": api_key, "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
+			{
+				"model": model,
+				"max_tokens": max_tokens,
+				"messages": [
+					{
+						"role": "user",
+						"content": [
+							{
+								"type": "image",
+								"source": {"type": "base64", "media_type": mt.group(1), "data": mt.group(2)},
+							},
+							{"type": "text", "text": prompt},
+						],
+					}
+				],
+			},
+		)
+		return "".join(b.get("text") or "" for b in data.get("content") or [] if b.get("type") == "text")
+
+	conf = OPENAI_COMPAT.get(provider) or {}
+	base = conf.get("base") or "https://api.openai.com/v1"
+	data = _post(
+		f"{base}/chat/completions",
+		{"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+		{
+			"model": model,
+			"max_tokens": max_tokens,
+			"messages": [
+				{
+					"role": "user",
+					"content": [
+						{"type": "text", "text": prompt},
+						{"type": "image_url", "image_url": {"url": image_data_url}},
+					],
+				}
+			],
+		},
+	)
+	return ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""

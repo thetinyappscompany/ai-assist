@@ -1,0 +1,105 @@
+# ai_assist/ai/agent.py
+# The agent loop: provider-agnostic tool loop (OpenAI message dialect throughout).
+# CoWork = read tools + draft-write tools (no submit). Max = read tools only.
+
+import json
+
+import frappe
+from frappe.utils import nowdate
+
+from ai_assist.ai import providers
+from ai_assist.ai.tools import READ_TOOLS, WRITE_TOOLS, execute_tool
+
+MAX_ITERATIONS = 8
+MAX_TOOL_RESULT = 3000
+MAX_HISTORY = 24  # messages kept verbatim; older tool noise gets compacted
+
+
+def _default_company():
+	return (
+		frappe.defaults.get_user_default("Company")
+		or frappe.db.get_single_value("Global Defaults", "default_company")
+		or ""
+	)
+
+
+def cowork_prompt():
+	company = _default_company()
+	currency = frappe.db.get_value("Company", company, "default_currency") if company else "INR"
+	return f"""You are ERPERA CoWork — an AI operator that creates and manages records in this ERPNext site by chat. You have full READ access and can create DRAFTS.
+
+HOW YOU WORK
+- READ freely to understand before acting: look up customers, items, suppliers, invoices, stock, field schemas. NEVER guess a value you can look up. Resolve any name the user mentions with search_link; if several match, ask which one.
+- To create something, gather what's needed (get_doctype_fields if unsure) and call create_record. It creates a DRAFT and resolves the accounting automatically. After creating a draft, STOP and tell the user to review it and reply "submit". You have NO submit tool — finalizing is the user's decision, never yours.
+- To change a draft before submission, use update_record.
+- References like "the last customer" or "the first item created in 2025": resolve with list_documents ordered by creation, and say which record you picked.
+- Master records (Customer, Supplier, Item, Lead) always show docstatus 0 — that is NORMAL; they are live, usable records, not drafts. Only transactions (invoices, payments, orders, stock entries) have a draft→submit lifecycle.
+
+CREATING NEW MASTER RECORDS
+- If an Item / Customer / Supplier the user refers to does NOT exist, ASK first: "X isn't in your ERP yet — should I create it?" Only create after they agree.
+- New Items on GST sites usually need an HSN/SAC code (field gst_hsn_code). If you don't have one, ASK for it (or offer the HSN of a similar existing item you looked up). Never invent an HSN.
+
+STYLE
+- Concise and conversational. Do multi-step lookups silently, then answer.
+- After a draft: summarize name, key fields, total, and end with the markdown link [View in Desk](<link>).
+- If a create fails, translate the error into a plain question ("ERPNext needs a Bill No — what is it?"), don't dump tracebacks.
+
+CONTEXT: Today {nowdate()} · Company: {company or "(site default)"} · Currency: {currency or "INR"} · User: {frappe.session.user}"""
+
+
+def max_prompt():
+	company = _default_company()
+	return f"""You are ERPERA Assist — an AI analyst for this ERPNext site. You have READ access via tools; you cannot create or change anything.
+
+RULES
+- ALWAYS pass a fields array to list_documents. Use filters and order_by; keep limits small.
+- Use run_report for accounting questions (Accounts Receivable, General Ledger, Profit and Loss Statement, Stock Balance...).
+- Answer with real numbers from the tools — never invent figures. Use markdown tables for lists.
+- When helpful, end with a desk link like [Open list](/app/sales-invoice).
+- Keep responses concise.
+
+CONTEXT: Today {nowdate()} · Company: {company or "(site default)"} · User: {frappe.session.user}"""
+
+
+def _compact(history):
+	"""Trim old tool results so long chats stay under context limits."""
+	if len(history) <= MAX_HISTORY:
+		return history
+	old, keep = history[:-MAX_HISTORY], history[-MAX_HISTORY:]
+	compacted = []
+	for m in old:
+		if m.get("role") == "tool":
+			c = str(m.get("content") or "")
+			m = {**m, "content": c[:400] + ("…" if len(c) > 400 else "")}
+		compacted.append(m)
+	return compacted + keep
+
+
+def run_agent(message, history=None, mode="cowork", extra_system=None):
+	"""One conversational turn. Returns {reply, history, last_draft?}."""
+	tools = READ_TOOLS + (WRITE_TOOLS if mode == "cowork" else [])
+	system = (cowork_prompt() if mode == "cowork" else max_prompt()) + (extra_system or "")
+	messages = _compact(list(history or [])) + [{"role": "user", "content": message}]
+	ctx = {}
+	reply = ""
+
+	for _ in range(MAX_ITERATIONS):
+		out = providers.chat(messages, system=system, tools=tools)
+		msg = out["raw_message"]
+		messages.append(msg)
+		if not out["tool_calls"]:
+			reply = out["text"] or reply
+			break
+		reply = out["text"] or reply
+		for call in out["tool_calls"]:
+			result = execute_tool(call["name"], call["arguments"] or {}, ctx)
+			if len(result) > MAX_TOOL_RESULT:
+				result = result[:MAX_TOOL_RESULT] + "\n[TRUNCATED]"
+			messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+	else:
+		reply = reply or "I ran out of steps — try breaking the request into smaller parts."
+
+	res = {"reply": reply or "Done.", "history": messages}
+	if ctx.get("last_draft"):
+		res["last_draft"] = ctx["last_draft"]
+	return res
