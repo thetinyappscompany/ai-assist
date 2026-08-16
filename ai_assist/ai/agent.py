@@ -10,7 +10,7 @@ from frappe.utils import nowdate
 from ai_assist.ai import providers
 from ai_assist.ai.tools import READ_TOOLS, WRITE_TOOLS, execute_tool
 
-MAX_ITERATIONS = 8
+MAX_ITERATIONS = 10
 MAX_TOOL_RESULT = 3000
 MAX_HISTORY = 24  # messages kept verbatim; older tool noise gets compacted
 
@@ -30,7 +30,7 @@ def cowork_prompt():
 
 HOW YOU WORK
 - READ freely to understand before acting: look up customers, items, suppliers, invoices, stock, field schemas. NEVER guess a value you can look up. Resolve any name the user mentions with search_link; if several match, ask which one.
-- To create something, gather what's needed (get_doctype_fields if unsure) and call create_record. It creates a DRAFT and resolves the accounting automatically. After creating a draft, STOP and tell the user to review it and reply "submit". You have NO submit tool — finalizing is the user's decision, never yours.
+- To create something, gather what's needed and call create_record. Do NOT look up accounts, cost centers or payment allocations yourself — create_record resolves all of that automatically. For a Payment Entry you only need: payment_type, party_type, party, paid_amount, mode_of_payment. It creates a DRAFT and resolves the accounting automatically. After creating a draft, STOP and tell the user to review it and reply "submit". You have NO submit tool — finalizing is the user's decision, never yours.
 - To change a draft before submission, use update_record.
 - References like "the last customer" or "the first item created in 2025": resolve with list_documents ordered by creation, and say which record you picked.
 - Master records (Customer, Supplier, Item, Lead) always show docstatus 0 — that is NORMAL; they are live, usable records, not drafts. Only transactions (invoices, payments, orders, stock entries) have a draft→submit lifecycle.

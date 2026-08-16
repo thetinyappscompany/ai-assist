@@ -167,12 +167,12 @@ def _enrich_payment_entry(doc_dict):
 	doc_dict.setdefault("posting_date", nowdate())
 
 	# Bank/cash account from mode of payment; party account from ERPNext defaults.
-	from erpnext.accounts.doctype.payment_entry.payment_entry import get_bank_cash_account
+	from erpnext.accounts.doctype.journal_entry.journal_entry import get_default_bank_cash_account
 	from erpnext.accounts.party import get_party_account
 
 	mop = doc_dict.get("mode_of_payment") or "Cash"
 	doc_dict["mode_of_payment"] = mop
-	bank = get_bank_cash_account(mop, company) or {}
+	bank = get_default_bank_cash_account(company, "Cash", mode_of_payment=mop, fetch_balance=False) or {}
 	party_account = get_party_account(party_type, doc_dict.get("party"), company)
 	if payment_type == "Receive":
 		doc_dict["paid_from"] = party_account

@@ -44,24 +44,28 @@ class ProviderError(Exception):
 
 
 def _post(url, headers, payload):
+	import time
+
 	last = None
-	for attempt in range(3):
+	for attempt in range(4):
 		try:
 			r = requests.post(url, headers=headers, json=payload, timeout=TIMEOUT)
-			if r.status_code in (429, 500, 502, 503, 529):
+			if r.status_code == 429:
+				# Rate limits are usually per-minute; an agent turn bursts several
+				# calls, so ride the window out rather than fail the whole turn.
+				last = f"HTTP 429: {r.text[:200]}"
+				time.sleep(12 * (attempt + 1))
+				continue
+			if r.status_code in (500, 502, 503, 529):
 				last = f"HTTP {r.status_code}: {r.text[:200]}"
-				import time
-
-				time.sleep(1.5 * (attempt + 1))
+				time.sleep(2 * (attempt + 1))
 				continue
 			if r.status_code >= 400:
 				raise ProviderError(f"HTTP {r.status_code}: {r.text[:300]}")
 			return r.json()
 		except requests.RequestException as e:
 			last = str(e)
-			import time
-
-			time.sleep(1.5 * (attempt + 1))
+			time.sleep(2 * (attempt + 1))
 	raise ProviderError(last or "provider unreachable")
 
 
