@@ -1,0 +1,46 @@
+{
+ "actions": [],
+ "autoname": "field:agent_id",
+ "creation": "2026-08-17 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "agent_id",
+  "label",
+  "enabled",
+  "sort_order",
+  "description",
+  "column_break_1",
+  "allow_reads",
+  "allow_navigation",
+  "allow_drafts",
+  "section_instructions",
+  "instructions"
+ ],
+ "fields": [
+  {"fieldname": "agent_id", "fieldtype": "Data", "label": "Agent ID", "reqd": 1, "unique": 1},
+  {"fieldname": "label", "fieldtype": "Data", "label": "Label", "reqd": 1, "in_list_view": 1},
+  {"default": "1", "fieldname": "enabled", "fieldtype": "Check", "label": "Enabled", "in_list_view": 1},
+  {"default": "10", "fieldname": "sort_order", "fieldtype": "Int", "label": "Sort Order"},
+  {"fieldname": "description", "fieldtype": "Small Text", "label": "Description", "in_list_view": 1},
+  {"fieldname": "column_break_1", "fieldtype": "Column Break"},
+  {"default": "1", "fieldname": "allow_reads", "fieldtype": "Check", "label": "Allow Reads"},
+  {"default": "1", "fieldname": "allow_navigation", "fieldtype": "Check", "label": "Allow Desk Navigation"},
+  {"default": "0", "fieldname": "allow_drafts", "fieldtype": "Check", "label": "Allow Draft Creation", "description": "Agent can create DRAFT documents; submitting always stays with the user"},
+  {"fieldname": "section_instructions", "fieldtype": "Section Break", "label": "Instructions"},
+  {"fieldname": "instructions", "fieldtype": "Text", "label": "Agent Instructions", "description": "Appended to the base system prompt — define the agent's specialty, workflow and rules"}
+ ],
+ "links": [],
+ "modified": "2026-08-17 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Ai Assist",
+ "name": "AI Assist Agent",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "read": 1, "role": "System Manager", "write": 1},
+  {"read": 1, "role": "All"}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -231,9 +231,41 @@ def cowork_chat(message, state=None, history=None):
 
 
 @frappe.whitelist()
+def list_agents():
+	"""Enabled agents for the widget picker."""
+	rows = frappe.get_all(
+		"AI Assist Agent",
+		filters={"enabled": 1},
+		fields=["agent_id", "label", "description", "allow_drafts"],
+		order_by="sort_order asc, label asc",
+	)
+	if not rows:
+		from ai_assist.install import seed_agents
+
+		seed_agents()
+		rows = frappe.get_all(
+			"AI Assist Agent", filters={"enabled": 1},
+			fields=["agent_id", "label", "description", "allow_drafts"],
+			order_by="sort_order asc, label asc",
+		)
+	return {"success": True, "agents": rows}
+
+
+def _agent_config(agent_id):
+	try:
+		a = frappe.get_cached_doc("AI Assist Agent", agent_id)
+		if not a.enabled:
+			return None
+		return {"label": a.label, "instructions": a.instructions or "",
+			"allow_reads": int(a.allow_reads), "allow_navigation": int(a.allow_navigation),
+			"allow_drafts": int(a.allow_drafts)}
+	except Exception:
+		return None
+
+
+@frappe.whitelist()
 def desk_chat(message, history=None, agent="analyst", state=None):
-	"""The Desk widget's endpoint. Agents: analyst (read+navigate) / operator
-	(read+navigate+drafts, with the same deterministic submit/discard gate)."""
+	"""The Desk widget's endpoint. Agent behavior is data-driven (AI Assist Agent)."""
 	from ai_assist.ai.agent import run_agent
 
 	if isinstance(history, str):
@@ -241,10 +273,12 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 	if isinstance(state, str):
 		state = json.loads(state or "null")
 	msg = (message or "").strip()
-	agent = agent if agent in ("analyst", "operator") else "analyst"
+	config = _agent_config(agent) or _agent_config("analyst") or {
+		"label": "Analyst", "instructions": "", "allow_reads": 1, "allow_navigation": 1, "allow_drafts": 0}
+	can_draft = bool(config.get("allow_drafts"))
 	draft = (state or {}).get("draft") if (state or {}).get("phase") == "drafted" else None
 
-	if agent == "operator" and draft and SUBMIT_RE.match(msg):
+	if can_draft and draft and SUBMIT_RE.match(msg):
 		try:
 			doc = frappe.get_doc(draft["doctype"], draft["docname"])
 			doc.submit()
@@ -256,7 +290,7 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 		except Exception as e:
 			return {"success": True, "reply": f"Couldn't submit {draft['docname']}: {str(e)[:200]}",
 				"state": state, "history": history or []}
-	if agent == "operator" and draft and DISCARD_RE.match(msg):
+	if can_draft and draft and DISCARD_RE.match(msg):
 		try:
 			doc = frappe.get_doc(draft["doctype"], draft["docname"])
 			if int(doc.docstatus) == 0:
@@ -268,11 +302,10 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 
 	mem = _memories()
 	extra = ""
-	if mem and agent == "operator":
+	if mem and can_draft:
 		extra = "\n\nMEMORY (from earlier sessions):\n" + "\n".join(f"- [{m.kind}] {m.content}" for m in mem)
-	mode = "desk_operator" if agent == "operator" else "desk"
 	try:
-		out = run_agent(msg, history=history or [], mode=mode, extra_system=extra)
+		out = run_agent(msg, history=history or [], extra_system=extra, config=config)
 	except Exception as e:
 		return {"success": True, "reply": _friendly_ai_error(e),
 			"state": state or {"phase": "idle"}, "history": history or []}

@@ -8,6 +8,9 @@ app_license = "mit"
 # Desk widget: floating AI assistant (launcher in navbar + workspace sidebar)
 app_include_js = "/assets/ai_assist/js/assist_widget.js"
 
+after_migrate = ["ai_assist.install.after_migrate"]
+after_install = ["ai_assist.install.after_migrate"]
+
 # Apps
 # ------------------
 

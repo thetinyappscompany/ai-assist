@@ -11,7 +11,7 @@
 	window.__erpera_widget = true;
 
 	var LS_KEY = "erpera_widget_state";
-	var chat = { history: [], state: null, busy: false };
+	var chat = { history: [], state: null, busy: false, agent: "analyst", agents: [] };
 
 	var AI_ICON =
 		'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7L12 3z"/><path d="M18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z"/></svg>';
@@ -30,7 +30,9 @@
 		".erpera-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border-color,#e5e7eb);cursor:grab;user-select:none}",
 		".erpera-head:active{cursor:grabbing}",
 		".erpera-head .erpera-title{font-weight:600;font-size:13px;flex:1}",
-		".erpera-head .erpera-agent{font-size:11px;color:var(--text-muted,#6b7280);background:var(--control-bg,#f3f4f6);padding:2px 8px;border-radius:10px}",
+		".erpera-head select.erpera-agent{font-size:11.5px;color:var(--text-color,#111);background:var(--control-bg,#f3f4f6);padding:3px 6px;border-radius:8px;border:1px solid var(--border-color,#e5e7eb);cursor:pointer;max-width:130px;outline:none}",
+		".erpera-attach{border:none;background:none;color:var(--text-muted,#6b7280);cursor:pointer;display:flex;align-items:center;padding:0 2px}",
+		".erpera-attach:hover{color:var(--text-color,#111)}",
 		".erpera-head button{background:none;border:none;color:var(--text-muted,#6b7280);cursor:pointer;padding:4px;border-radius:6px}",
 		".erpera-head button:hover{background:var(--control-bg,#f3f4f6);color:var(--text-color,#111)}",
 		".erpera-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}",
@@ -85,13 +87,17 @@
 			'<div class="erpera-head">' +
 			'<span style="display:flex;color:var(--primary,#2490ef)">' + AI_ICON + "</span>" +
 			'<span class="erpera-title">ERPERA Assist</span>' +
-			'<span class="erpera-agent">Analyst</span>' +
+			'<select class="erpera-agent" title="Choose agent"></select>' +
 			'<button class="erpera-clear" title="New chat"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>' +
 			'<button class="erpera-close" title="Close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
 			"</div>" +
 			'<div class="erpera-body"></div>' +
 			'<div class="erpera-draft" style="display:none"></div>' +
 			'<div class="erpera-foot">' +
+			'<input type="file" class="erpera-file" accept="image/*,application/pdf" style="display:none">' +
+			'<button class="erpera-attach" title="Upload an invoice or receipt">' +
+			'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.8-8.8a3.7 3.7 0 0 1 5.2 5.2l-8.8 8.8a1.8 1.8 0 0 1-2.6-2.6l8.1-8.1"/></svg>' +
+			'</button>' +
 			'<textarea rows="1" placeholder="Ask, or say “show outstanding invoices”…"></textarea>' +
 			'<button class="erpera-send">' +
 			'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h13M12 6l6 6-6 6"/></svg>' +
@@ -109,6 +115,42 @@
 			addMsg("b", "Fresh chat. What do you need?");
 		});
 		panel.querySelector(".erpera-send").addEventListener("click", send);
+		var sel = panel.querySelector("select.erpera-agent");
+		sel.addEventListener("change", function () {
+			chat.agent = sel.value;
+			chat.history = []; chat.state = null;
+			var st = loadState(); st.agent = chat.agent; saveState(st);
+			var a = agentById(chat.agent);
+			panel.querySelector(".erpera-body").innerHTML = "";
+			renderDraftBar(); renderHint();
+			addMsg("b", "**" + (a ? a.label : chat.agent) + "** here. " + (a && a.description ? a.description : "How can I help?"));
+		});
+		var fileInp = panel.querySelector(".erpera-file");
+		panel.querySelector(".erpera-attach").addEventListener("click", function () { fileInp.click(); });
+		fileInp.addEventListener("change", function () {
+			var f = fileInp.files && fileInp.files[0];
+			fileInp.value = "";
+			if (!f) return;
+			if (f.size > 14 * 1024 * 1024) { addMsg("b", "File too large — please keep it under ~14MB."); return; }
+			var rd = new FileReader();
+			rd.onload = function () {
+				addMsg("u", "Uploaded: " + f.name);
+				var typing = addTyping();
+				chat.busy = true;
+				frappe.call({
+					method: "ai_assist.api.vision_extract",
+					args: { image: rd.result },
+					callback: function (r) {
+						typing.remove(); chat.busy = false;
+						var m = r.message || {};
+						if (m.message) { sendText(m.message); }
+						else addMsg("b", m.error || "Couldn't read that document.");
+					},
+					error: function () { typing.remove(); chat.busy = false; addMsg("b", "Couldn't read that document."); },
+				});
+			};
+			rd.readAsDataURL(f);
+		});
 		ta.addEventListener("keydown", function (e) {
 			if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
 		});
@@ -168,6 +210,36 @@
 		}
 	}
 
+	function agentById(id) {
+		for (var i = 0; i < chat.agents.length; i++) if (chat.agents[i].agent_id === id) return chat.agents[i];
+		return null;
+	}
+
+	function renderHint() {
+		var a = agentById(chat.agent);
+		panel.querySelector(".erpera-hint").textContent =
+			a && a.allow_drafts
+				? "Creates drafts only — you approve every submission."
+				: "Reads & navigation only — nothing is changed without you.";
+	}
+
+	function loadAgents() {
+		frappe.call({
+			method: "ai_assist.api.list_agents",
+			callback: function (r) {
+				chat.agents = ((r.message || {}).agents) || [];
+				var sel = panel.querySelector("select.erpera-agent");
+				sel.innerHTML = chat.agents
+					.map(function (a) { return '<option value="' + a.agent_id + '">' + a.label + "</option>"; })
+					.join("");
+				var st = loadState();
+				if (st.agent && agentById(st.agent)) chat.agent = st.agent;
+				sel.value = chat.agent;
+				renderHint();
+			},
+		});
+	}
+
 	function addMsg(role, text) {
 		var body = panel.querySelector(".erpera-body");
 		var el = document.createElement("div");
@@ -199,10 +271,12 @@
 
 	/* ── navigation actions ─────────────────────────────────────────────── */
 	function routeTo(href) {
-		if (window.frappe && frappe.set_route) {
-			var p = href.replace(/^\/(app|desk)\//, "").split("?")[0].split("/");
-			frappe.set_route(p);
-		} else location.href = href;
+		if (href.indexOf("?") !== -1 || !(window.frappe && frappe.set_route)) {
+			// Query-string links (filtered lists) keep their filters via full navigation.
+			location.href = href;
+			return;
+		}
+		frappe.set_route(href.replace(/^\/(app|desk)\//, "").split("/"));
 	}
 
 	function runActions(actions) {
@@ -261,7 +335,7 @@
 		var typing = addTyping();
 		frappe.call({
 			method: "ai_assist.api.desk_chat",
-			args: { message: txt, history: chat.history, agent: "analyst", state: chat.state },
+			args: { message: txt, history: chat.history, agent: chat.agent, state: chat.state },
 			callback: function (r) {
 				typing.remove();
 				var m = r.message || {};
@@ -324,6 +398,7 @@
 
 	function start() {
 		ensurePanel();
+		loadAgents();
 		injectAll();
 		new MutationObserver(function () { injectAll(); }).observe(document.body, { childList: true, subtree: true });
 		var st = loadState();

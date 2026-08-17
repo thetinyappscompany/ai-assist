@@ -85,9 +85,27 @@ DESK NAVIGATION
 - Prefer list views with precise filters over dumping tables in chat."""
 
 
-def run_agent(message, history=None, mode="cowork", extra_system=None):
-	"""One conversational turn. Returns {reply, history, last_draft?, actions?}."""
-	if mode == "desk":                       # Analyst: read + navigate
+def run_agent(message, history=None, mode="cowork", extra_system=None, config=None):
+	"""One conversational turn. Returns {reply, history, last_draft?, actions?}.
+
+	config (data-driven agents): {label, instructions, allow_reads, allow_navigation,
+	allow_drafts} — overrides mode-based tool selection."""
+	if config:
+		tools = []
+		if config.get("allow_reads", 1):
+			tools += READ_TOOLS
+		if config.get("allow_navigation", 1):
+			tools += NAV_TOOLS
+		drafts = bool(config.get("allow_drafts"))
+		if drafts:
+			tools += WRITE_TOOLS
+		base = (cowork_prompt() if drafts else max_prompt()) + DESK_EXTRA
+		if config.get("label"):
+			base = base.replace("ERPERA CoWork", "ERPERA " + config["label"]).replace(
+				"ERPERA Assist", "ERPERA " + config["label"])
+		if config.get("instructions"):
+			base += "\n\nYOUR SPECIALTY\n" + config["instructions"]
+	elif mode == "desk":                     # Analyst: read + navigate
 		tools = READ_TOOLS + NAV_TOOLS
 		base = max_prompt() + DESK_EXTRA
 	elif mode == "desk_operator":            # Operator: read + navigate + drafts
