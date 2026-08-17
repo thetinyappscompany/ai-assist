@@ -19,6 +19,7 @@ AGENTS = [
 		"agent_id": "operator",
 		"label": "Operator",
 		"sort_order": 20,
+		"write_doctypes": "",
 		"description": "Creates documents by chat — always as a draft you approve.",
 		"allow_reads": 1, "allow_navigation": 1, "allow_drafts": 1,
 		"instructions": """SPECIALTY: creating and managing documents (invoices, payments, orders, stock entries, masters).
@@ -29,6 +30,7 @@ AGENTS = [
 		"agent_id": "ap",
 		"label": "AP Agent",
 		"sort_order": 30,
+		"write_doctypes": "Purchase Invoice, Supplier, Item, Payment Entry",
 		"description": "Supplier bills: extract → match to PO → duplicate check → draft Purchase Invoice.",
 		"allow_reads": 1, "allow_navigation": 1, "allow_drafts": 1,
 		"instructions": """SPECIALTY: accounts payable — the invoice-to-pay workflow.
@@ -62,6 +64,7 @@ Keep a professional AP-clerk tone: precise amounts, no guesses.""",
 		"agent_id": "restock",
 		"label": "Restock",
 		"sort_order": 50,
+		"write_doctypes": "Material Request",
 		"description": "Watches stock-outs and drafts Material Requests for approval.",
 		"allow_reads": 1, "allow_navigation": 1, "allow_drafts": 1,
 		"instructions": """SPECIALTY: inventory replenishment.
@@ -98,6 +101,9 @@ def seed_agents():
 		if not frappe.db.exists("AI Assist Agent", a["agent_id"]):
 			doc = frappe.get_doc({"doctype": "AI Assist Agent", "enabled": 1, **a})
 			doc.insert(ignore_permissions=True)
+		elif a.get("write_doctypes") and not frappe.db.get_value("AI Assist Agent", a["agent_id"], "write_doctypes"):
+			# Backfill the new scope field on built-ins without touching user edits.
+			frappe.db.set_value("AI Assist Agent", a["agent_id"], "write_doctypes", a["write_doctypes"])
 	frappe.db.commit()
 
 

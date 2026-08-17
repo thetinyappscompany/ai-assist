@@ -258,7 +258,8 @@ def _agent_config(agent_id):
 			return None
 		return {"label": a.label, "instructions": a.instructions or "",
 			"allow_reads": int(a.allow_reads), "allow_navigation": int(a.allow_navigation),
-			"allow_drafts": int(a.allow_drafts)}
+			"allow_drafts": int(a.allow_drafts),
+			"write_doctypes": [x.strip() for x in (a.get("write_doctypes") or "").split(",") if x.strip()]}
 	except Exception:
 		return None
 

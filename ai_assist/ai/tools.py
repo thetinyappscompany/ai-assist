@@ -359,6 +359,12 @@ def execute_tool(name, args, ctx):
 
 		if name == "create_record":
 			doctype = args["doctype"]
+			allowed = ctx.get("allowed_doctypes")
+			if allowed and doctype not in allowed:
+				return _err(
+					f"This agent may only create: {', '.join(allowed)}. "
+					f"Tell the user to switch to the Operator agent to create a {doctype}."
+				)
 			data = _enrich(doctype, dict(args.get("data") or {}))
 			data["doctype"] = doctype
 			doc = frappe.get_doc(data)

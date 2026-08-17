@@ -100,6 +100,10 @@ def run_agent(message, history=None, mode="cowork", extra_system=None, config=No
 		if drafts:
 			tools += WRITE_TOOLS
 		base = (cowork_prompt() if drafts else max_prompt()) + DESK_EXTRA
+		scope = config.get("write_doctypes") or []
+		if drafts and scope:
+			base += ("\n\nCREATE SCOPE\n- You may ONLY create these document types: " + ", ".join(scope)
+				+ ". If the user asks you to create anything else, do NOT try — tell them to switch to the Operator agent for that.")
 		if config.get("label"):
 			base = base.replace("ERPERA CoWork", "ERPERA " + config["label"]).replace(
 				"ERPERA Assist", "ERPERA " + config["label"])
@@ -120,6 +124,8 @@ def run_agent(message, history=None, mode="cowork", extra_system=None, config=No
 	system = base + (extra_system or "")
 	messages = _compact(list(history or [])) + [{"role": "user", "content": message}]
 	ctx = {}
+	if config and config.get("allow_drafts") and config.get("write_doctypes"):
+		ctx["allowed_doctypes"] = list(config["write_doctypes"])
 	reply = ""
 
 	for _ in range(MAX_ITERATIONS):
