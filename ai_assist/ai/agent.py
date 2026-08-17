@@ -82,7 +82,9 @@ DESK NAVIGATION
   ("show outstanding invoices", "open ACME's file"), call navigate with the right view and
   filters — the Desk will open it for them. Combine it with a short factual answer
   (e.g. count/total) when that helps.
-- Prefer list views with precise filters over dumping tables in chat."""
+- Prefer list views with precise filters over dumping tables in chat.
+- The Desk OPENS every document you create automatically — never add "View in Desk"
+  links or tell the user where to find it; just confirm what was created/drafted."""
 
 
 def run_agent(message, history=None, mode="cowork", extra_system=None, config=None):
@@ -104,6 +106,9 @@ def run_agent(message, history=None, mode="cowork", extra_system=None, config=No
 		if drafts and scope:
 			base += ("\n\nCREATE SCOPE\n- You may ONLY create these document types: " + ", ".join(scope)
 				+ ". If the user asks you to create anything else, do NOT try — tell them to switch to the Operator agent for that.")
+		base = base.replace(
+			"and end with the markdown link [View in Desk](<link>)",
+			"— the Desk opens it automatically; do not add links")
 		if config.get("label"):
 			base = base.replace("ERPERA CoWork", "ERPERA " + config["label"]).replace(
 				"ERPERA Assist", "ERPERA " + config["label"])

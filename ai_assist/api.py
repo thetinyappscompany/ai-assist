@@ -315,7 +315,12 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 	if out.get("last_draft"):
 		new_state = {"phase": "drafted", "draft": out["last_draft"]}
 		_remember("creation", f"{nowdate()}: drafted {out['last_draft']['doctype']} \"{out['last_draft']['docname']}\"")
-	return {"success": True, "reply": out["reply"], "state": new_state,
+	# The Desk auto-opens created documents — strip redundant "View in Desk" links.
+	reply = out["reply"]
+	if out.get("actions"):
+		reply = re.sub(r"\[View in Desk\]\([^)]*\)", "", reply)
+		reply = re.sub(r"(?im)^[\s>*-]*view in desk[\s.!]*$", "", reply).strip()
+	return {"success": True, "reply": reply, "state": new_state,
 		"history": out["history"], "actions": out.get("actions") or [],
 		"draft": out.get("last_draft")}
 
