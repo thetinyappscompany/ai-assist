@@ -148,6 +148,11 @@ window.ERPERA_APP_MODE = true;
     "#nav-billing,#nav-team,#pg-billing,#billingBanner,#bnav-billing{display:none !important}" +
     ".upgrade-modal,.pill-lock{display:none !important}" +
     /* app edition: no marketing site, no in-app sign-in — Frappe session only */
-    "#landing,#pg-auth{display:none !important}";
-  document.addEventListener("DOMContentLoaded", function () { document.head.appendChild(css); });
+    "#landing,#pg-auth{display:none !important}" +
+    /* account/profile is managed by Frappe (Desk -> My Settings) */
+    "#nav-profile,#pg-profile,#bnav-profile{display:none !important}";
+  document.addEventListener("DOMContentLoaded", function () {
+    document.head.appendChild(css);
+    if ((location.hash || "").indexOf("profile") !== -1) history.replaceState({}, "", "#chat");
+  });
 })();
