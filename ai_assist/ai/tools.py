@@ -367,6 +367,8 @@ def execute_tool(name, args, ctx):
 			draft = is_submittable(doctype)
 			if draft:
 				ctx["last_draft"] = {"doctype": doctype, "docname": doc.name, "link": link}
+			# Always take the user to what was just created (the Desk widget executes this).
+			ctx.setdefault("actions", []).append({"type": "form", "doctype": doctype, "name": doc.name})
 			total = doc.get("grand_total") or doc.get("paid_amount") or None
 			return json.dumps(
 				{
