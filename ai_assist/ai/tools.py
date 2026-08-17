@@ -117,6 +117,34 @@ READ_TOOLS = [
 	},
 ]
 
+NAV_TOOLS = [
+	{
+		"type": "function",
+		"function": {
+			"name": "navigate",
+			"description": (
+				"Navigate the user's ERPNext Desk. Use when the user asks to SHOW/OPEN/SEE records "
+				"— open the real list/form/report with filters applied. You can navigate AND answer "
+				"with numbers in the same turn."
+			),
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"view": {"type": "string", "enum": ["list", "form", "report", "query-report", "new"]},
+					"doctype": {"type": "string", "description": "DocType for list/form/new"},
+					"name": {"type": "string", "description": "Document name (form view)"},
+					"report": {"type": "string", "description": "Report name (query-report view)"},
+					"filters": {
+						"type": "object",
+						"description": 'List filters, e.g. {"outstanding_amount": [">", 0], "status": "Overdue"}',
+					},
+				},
+				"required": ["view"],
+			},
+		},
+	},
+]
+
 WRITE_TOOLS = [
 	{
 		"type": "function",
@@ -363,6 +391,17 @@ def execute_tool(name, args, ctx):
 				doc.set(k, v)
 			doc.save()
 			return json.dumps({"success": True, "name": doc.name, "link": desk_link(args["doctype"], doc.name)})
+
+		if name == "navigate":
+			action = {
+				"type": args.get("view") or "list",
+				"doctype": args.get("doctype"),
+				"name": args.get("name"),
+				"report": args.get("report"),
+				"filters": args.get("filters") or {},
+			}
+			ctx.setdefault("actions", []).append(action)
+			return json.dumps({"success": True, "note": "Navigation queued — the Desk will open it."})
 
 		return _err(f"unknown tool {name}")
 	except frappe.PermissionError:

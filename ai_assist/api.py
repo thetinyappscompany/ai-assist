@@ -230,6 +230,62 @@ def cowork_chat(message, state=None, history=None):
 		"history": out["history"], "link": (out.get("last_draft") or {}).get("link")}
 
 
+@frappe.whitelist()
+def desk_chat(message, history=None, agent="analyst", state=None):
+	"""The Desk widget's endpoint. Agents: analyst (read+navigate) / operator
+	(read+navigate+drafts, with the same deterministic submit/discard gate)."""
+	from ai_assist.ai.agent import run_agent
+
+	if isinstance(history, str):
+		history = json.loads(history or "[]")
+	if isinstance(state, str):
+		state = json.loads(state or "null")
+	msg = (message or "").strip()
+	agent = agent if agent in ("analyst", "operator") else "analyst"
+	draft = (state or {}).get("draft") if (state or {}).get("phase") == "drafted" else None
+
+	if agent == "operator" and draft and SUBMIT_RE.match(msg):
+		try:
+			doc = frappe.get_doc(draft["doctype"], draft["docname"])
+			doc.submit()
+			_remember("creation", f"{nowdate()}: submitted {draft['doctype']} \"{draft['docname']}\"")
+			link = draft.get("link") or f"/app/{draft['doctype'].replace(' ', '-').lower()}/{draft['docname']}"
+			return {"success": True, "reply": f"Submitted — **{draft['docname']}** is now live.",
+				"state": {"phase": "idle"}, "history": [],
+				"actions": [{"type": "form", "doctype": draft["doctype"], "name": draft["docname"]}]}
+		except Exception as e:
+			return {"success": True, "reply": f"Couldn't submit {draft['docname']}: {str(e)[:200]}",
+				"state": state, "history": history or []}
+	if agent == "operator" and draft and DISCARD_RE.match(msg):
+		try:
+			doc = frappe.get_doc(draft["doctype"], draft["docname"])
+			if int(doc.docstatus) == 0:
+				doc.delete()
+		except Exception:
+			pass
+		return {"success": True, "reply": f"Discarded — draft {draft['docname']} deleted.",
+			"state": {"phase": "idle"}, "history": []}
+
+	mem = _memories()
+	extra = ""
+	if mem and agent == "operator":
+		extra = "\n\nMEMORY (from earlier sessions):\n" + "\n".join(f"- [{m.kind}] {m.content}" for m in mem)
+	mode = "desk_operator" if agent == "operator" else "desk"
+	try:
+		out = run_agent(msg, history=history or [], mode=mode, extra_system=extra)
+	except Exception as e:
+		return {"success": True, "reply": _friendly_ai_error(e),
+			"state": state or {"phase": "idle"}, "history": history or []}
+
+	new_state = {"phase": "idle"}
+	if out.get("last_draft"):
+		new_state = {"phase": "drafted", "draft": out["last_draft"]}
+		_remember("creation", f"{nowdate()}: drafted {out['last_draft']['doctype']} \"{out['last_draft']['docname']}\"")
+	return {"success": True, "reply": out["reply"], "state": new_state,
+		"history": out["history"], "actions": out.get("actions") or [],
+		"draft": out.get("last_draft")}
+
+
 COWORK_TASKS = [
 	{"id": "cw_stock_transfer", "label": "Stock Transfer", "department": "inventory", "doctype": "Stock Entry"},
 	{"id": "cw_new_item", "label": "New Item", "department": "inventory", "doctype": "Item"},

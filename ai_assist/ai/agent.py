@@ -8,7 +8,7 @@ import frappe
 from frappe.utils import nowdate
 
 from ai_assist.ai import providers
-from ai_assist.ai.tools import READ_TOOLS, WRITE_TOOLS, execute_tool
+from ai_assist.ai.tools import NAV_TOOLS, READ_TOOLS, WRITE_TOOLS, execute_tool
 
 MAX_ITERATIONS = 10
 MAX_TOOL_RESULT = 3000
@@ -75,10 +75,31 @@ def _compact(history):
 	return compacted + keep
 
 
+DESK_EXTRA = """
+
+DESK NAVIGATION
+- You are embedded in the user's ERPNext Desk. When they ask to SHOW / OPEN / SEE records
+  ("show outstanding invoices", "open ACME's file"), call navigate with the right view and
+  filters — the Desk will open it for them. Combine it with a short factual answer
+  (e.g. count/total) when that helps.
+- Prefer list views with precise filters over dumping tables in chat."""
+
+
 def run_agent(message, history=None, mode="cowork", extra_system=None):
-	"""One conversational turn. Returns {reply, history, last_draft?}."""
-	tools = READ_TOOLS + (WRITE_TOOLS if mode == "cowork" else [])
-	system = (cowork_prompt() if mode == "cowork" else max_prompt()) + (extra_system or "")
+	"""One conversational turn. Returns {reply, history, last_draft?, actions?}."""
+	if mode == "desk":                       # Analyst: read + navigate
+		tools = READ_TOOLS + NAV_TOOLS
+		base = max_prompt() + DESK_EXTRA
+	elif mode == "desk_operator":            # Operator: read + navigate + drafts
+		tools = READ_TOOLS + NAV_TOOLS + WRITE_TOOLS
+		base = cowork_prompt() + DESK_EXTRA
+	elif mode == "cowork":
+		tools = READ_TOOLS + WRITE_TOOLS
+		base = cowork_prompt()
+	else:
+		tools = READ_TOOLS
+		base = max_prompt()
+	system = base + (extra_system or "")
 	messages = _compact(list(history or [])) + [{"role": "user", "content": message}]
 	ctx = {}
 	reply = ""
@@ -102,4 +123,6 @@ def run_agent(message, history=None, mode="cowork", extra_system=None):
 	res = {"reply": reply or "Done.", "history": messages}
 	if ctx.get("last_draft"):
 		res["last_draft"] = ctx["last_draft"]
+	if ctx.get("actions"):
+		res["actions"] = ctx["actions"]
 	return res

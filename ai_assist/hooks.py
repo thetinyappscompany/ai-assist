@@ -5,6 +5,9 @@ app_description = "ai assist"
 app_email = "info@reformiqo.com"
 app_license = "mit"
 
+# Desk widget: floating AI assistant (launcher in navbar + workspace sidebar)
+app_include_js = "/assets/ai_assist/js/assist_widget.js"
+
 # Apps
 # ------------------
 
