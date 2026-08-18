@@ -68,6 +68,7 @@
 
 	function md(t) {
 		var s = String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+		s = s.replace(/^#{1,4}\s*(.+)$/gm, "<b>$1</b>");   /* markdown headings → bold lines */
 		s = s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 		s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
 		s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, function (m, txt, url) {
