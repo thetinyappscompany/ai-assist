@@ -3,6 +3,7 @@
 # CoWork = read tools + draft-write tools (no submit). Max = read tools only.
 
 import json
+import time
 
 import frappe
 from frappe.utils import nowdate
@@ -132,8 +133,12 @@ def run_agent(message, history=None, mode="cowork", extra_system=None, config=No
 	if config and config.get("allow_drafts") and config.get("write_doctypes"):
 		ctx["allowed_doctypes"] = list(config["write_doctypes"])
 	reply = ""
+	deadline = time.monotonic() + 90  # stay under the web worker's 120s kill
 
 	for _ in range(MAX_ITERATIONS):
+		if time.monotonic() > deadline:
+			reply = (reply or "") + "\n\n(The AI provider is slow right now — I had to stop early. Say \"continue\" to pick up where I left off.)"
+			break
 		out = providers.chat(messages, system=system, tools=tools)
 		msg = out["raw_message"]
 		messages.append(msg)

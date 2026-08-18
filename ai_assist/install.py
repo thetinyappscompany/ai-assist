@@ -30,7 +30,7 @@ AGENTS = [
 		"agent_id": "ap",
 		"label": "AP Agent",
 		"sort_order": 30,
-		"write_doctypes": "Purchase Invoice, Supplier, Item, Payment Entry",
+		"write_doctypes": "Purchase Invoice, Supplier, Item, Payment Entry, Supplier Quotation",
 		"description": "Supplier bills: extract → match to PO → duplicate check → draft Purchase Invoice.",
 		"allow_reads": 1, "allow_navigation": 1, "allow_drafts": 1,
 		"instructions": """SPECIALTY: accounts payable — the invoice-to-pay workflow.

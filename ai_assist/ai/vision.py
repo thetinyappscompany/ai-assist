@@ -17,7 +17,7 @@ from ai_assist.ai import providers
 
 PROMPT = """You extract a business document to record in the RECIPIENT's ERPNext.
 Return ONLY JSON:
-{"doc_kind":"purchase_invoice|sales_invoice|receipt|unknown","party":"the OTHER company",
+{"doc_kind":"purchase_invoice|sales_invoice|quotation|purchase_order|receipt|unknown","party":"the OTHER company",
  "party_role":"supplier|customer","bill_no":"their invoice/bill number","bill_date":"YYYY-MM-DD",
  "currency":"INR","lines":[{"item":"description","qty":1,"rate":0,"hsn":"HSN/SAC if shown"}],
  "grand_total":0,"notes":""}
@@ -25,6 +25,9 @@ Rules:
 - A bill the recipient RECEIVED from a vendor (vendor name/GSTIN at the TOP, "Bill To" = the
   recipient) is "purchase_invoice"; party = the VENDOR (the issuer), party_role = "supplier".
 - An invoice the recipient ISSUED to a customer is "sales_invoice"; party = that customer.
+- A QUOTATION / PROFORMA / ESTIMATE (says "Quotation", "Quote", "Valid Until", "Quote For")
+  is doc_kind "quotation" — it is NOT an invoice; never label it purchase_invoice or
+  sales_invoice. A PURCHASE ORDER is "purchase_order".
 - "party" is ALWAYS the other company — never the recipient.
 - Transcribe EVERY line with quantity and UNIT rate (NOT the line total). null if unknown.
 - Never invent values."""
@@ -96,6 +99,25 @@ def extract(image_data_url):
 
 def to_message(v):
 	"""Extraction → the chat message that drives the normal draft flow."""
+	if v.get("doc_kind") in ("quotation", "purchase_order", "unknown"):
+		label = {"quotation": "QUOTATION", "purchase_order": "PURCHASE ORDER"}.get(v.get("doc_kind"), "document")
+		parts = [f"I uploaded a {label}"]
+		if v.get("bill_no"):
+			parts.append(f"number {v['bill_no']}")
+		if v.get("party"):
+			parts.append(f"from {v['party']}")
+		if v.get("bill_date"):
+			parts.append(f"dated {v['bill_date']}")
+		lines = "; ".join(
+			f"{l['item']} qty {l['qty']:g} rate {l['rate']:g}" for l in v.get("lines") or []
+		)
+		if lines:
+			parts.append(f"with lines: {lines}")
+		parts.append(
+			"— this is NOT an invoice, so do not create one. Summarize it and ask me what "
+			"I want to do with it (e.g. record a Supplier Quotation draft, or nothing)."
+		)
+		return " ".join(parts)
 	sales = v.get("doc_kind") == "sales_invoice" or v.get("party_role") == "customer"
 	kind = "sales invoice" if sales else "purchase invoice"
 	party_word = "customer" if sales else "supplier"
