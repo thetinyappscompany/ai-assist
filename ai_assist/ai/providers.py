@@ -10,9 +10,9 @@ import requests
 
 OPENAI_COMPAT = {
 	"openai": {"base": "https://api.openai.com/v1", "model": "gpt-4o"},
-	"groq": {"base": "https://api.groq.com/openai/v1", "model": "llama-3.3-70b-versatile"},
+	"groq": {"base": "https://api.groq.com/openai/v1", "model": "openai/gpt-oss-120b"},
 	"deepseek": {"base": "https://api.deepseek.com", "model": "deepseek-chat"},
-	"mistral": {"base": "https://api.mistral.ai/v1", "model": "mistral-large-latest"},
+	"mistral": {"base": "https://api.mistral.ai/v1", "model": "mistral-small-latest"},
 	"qwen": {
 		"base": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
 		"model": "qwen-plus",
@@ -37,6 +37,19 @@ def get_settings():
 	model = (s.model or "").strip() or None
 	vision_model = (s.vision_model or "").strip() or None
 	return provider, api_key, model, vision_model
+
+
+def get_vision_settings():
+	"""Vision may use its own provider/key (e.g. chat on Groq, vision on Mistral)."""
+	s = frappe.get_cached_doc("AI Assist Settings")
+	provider = (s.get("vision_provider") or s.provider or "groq").lower()
+	key = ""
+	if s.get("vision_provider"):
+		key = s.get_password("vision_api_key", raise_exception=False) or ""
+	if not key:
+		key = s.get_password("api_key", raise_exception=False) or ""
+	model = (s.vision_model or "").strip() or None
+	return provider, key, model
 
 
 class ProviderError(Exception):
@@ -198,9 +211,9 @@ def _chat_anthropic(messages, system, tools, api_key, model, max_tokens):
 
 def vision(image_data_url, prompt, provider=None, api_key=None, model=None, max_tokens=2048):
 	"""Single-image extraction. Returns the model's text reply."""
-	p, k, m, vm = get_settings()
-	provider = (provider or p).lower()
-	api_key = api_key or k
+	vp, vk, vm = get_vision_settings()
+	provider = (provider or vp).lower()
+	api_key = api_key or vk
 	model = model or vm or VISION_MODELS.get(provider)
 	if provider == "deepseek" or not model:
 		# DeepSeek has no vision — fall back to any configured vision-capable provider.

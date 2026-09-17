@@ -8,6 +8,8 @@
   "provider",
   "api_key",
   "model",
+  "vision_provider",
+  "vision_api_key",
   "vision_model"
  ],
  "fields": [
@@ -24,16 +26,29 @@
    "label": "API Key"
   },
   {
-   "description": "Optional — override the provider's default model",
+   "description": "Optional \u2014 override the provider's default model",
    "fieldname": "model",
    "fieldtype": "Data",
    "label": "Model"
   },
   {
-   "description": "Optional — model used for invoice/receipt image reading",
+   "description": "Optional \u2014 model used for invoice/receipt image reading",
    "fieldname": "vision_model",
    "fieldtype": "Data",
    "label": "Vision Model"
+  },
+  {
+   "fieldname": "vision_provider",
+   "fieldtype": "Select",
+   "label": "Vision Provider",
+   "options": "\ngroq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen",
+   "description": "Optional \u2014 provider for reading invoice/receipt images (empty = same as AI Provider)"
+  },
+  {
+   "fieldname": "vision_api_key",
+   "fieldtype": "Password",
+   "label": "Vision API Key",
+   "description": "Optional \u2014 key for the vision provider (empty = main API Key)"
   }
  ],
  "index_web_pages_for_search": 0,

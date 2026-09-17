@@ -16,6 +16,10 @@ ALL_MODES = ["basic", "pro", "max", "cowork"]
 
 def _friendly_ai_error(e):
 	msg = str(e)
+	if "tier_not_allowed" in msg or ("403" in msg and "subscription" in msg.lower()):
+		return ("The configured AI model isn't available on this API key's plan. Set a "
+			"free-tier model (e.g. 'mistral-small-latest') or a different provider/key in "
+			"AI Assist Settings.")
 	if "429" in msg or "rate" in msg.lower():
 		return "The AI provider is rate-limiting right now — wait a moment and try again. (Tip: switch to Groq or DeepSeek in AI Assist Settings for higher limits.)"
 	if "401" in msg or "invalid" in msg.lower() and "key" in msg.lower():
