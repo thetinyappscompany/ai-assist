@@ -21,7 +21,7 @@ OPENAI_COMPAT = {
 
 VISION_MODELS = {
 	"openai": "gpt-4o",
-	"groq": "meta-llama/llama-4-scout-17b-16e-instruct",
+	"groq": "qwen/qwen3.8-27b",  # llama-4-scout was retired; qwen3.8 takes images
 	"mistral": "pixtral-12b-2409",
 	"anthropic": "claude-sonnet-4-20250514",
 }
@@ -56,29 +56,42 @@ class ProviderError(Exception):
 	pass
 
 
+class ProviderNetworkError(ProviderError):
+	"""DNS/connection failure — the provider never answered. Triggers chat() fallback."""
+
+
 def _post(url, headers, payload):
 	import time
 
 	last = None
+	net_fails = 0
 	for attempt in range(3):
 		try:
 			r = requests.post(url, headers=headers, json=payload, timeout=TIMEOUT)
-			if r.status_code == 429:
-				# Brief backoff only — the web worker has a 120s budget for the WHOLE
-				# turn; better to fail into a friendly retry message than be killed.
-				last = f"HTTP 429: {r.text[:200]}"
-				time.sleep(8 * (attempt + 1))
-				continue
-			if r.status_code in (500, 502, 503, 529):
-				last = f"HTTP {r.status_code}: {r.text[:200]}"
-				time.sleep(2 * (attempt + 1))
-				continue
-			if r.status_code >= 400:
-				raise ProviderError(f"HTTP {r.status_code}: {r.text[:300]}")
-			return r.json()
 		except requests.RequestException as e:
+			# DNS/connection blip (flaky VPN). Fail over to the fallback provider
+			# fast instead of burning the worker's 120s budget retrying a dead path.
+			net_fails += 1
 			last = str(e)
-			time.sleep(2 * (attempt + 1))
+			if net_fails >= 2:
+				raise ProviderNetworkError(last)
+			time.sleep(1)
+			continue
+		if r.status_code == 429:
+			# Brief backoff only — the web worker has a 120s budget for the WHOLE
+			# turn, and chat()/vision() have a fallback provider to fail over to.
+			last = f"HTTP 429: {r.text[:200]}"
+			if attempt < 2:
+				time.sleep(4 * (attempt + 1))
+			continue
+		if r.status_code in (500, 502, 503, 529):
+			last = f"HTTP {r.status_code}: {r.text[:200]}"
+			if attempt < 2:
+				time.sleep(2 * (attempt + 1))
+			continue
+		if r.status_code >= 400:
+			raise ProviderError(f"HTTP {r.status_code}: {r.text[:300]}")
+		return r.json()
 	raise ProviderError(last or "provider unreachable")
 
 
@@ -89,7 +102,8 @@ def chat(messages, system=None, tools=None, provider=None, api_key=None, model=N
 	tools:    OpenAI-style [{type:"function", function:{name, description, parameters}}]
 	Returns {"text": str, "tool_calls": [{"id","name","arguments"(dict)}], "raw_message": dict}
 	"""
-	if not provider or not api_key:
+	explicit = bool(provider and api_key)
+	if not explicit:
 		p, k, m, _ = get_settings()
 		provider = provider or p
 		api_key = api_key or k
@@ -98,6 +112,33 @@ def chat(messages, system=None, tools=None, provider=None, api_key=None, model=N
 		raise ProviderError("No AI key configured — set one in AI Assist Settings.")
 
 	provider = provider.lower()
+	try:
+		return _dispatch(provider, messages, system, tools, api_key, model, max_tokens)
+	except ProviderError as e:
+		# Primary failed (VPN DNS blip, rate limit, outage). If a second provider
+		# is configured under Vision, retry the same turn there once.
+		fb, fb_key = _fallback_chat_provider(provider)
+		if explicit or not fb:
+			raise
+		frappe.logger("ai_assist").warning(f"{provider} failed ({e}) — falling back to {fb}")
+		try:
+			return _dispatch(fb, messages, system, tools, fb_key, None, max_tokens)
+		except ProviderError:
+			raise e  # the primary's error is the one worth showing
+
+
+def _fallback_chat_provider(primary):
+	"""The vision provider doubles as the chat fallback when it's a different,
+	chat-capable provider with its own key (e.g. chat=groq, vision=mistral)."""
+	s = frappe.get_cached_doc("AI Assist Settings")
+	fb = (s.get("vision_provider") or "").lower()
+	if not fb or fb == primary or (fb not in OPENAI_COMPAT and fb != "anthropic"):
+		return None, None
+	key = s.get_password("vision_api_key", raise_exception=False) or ""
+	return (fb, key) if key else (None, None)
+
+
+def _dispatch(provider, messages, system, tools, api_key, model, max_tokens):
 	if provider == "anthropic":
 		return _chat_anthropic(messages, system, tools, api_key, model, max_tokens)
 	if provider == "gemini":
@@ -221,6 +262,21 @@ def vision(image_data_url, prompt, provider=None, api_key=None, model=None, max_
 	if not api_key:
 		raise ProviderError("No AI key configured — set one in AI Assist Settings.")
 
+	try:
+		return _vision_call(provider, api_key, model, image_data_url, prompt, max_tokens)
+	except ProviderError as e:
+		# Vision provider down/rate-limited → try the main chat provider's vision model.
+		p, k, _, _ = get_settings()
+		if p == provider or not k or not VISION_MODELS.get(p):
+			raise
+		frappe.logger("ai_assist").warning(f"vision on {provider} failed ({e}) — falling back to {p}")
+		try:
+			return _vision_call(p, k, VISION_MODELS[p], image_data_url, prompt, max_tokens)
+		except ProviderError:
+			raise e
+
+
+def _vision_call(provider, api_key, model, image_data_url, prompt, max_tokens):
 	if provider == "anthropic":
 		import re
 

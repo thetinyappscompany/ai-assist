@@ -20,6 +20,9 @@ def _friendly_ai_error(e):
 		return ("The configured AI model isn't available on this API key's plan. Set a "
 			"free-tier model (e.g. 'mistral-small-latest') or a different provider/key in "
 			"AI Assist Settings.")
+	if "NameResolutionError" in msg or "Max retries exceeded" in msg or "Connection" in msg:
+		return ("Couldn't reach the AI provider — your internet/VPN connection dropped for a "
+			"moment. Check the connection and try again.")
 	if "429" in msg or "rate" in msg.lower():
 		return "The AI provider is rate-limiting right now — wait a moment and try again. (Tip: switch to Groq or DeepSeek in AI Assist Settings for higher limits.)"
 	if "401" in msg or "invalid" in msg.lower() and "key" in msg.lower():
