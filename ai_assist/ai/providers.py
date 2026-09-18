@@ -112,19 +112,45 @@ def chat(messages, system=None, tools=None, provider=None, api_key=None, model=N
 		raise ProviderError("No AI key configured — set one in AI Assist Settings.")
 
 	provider = provider.lower()
+	fb, fb_key = (None, None) if explicit else _fallback_chat_provider(provider)
+	if fb and _limited(provider):
+		# Primary recently exhausted its 429 retries — skip straight to the
+		# fallback for LIMIT_COOLDOWN instead of paying ~12s of backoff per turn.
+		try:
+			return _dispatch(fb, messages, system, tools, fb_key, None, max_tokens)
+		except ProviderError:
+			pass  # fallback down too — give the primary its chance after all
 	try:
 		return _dispatch(provider, messages, system, tools, api_key, model, max_tokens)
 	except ProviderError as e:
 		# Primary failed (VPN DNS blip, rate limit, outage). If a second provider
 		# is configured under Vision, retry the same turn there once.
-		fb, fb_key = _fallback_chat_provider(provider)
-		if explicit or not fb:
+		if "429" in str(e):
+			_mark_limited(provider)
+		if not fb:
 			raise
 		frappe.logger("ai_assist").warning(f"{provider} failed ({e}) — falling back to {fb}")
 		try:
 			return _dispatch(fb, messages, system, tools, fb_key, None, max_tokens)
 		except ProviderError:
 			raise e  # the primary's error is the one worth showing
+
+
+LIMIT_COOLDOWN = 600  # seconds a provider sits out after exhausting its 429 retries
+
+
+def _limited(provider):
+	try:
+		return bool(frappe.cache().get_value(f"ai_assist_limited:{provider}"))
+	except Exception:
+		return False
+
+
+def _mark_limited(provider):
+	try:
+		frappe.cache().set_value(f"ai_assist_limited:{provider}", 1, expires_in_sec=LIMIT_COOLDOWN)
+	except Exception:
+		pass
 
 
 def _fallback_chat_provider(primary):
