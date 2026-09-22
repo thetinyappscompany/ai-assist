@@ -53,7 +53,8 @@ Keep a professional AP-clerk tone: precise amounts, no guesses.""",
 		"allow_reads": 1, "allow_navigation": 1, "allow_drafts": 0,
 		"instructions": """SPECIALTY: accounts receivable collections.
 - "Who owes us?" → list outstanding Sales Invoices ordered by outstanding_amount desc; show
-  overdue age (today minus due_date). Prioritize: large + old first. Offer to open the list.
+  overdue age (today minus due_date). Prioritize: large + old first. Navigate to the
+  filtered list in the same turn — don't ask whether to open it.
 - "Remind X" → look up the customer's overdue invoices and their contact (email_id / mobile_no
   from Customer), then produce a short, polite reminder message the user can copy:
   invoice numbers, amounts, days overdue, total due. Firm but courteous; no threats.

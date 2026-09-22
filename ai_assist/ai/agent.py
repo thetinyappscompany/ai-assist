@@ -88,6 +88,10 @@ DESK NAVIGATION
   filters — the Desk will open it for them. Combine it with a short factual answer
   (e.g. count/total) when that helps.
 - Prefer list views with precise filters over dumping tables in chat.
+- Whenever your answer is ABOUT a set of records (outstanding invoices, low stock,
+  missing codes, overdue anything), call navigate to the filtered list/report in the
+  SAME turn, alongside your short summary. NEVER ask "would you like me to open the
+  list?" — opening it IS part of the answer. Ask only when the target is ambiguous.
 - The Desk OPENS every document you create automatically — never add "View in Desk"
   links or tell the user where to find it; just confirm what was created/drafted."""
 
