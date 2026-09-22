@@ -3,6 +3,8 @@
  *  - launcher next to the notification bell (desktop navbar) and below Notification
  *    (workspace sidebar)
  *  - draggable panel; dock it to the left/right edge or float it anywhere (persisted)
+ *  - the "+" button spawns ADDITIONAL independent chat windows (own agent + history),
+ *    cascaded beside the current one — run Collections and Operator side by side
  *  - the agent can answer AND navigate the Desk (list/form/report with filters)
  * Backend: ai_assist.api.desk_chat (Frappe session auth; frappe.call handles CSRF). */
 (function () {
@@ -11,7 +13,6 @@
 	window.__erpera_widget = true;
 
 	var LS_KEY = "erpera_widget_state";
-	var chat = { history: [], state: null, busy: false, agent: "analyst", agents: [] };
 
 	var AI_ICON =
 		'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7L12 3z"/><path d="M18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z"/></svg>';
@@ -22,11 +23,11 @@
 		".erpera-fab{display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-muted,#6b7280)}",
 		".erpera-fab:hover{color:var(--text-color,#111)}",
 		".erpera-navbar-btn{background:none;border:none;padding:4px;margin-right:2px}",
-		"#erpera-panel{position:fixed;z-index:1050;width:380px;height:560px;max-height:85vh;display:flex;flex-direction:column;" +
+		".erpera-panel{position:fixed;z-index:1050;width:380px;height:560px;max-height:85vh;display:flex;flex-direction:column;" +
 			"background:var(--card-bg,var(--bg-color,#fff));color:var(--text-color,#111);border:1px solid var(--border-color,#e5e7eb);" +
 			"border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.18);overflow:hidden;font-size:13px}",
-		"#erpera-panel.erpera-dock-right{top:0;right:0;bottom:0;left:auto;height:100vh;max-height:100vh;border-radius:0;border-top:none;border-bottom:none;border-right:none}",
-		"#erpera-panel.erpera-dock-left{top:0;left:0;bottom:0;right:auto;height:100vh;max-height:100vh;border-radius:0;border-top:none;border-bottom:none;border-left:none}",
+		".erpera-panel.erpera-dock-right{top:0;right:0;bottom:0;left:auto;height:100vh;max-height:100vh;border-radius:0;border-top:none;border-bottom:none;border-right:none}",
+		".erpera-panel.erpera-dock-left{top:0;left:0;bottom:0;right:auto;height:100vh;max-height:100vh;border-radius:0;border-top:none;border-bottom:none;border-left:none}",
 		".erpera-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border-color,#e5e7eb);cursor:grab;user-select:none}",
 		".erpera-head:active{cursor:grabbing}",
 		".erpera-head .erpera-title{font-weight:600;font-size:13px;flex:1}",
@@ -60,9 +61,6 @@
 	].join("\n");
 	document.head.appendChild(css);
 
-	/* ── panel ──────────────────────────────────────────────────────────── */
-	var panel = null;
-
 	function saveState(s) { try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch (e) {} }
 	function loadState() { try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch (e) { return {}; } }
 
@@ -79,17 +77,60 @@
 		return s;
 	}
 
-	function ensurePanel() {
-		if (panel) return panel;
-		panel = document.createElement("div");
-		panel.id = "erpera-panel";
+	function routeTo(href) {
+		if (href.indexOf("?") !== -1 || !(window.frappe && frappe.set_route)) {
+			// Query-string links (filtered lists) keep their filters via full navigation.
+			location.href = href;
+			return;
+		}
+		frappe.set_route(href.replace(/^\/(app|desk)\//, "").split("/"));
+	}
+
+	/* ── shared agent list (fetched once for every window) ──────────────── */
+	var agents = [];
+	var agentsLoaded = false;
+	var agentWaiters = [];
+
+	function agentById(id) {
+		for (var i = 0; i < agents.length; i++) if (agents[i].agent_id === id) return agents[i];
+		return null;
+	}
+
+	function whenAgents(fn) {
+		if (agentsLoaded) fn();
+		else agentWaiters.push(fn);
+	}
+
+	function fetchAgents() {
+		frappe.call({
+			method: "ai_assist.api.list_agents",
+			callback: function (r) {
+				agents = ((r.message || {}).agents) || [];
+				agentsLoaded = true;
+				agentWaiters.forEach(function (fn) { try { fn(); } catch (e) {} });
+				agentWaiters = [];
+			},
+		});
+	}
+
+	/* ── chat windows ───────────────────────────────────────────────────── */
+	var zTop = 1050;
+	var windows = [];
+	var primary = null;
+
+	function createWindow(opts) {
+		opts = opts || {};
+		var isPrimary = !!opts.primary;
+		var chat = { history: [], state: null, busy: false, agent: opts.agent || "analyst" };
+		var panel = document.createElement("div");
+		panel.className = "erpera-panel";
 		panel.style.display = "none";
 		panel.innerHTML =
 			'<div class="erpera-head">' +
 			'<span style="display:flex;color:var(--primary,#2490ef)">' + AI_ICON + "</span>" +
 			'<span class="erpera-title">ERPERA Assist</span>' +
 			'<select class="erpera-agent" title="Choose agent"></select>' +
-			'<button class="erpera-clear" title="New chat"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>' +
+			'<button class="erpera-clear" title="New chat window"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>' +
 			'<button class="erpera-close" title="Close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
 			"</div>" +
 			'<div class="erpera-body"></div>' +
@@ -108,23 +149,150 @@
 
 		var head = panel.querySelector(".erpera-head");
 		var ta = panel.querySelector("textarea");
-		panel.querySelector(".erpera-close").addEventListener("click", function () { togglePanel(false); });
+		var sel = panel.querySelector("select.erpera-agent");
+
+		function addMsg(role, text) {
+			var body = panel.querySelector(".erpera-body");
+			var el = document.createElement("div");
+			el.className = "erpera-msg " + (role === "u" ? "u" : "b");
+			el.innerHTML = role === "u" ? md(text).replace(/<[^>]+>/g, "") : md(text);
+			body.appendChild(el);
+			body.scrollTop = body.scrollHeight;
+			return el;
+		}
+
+		function addTyping() {
+			var body = panel.querySelector(".erpera-body");
+			var el = document.createElement("div");
+			el.className = "erpera-typing";
+			el.innerHTML = "<span></span><span></span><span></span>";
+			body.appendChild(el); body.scrollTop = body.scrollHeight;
+			return el;
+		}
+
+		function addNavChip(label) {
+			var body = panel.querySelector(".erpera-body");
+			var el = document.createElement("div");
+			el.className = "erpera-nav-chip";
+			el.innerHTML =
+				'<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h13M12 6l6 6-6 6"/></svg> Opened ' +
+				md(label).replace(/<[^>]+>/g, "");
+			body.appendChild(el); body.scrollTop = body.scrollHeight;
+		}
+
+		function runActions(actions) {
+			(actions || []).forEach(function (a) {
+				try {
+					if (a.type === "list" && a.doctype) {
+						if (window.frappe && frappe.set_route) {
+							frappe.route_options = a.filters || {};
+							frappe.set_route("List", a.doctype);
+						}
+						addNavChip(a.doctype + " list");
+					} else if (a.type === "form" && a.doctype && a.name) {
+						frappe.set_route("Form", a.doctype, a.name);
+						addNavChip(a.doctype + " " + a.name);
+					} else if (a.type === "new" && a.doctype) {
+						frappe.new_doc(a.doctype);
+						addNavChip("new " + a.doctype);
+					} else if ((a.type === "query-report" || a.type === "report") && (a.report || a.doctype)) {
+						frappe.route_options = a.filters || {};
+						frappe.set_route("query-report", a.report || a.doctype);
+						addNavChip(a.report || a.doctype);
+					}
+				} catch (e) { /* navigation is best-effort */ }
+			});
+		}
+
+		function renderDraftBar() {
+			var bar = panel.querySelector(".erpera-draft");
+			var d = chat.state && chat.state.phase === "drafted" && chat.state.draft;
+			if (!d) { bar.style.display = "none"; bar.innerHTML = ""; return; }
+			bar.style.display = "flex";
+			bar.innerHTML =
+				"<b>Draft: " + d.docname + "</b>" +
+				'<button class="primary" data-act="submit">Submit</button>' +
+				'<button data-act="discard">Discard</button>';
+			bar.querySelectorAll("button").forEach(function (b) {
+				b.addEventListener("click", function () { sendText(b.getAttribute("data-act")); });
+			});
+		}
+
+		function renderHint() {
+			var a = agentById(chat.agent);
+			panel.querySelector(".erpera-hint").textContent =
+				a && a.allow_drafts
+					? "Creates drafts only — you approve every submission."
+					: "Reads & navigation only — nothing is changed without you.";
+		}
+
+		function greet() {
+			var a = agentById(chat.agent);
+			if (a) addMsg("b", "**" + a.label + "** here. " + (a.description || "How can I help?"));
+			else addMsg("b", "Hi — ask me about your data, or say **show outstanding invoices** and I'll take you there.");
+		}
+
+		function fillAgentSelect() {
+			sel.innerHTML = agents
+				.map(function (a) { return '<option value="' + a.agent_id + '">' + a.label + "</option>"; })
+				.join("");
+			if (!agentById(chat.agent) && agents.length) chat.agent = agents[0].agent_id;
+			sel.value = chat.agent;
+			renderHint();
+		}
+
+		function send() {
+			var txt = ta.value.trim();
+			if (!txt) return;
+			ta.value = "";
+			sendText(txt);
+		}
+
+		function sendText(txt) {
+			if (chat.busy) return;
+			chat.busy = true;
+			panel.querySelector(".erpera-send").disabled = true;
+			addMsg("u", txt);
+			var typing = addTyping();
+			frappe.call({
+				method: "ai_assist.api.desk_chat",
+				args: { message: txt, history: chat.history, agent: chat.agent, state: chat.state },
+				callback: function (r) {
+					typing.remove();
+					var m = r.message || {};
+					chat.history = m.history || chat.history;
+					chat.state = m.state || null;
+					addMsg("b", m.reply || m.error || "…");
+					runActions(m.actions);
+					renderDraftBar();
+				},
+				error: function () {
+					typing.remove();
+					addMsg("b", "Something went wrong — try again.");
+				},
+				always: function () {
+					chat.busy = false;
+					panel.querySelector(".erpera-send").disabled = false;
+				},
+			});
+		}
+
+		panel.querySelector(".erpera-close").addEventListener("click", function () {
+			if (isPrimary) togglePanel(false);
+			else w.destroy();
+		});
 		panel.querySelector(".erpera-clear").addEventListener("click", function () {
-			chat.history = []; chat.state = null;
-			panel.querySelector(".erpera-body").innerHTML = "";
-			renderDraftBar();
-			addMsg("b", "Fresh chat. What do you need?");
+			// "+" spawns a NEW independent window (same agent), cascaded beside this one.
+			spawnWindow(chat.agent, panel);
 		});
 		panel.querySelector(".erpera-send").addEventListener("click", send);
-		var sel = panel.querySelector("select.erpera-agent");
 		sel.addEventListener("change", function () {
 			chat.agent = sel.value;
 			chat.history = []; chat.state = null;
-			var st = loadState(); st.agent = chat.agent; saveState(st);
-			var a = agentById(chat.agent);
+			if (isPrimary) { var st = loadState(); st.agent = chat.agent; saveState(st); }
 			panel.querySelector(".erpera-body").innerHTML = "";
 			renderDraftBar(); renderHint();
-			addMsg("b", "**" + (a ? a.label : chat.agent) + "** here. " + (a && a.description ? a.description : "How can I help?"));
+			greet();
 		});
 		var fileInp = panel.querySelector(".erpera-file");
 		panel.querySelector(".erpera-attach").addEventListener("click", function () { fileInp.click(); });
@@ -159,11 +327,13 @@
 			var a = e.target.closest && e.target.closest("a[data-erpera-route]");
 			if (a) { e.preventDefault(); routeTo(a.getAttribute("href")); }
 		});
+		// Clicking any window raises it above its siblings.
+		panel.addEventListener("pointerdown", function () { panel.style.zIndex = ++zTop; }, true);
 
 		/* drag + dock */
 		var drag = null;
 		head.addEventListener("pointerdown", function (e) {
-			if (e.target.closest("button")) return;
+			if (e.target.closest("button") || e.target.closest("select")) return;
 			var r = panel.getBoundingClientRect();
 			drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
 			panel.classList.remove("erpera-dock-left", "erpera-dock-right");
@@ -182,179 +352,73 @@
 			drag = null;
 			var dock = e.clientX < 90 ? "left" : e.clientX > innerWidth - 90 ? "right" : null;
 			applyDock(dock, panel.style.left, panel.style.top);
-			saveState({ open: true, dock: dock, left: panel.style.left, top: panel.style.top });
+			if (isPrimary) saveState({ open: true, dock: dock, left: panel.style.left, top: panel.style.top, agent: chat.agent });
 		});
 
-		var st = loadState();
-		applyDock(st.dock, st.left, st.top);
-		return panel;
+		function applyDock(dock, left, top) {
+			panel.classList.remove("erpera-dock-left", "erpera-dock-right");
+			panel.style.left = panel.style.top = panel.style.right = panel.style.bottom = "";
+			if (dock === "left") panel.classList.add("erpera-dock-left");
+			else if (dock === "right") panel.classList.add("erpera-dock-right");
+			else if (left && top) { panel.style.left = left; panel.style.top = top; }
+			else { panel.style.right = "24px"; panel.style.bottom = "24px"; }
+		}
+
+		var w = {
+			panel: panel,
+			chat: chat,
+			isPrimary: isPrimary,
+			alive: true,
+			applyDock: applyDock,
+			show: function () {
+				panel.style.display = "flex";
+				panel.style.zIndex = ++zTop;
+				if (!panel.querySelector(".erpera-body").children.length) greet();
+				ta.focus();
+			},
+			hide: function () { panel.style.display = "none"; },
+			destroy: function () {
+				w.alive = false;
+				panel.remove();
+				var i = windows.indexOf(w);
+				if (i !== -1) windows.splice(i, 1);
+			},
+		};
+		windows.push(w);
+
+		whenAgents(fillAgentSelect);
+
+		if (isPrimary) {
+			var st = loadState();
+			if (st.agent) chat.agent = st.agent;
+			applyDock(st.dock, st.left, st.top);
+		} else {
+			if (opts.left && opts.top) { panel.style.left = opts.left; panel.style.top = opts.top; }
+			else { panel.style.right = (opts.right || 24) + "px"; panel.style.bottom = (opts.bottom || 24) + "px"; }
+			w.show();
+		}
+		return w;
 	}
 
-	function applyDock(dock, left, top) {
-		panel.classList.remove("erpera-dock-left", "erpera-dock-right");
-		panel.style.left = panel.style.top = panel.style.right = panel.style.bottom = "";
-		if (dock === "left") panel.classList.add("erpera-dock-left");
-		else if (dock === "right") panel.classList.add("erpera-dock-right");
-		else if (left && top) { panel.style.left = left; panel.style.top = top; }
-		else { panel.style.right = "24px"; panel.style.bottom = "24px"; }
+	function spawnWindow(agent, fromPanel) {
+		// Place the new window beside the one that spawned it; cascade when space runs out.
+		var r = fromPanel ? fromPanel.getBoundingClientRect() : null;
+		var opts = { agent: agent };
+		if (r) {
+			var left = r.left - 396;                       // to the left of the spawner
+			if (left < 8) left = Math.min(r.right + 16, innerWidth - 388); // else to the right
+			var top = Math.min(Math.max(r.top + 28 * (windows.length - 1) % 120, 8), innerHeight - 300);
+			opts.left = Math.max(8, left) + "px";
+			opts.top = top + "px";
+		}
+		return createWindow(opts);
 	}
 
 	function togglePanel(show) {
-		ensurePanel();
-		var open = show !== undefined ? show : panel.style.display === "none";
-		panel.style.display = open ? "flex" : "none";
+		if (!primary) primary = createWindow({ primary: true });
+		var open = show !== undefined ? show : primary.panel.style.display === "none";
+		if (open) primary.show(); else primary.hide();
 		var st = loadState(); st.open = open; saveState(st);
-		if (open) {
-			if (!panel.querySelector(".erpera-body").children.length)
-				addMsg("b", "Hi — ask me about your data, or say **show outstanding invoices** and I'll take you there.");
-			panel.querySelector("textarea").focus();
-		}
-	}
-
-	function agentById(id) {
-		for (var i = 0; i < chat.agents.length; i++) if (chat.agents[i].agent_id === id) return chat.agents[i];
-		return null;
-	}
-
-	function renderHint() {
-		var a = agentById(chat.agent);
-		panel.querySelector(".erpera-hint").textContent =
-			a && a.allow_drafts
-				? "Creates drafts only — you approve every submission."
-				: "Reads & navigation only — nothing is changed without you.";
-	}
-
-	function loadAgents() {
-		frappe.call({
-			method: "ai_assist.api.list_agents",
-			callback: function (r) {
-				chat.agents = ((r.message || {}).agents) || [];
-				var sel = panel.querySelector("select.erpera-agent");
-				sel.innerHTML = chat.agents
-					.map(function (a) { return '<option value="' + a.agent_id + '">' + a.label + "</option>"; })
-					.join("");
-				var st = loadState();
-				if (st.agent && agentById(st.agent)) chat.agent = st.agent;
-				sel.value = chat.agent;
-				renderHint();
-			},
-		});
-	}
-
-	function addMsg(role, text) {
-		var body = panel.querySelector(".erpera-body");
-		var el = document.createElement("div");
-		el.className = "erpera-msg " + (role === "u" ? "u" : "b");
-		el.innerHTML = role === "u" ? md(text).replace(/<[^>]+>/g, "") : md(text);
-		body.appendChild(el);
-		body.scrollTop = body.scrollHeight;
-		return el;
-	}
-
-	function addTyping() {
-		var body = panel.querySelector(".erpera-body");
-		var el = document.createElement("div");
-		el.className = "erpera-typing";
-		el.innerHTML = "<span></span><span></span><span></span>";
-		body.appendChild(el); body.scrollTop = body.scrollHeight;
-		return el;
-	}
-
-	function addNavChip(label) {
-		var body = panel.querySelector(".erpera-body");
-		var el = document.createElement("div");
-		el.className = "erpera-nav-chip";
-		el.innerHTML =
-			'<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h13M12 6l6 6-6 6"/></svg> Opened ' +
-			md(label).replace(/<[^>]+>/g, "");
-		body.appendChild(el); body.scrollTop = body.scrollHeight;
-	}
-
-	/* ── navigation actions ─────────────────────────────────────────────── */
-	function routeTo(href) {
-		if (href.indexOf("?") !== -1 || !(window.frappe && frappe.set_route)) {
-			// Query-string links (filtered lists) keep their filters via full navigation.
-			location.href = href;
-			return;
-		}
-		frappe.set_route(href.replace(/^\/(app|desk)\//, "").split("/"));
-	}
-
-	function runActions(actions) {
-		(actions || []).forEach(function (a) {
-			try {
-				if (a.type === "list" && a.doctype) {
-					if (window.frappe && frappe.set_route) {
-						frappe.route_options = a.filters || {};
-						frappe.set_route("List", a.doctype);
-					}
-					addNavChip(a.doctype + " list");
-				} else if (a.type === "form" && a.doctype && a.name) {
-					frappe.set_route("Form", a.doctype, a.name);
-					addNavChip(a.doctype + " " + a.name);
-				} else if (a.type === "new" && a.doctype) {
-					frappe.new_doc(a.doctype);
-					addNavChip("new " + a.doctype);
-				} else if ((a.type === "query-report" || a.type === "report") && (a.report || a.doctype)) {
-					frappe.route_options = a.filters || {};
-					frappe.set_route("query-report", a.report || a.doctype);
-					addNavChip(a.report || a.doctype);
-				}
-			} catch (e) { /* navigation is best-effort */ }
-		});
-	}
-
-	/* ── draft bar (approval gate) ──────────────────────────────────────── */
-	function renderDraftBar() {
-		var bar = panel.querySelector(".erpera-draft");
-		var d = chat.state && chat.state.phase === "drafted" && chat.state.draft;
-		if (!d) { bar.style.display = "none"; bar.innerHTML = ""; return; }
-		bar.style.display = "flex";
-		bar.innerHTML =
-			"<b>Draft: " + d.docname + "</b>" +
-			'<button class="primary" data-act="submit">Submit</button>' +
-			'<button data-act="discard">Discard</button>';
-		bar.querySelectorAll("button").forEach(function (b) {
-			b.addEventListener("click", function () { sendText(b.getAttribute("data-act")); });
-		});
-	}
-
-	/* ── send ───────────────────────────────────────────────────────────── */
-	function send() {
-		var ta = panel.querySelector("textarea");
-		var txt = ta.value.trim();
-		if (!txt) return;
-		ta.value = "";
-		sendText(txt);
-	}
-
-	function sendText(txt) {
-		if (chat.busy) return;
-		chat.busy = true;
-		panel.querySelector(".erpera-send").disabled = true;
-		addMsg("u", txt);
-		var typing = addTyping();
-		frappe.call({
-			method: "ai_assist.api.desk_chat",
-			args: { message: txt, history: chat.history, agent: chat.agent, state: chat.state },
-			callback: function (r) {
-				typing.remove();
-				var m = r.message || {};
-				chat.history = m.history || chat.history;
-				chat.state = m.state || null;
-				addMsg("b", m.reply || m.error || "…");
-				runActions(m.actions);
-				renderDraftBar();
-			},
-			error: function () {
-				typing.remove();
-				addMsg("b", "Something went wrong — try again.");
-			},
-			always: function () {
-				chat.busy = false;
-				panel.querySelector(".erpera-send").disabled = false;
-			},
-		});
 	}
 
 	/* ── launchers ──────────────────────────────────────────────────────── */
@@ -398,8 +462,8 @@
 	function injectAll() { injectDesktopNavbar(); injectSidebar(); }
 
 	function start() {
-		ensurePanel();
-		loadAgents();
+		primary = createWindow({ primary: true });
+		fetchAgents();
 		injectAll();
 		new MutationObserver(function () { injectAll(); }).observe(document.body, { childList: true, subtree: true });
 		var st = loadState();
