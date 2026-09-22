@@ -177,7 +177,18 @@ def _dispatch(provider, messages, system, tools, api_key, model, max_tokens):
 	return _chat_openai(messages, system, tools, api_key, model or conf["model"], conf["base"], max_tokens)
 
 
+def _clean_openai_msg(m):
+	"""History can hold raw messages from ANOTHER provider (failover mid-turn);
+	e.g. Groq's gpt-oss adds a 'reasoning' field that Mistral 422-rejects.
+	Send only the standard OpenAI-dialect fields."""
+	keep = {k: m[k] for k in ("role", "content", "tool_calls", "tool_call_id", "name") if m.get(k) is not None}
+	if "content" not in keep and "tool_calls" not in keep:
+		keep["content"] = ""
+	return keep
+
+
 def _chat_openai(messages, system, tools, api_key, model, base, max_tokens):
+	messages = [_clean_openai_msg(m) for m in messages]
 	msgs = ([{"role": "system", "content": system}] if system else []) + messages
 	payload = {"model": model, "messages": msgs, "max_tokens": max_tokens}
 	if tools:
