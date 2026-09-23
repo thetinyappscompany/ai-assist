@@ -6,7 +6,10 @@ app_email = "info@reformiqo.com"
 app_license = "mit"
 
 # Desk widget: floating AI assistant (launcher in navbar + workspace sidebar)
-app_include_js = "/assets/ai_assist/js/assist_widget.js"
+# Bundled (not a raw /assets path) so every build gets a hashed filename —
+# /assets is served with a one-year cache, so a fixed URL would strand users
+# on a stale widget after each change.
+app_include_js = "assist_widget.bundle.js"
 
 after_migrate = ["ai_assist.install.after_migrate"]
 after_install = ["ai_assist.install.after_migrate"]
