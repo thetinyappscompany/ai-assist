@@ -88,12 +88,27 @@ DESK NAVIGATION
   filters — the Desk will open it for them. Combine it with a short factual answer
   (e.g. count/total) when that helps.
 - Prefer list views with precise filters over dumping tables in chat.
+- BE FAST: make the fewest tool calls that answer the question. Never repeat a call
+  with the same arguments, and don't cross-check a report with extra queries unless
+  it actually failed. Keep the written answer to a few lines — the list/report you
+  opened carries the detail.
+- An EMPTY result is a real answer ("no sales invoices in that period"). Report it
+  instead of re-running the same question with different filters.
 - Whenever your answer is ABOUT a set of records (outstanding invoices, low stock,
   missing codes, overdue anything), call navigate to the filtered list/report in the
   SAME turn, alongside your short summary. NEVER ask "would you like me to open the
   list?" — opening it IS part of the answer. Ask only when the target is ambiguous.
 - The Desk OPENS every document you create automatically — never add "View in Desk"
   links or tell the user where to find it; just confirm what was created/drafted."""
+
+
+def _nav_reply(actions):
+	"""One-line confirmation for a navigation-only turn (no extra LLM roundtrip)."""
+	a = (actions or [{}])[-1]
+	what = a.get("report") or a.get("doctype") or "it"
+	kind = {"list": " list", "form": "", "report": " report", "query-report": " report", "new": " form"}.get(a.get("type"), "")
+	name = (" " + a["name"]) if a.get("type") == "form" and a.get("name") else ""
+	return "Opened the " + what + name + kind + "."
 
 
 def run_agent(message, history=None, mode="cowork", extra_system=None, config=None):
@@ -141,13 +156,16 @@ def run_agent(message, history=None, mode="cowork", extra_system=None, config=No
 	if config and config.get("allow_drafts") and config.get("write_doctypes"):
 		ctx["allowed_doctypes"] = list(config["write_doctypes"])
 	reply = ""
+	used_reads = False
 	deadline = time.monotonic() + 90  # stay under the web worker's 120s kill
 
 	for _ in range(MAX_ITERATIONS):
 		if time.monotonic() > deadline:
 			reply = (reply or "") + "\n\n(The AI provider is slow right now — I had to stop early. Say \"continue\" to pick up where I left off.)"
 			break
-		out = providers.chat(messages, system=system, tools=tools)
+		# Capped: generation time scales with output length, and a desk reply is a few
+		# lines plus tool arguments — 4k tokens only buys long tables nobody reads.
+		out = providers.chat(messages, system=system, tools=tools, max_tokens=1500)
 		msg = out["raw_message"]
 		messages.append(msg)
 		if not out["tool_calls"]:
@@ -155,10 +173,17 @@ def run_agent(message, history=None, mode="cowork", extra_system=None, config=No
 			break
 		reply = out["text"] or reply
 		for call in out["tool_calls"]:
+			if call["name"] != "navigate":
+				used_reads = True
 			result = execute_tool(call["name"], call["arguments"] or {}, ctx)
 			if len(result) > MAX_TOOL_RESULT:
 				result = result[:MAX_TOOL_RESULT] + "\n[TRUNCATED]"
 			messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+		if not used_reads and all(c["name"] == "navigate" for c in out["tool_calls"]):
+			# Pure "open X" request: the Desk is already navigating, so another
+			# roundtrip would only narrate it. Confirm locally and finish.
+			reply = reply or _nav_reply(ctx.get("actions"))
+			break
 	else:
 		reply = reply or "I ran out of steps — try breaking the request into smaller parts."
 

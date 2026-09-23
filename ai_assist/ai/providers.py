@@ -4,6 +4,7 @@
 # (site-wide platform key) unless the caller passes overrides.
 
 import json
+import time
 
 import frappe
 import requests
@@ -27,6 +28,22 @@ VISION_MODELS = {
 }
 
 TIMEOUT = 120
+
+# One pooled session per worker: keep-alive means the DNS lookup and TLS handshake
+# are paid once, not on every roundtrip of every turn. On a box with flaky DNS that
+# alone was worth multi-second stalls mid-conversation.
+_session = None
+
+
+def _get_session():
+	global _session
+	if _session is None:
+		import requests.adapters
+
+		_session = requests.Session()
+		adapter = requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=8, max_retries=0)
+		_session.mount("https://", adapter)
+	return _session
 
 
 def get_settings():
@@ -60,14 +77,12 @@ class ProviderNetworkError(ProviderError):
 	"""DNS/connection failure — the provider never answered. Triggers chat() fallback."""
 
 
-def _post(url, headers, payload):
-	import time
-
+def _post(url, headers, payload, backoff_429=True):
 	last = None
 	net_fails = 0
 	for attempt in range(3):
 		try:
-			r = requests.post(url, headers=headers, json=payload, timeout=TIMEOUT)
+			r = _get_session().post(url, headers=headers, json=payload, timeout=TIMEOUT)
 		except requests.RequestException as e:
 			# DNS/connection blip (flaky VPN). Fail over to the fallback provider
 			# fast instead of burning the worker's 120s budget retrying a dead path.
@@ -78,9 +93,10 @@ def _post(url, headers, payload):
 			time.sleep(1)
 			continue
 		if r.status_code == 429:
-			# Brief backoff only — the web worker has a 120s budget for the WHOLE
-			# turn, and chat()/vision() have a fallback provider to fail over to.
 			last = f"HTTP 429: {r.text[:200]}"
+			if not backoff_429:
+				# Another provider is available — trying it now beats sleeping here.
+				raise ProviderError(last)
 			if attempt < 2:
 				time.sleep(4 * (attempt + 1))
 			continue
@@ -113,27 +129,36 @@ def chat(messages, system=None, tools=None, provider=None, api_key=None, model=N
 
 	provider = provider.lower()
 	fb, fb_key = (None, None) if explicit else _fallback_chat_provider(provider)
-	if fb and _limited(provider):
-		# Primary recently exhausted its 429 retries — skip straight to the
-		# fallback for LIMIT_COOLDOWN instead of paying ~12s of backoff per turn.
+
+	order = [(provider, api_key, model)]
+	if fb:
+		order.append((fb, fb_key, None))
+		if _limited(provider):
+			# Primary was rate-limited recently — lead with the healthy one.
+			order.reverse()
+
+	first_error = None
+	for prov, key, mdl in order:
 		try:
-			return _dispatch(fb, messages, system, tools, fb_key, None, max_tokens)
-		except ProviderError:
-			pass  # fallback down too — give the primary its chance after all
+			# While another provider is still untried, never sleep on a 429:
+			# switching costs ~0.3s, backing off costs 12s.
+			return _dispatch(prov, messages, system, tools, key, mdl, max_tokens,
+				backoff_429=(len(order) == 1))
+		except ProviderError as e:
+			first_error = first_error or e
+			if "429" in str(e):
+				_mark_limited(prov)
+			if len(order) > 1:
+				frappe.logger("ai_assist").warning(f"{prov} failed ({str(e)[:80]}) — trying the next provider")
+
+	# Everything was busy. One short retry of the preferred provider still beats
+	# both a 25s stall and an instant "try again".
+	time.sleep(2)
 	try:
-		return _dispatch(provider, messages, system, tools, api_key, model, max_tokens)
-	except ProviderError as e:
-		# Primary failed (VPN DNS blip, rate limit, outage). If a second provider
-		# is configured under Vision, retry the same turn there once.
-		if "429" in str(e):
-			_mark_limited(provider)
-		if not fb:
-			raise
-		frappe.logger("ai_assist").warning(f"{provider} failed ({e}) — falling back to {fb}")
-		try:
-			return _dispatch(fb, messages, system, tools, fb_key, None, max_tokens)
-		except ProviderError:
-			raise e  # the primary's error is the one worth showing
+		prov, key, mdl = order[0]
+		return _dispatch(prov, messages, system, tools, key, mdl, max_tokens, backoff_429=False)
+	except ProviderError:
+		raise first_error
 
 
 LIMIT_COOLDOWN = 600  # seconds a provider sits out after exhausting its 429 retries
@@ -164,17 +189,17 @@ def _fallback_chat_provider(primary):
 	return (fb, key) if key else (None, None)
 
 
-def _dispatch(provider, messages, system, tools, api_key, model, max_tokens):
+def _dispatch(provider, messages, system, tools, api_key, model, max_tokens, backoff_429=True):
 	if provider == "anthropic":
-		return _chat_anthropic(messages, system, tools, api_key, model, max_tokens)
+		return _chat_anthropic(messages, system, tools, api_key, model, max_tokens, backoff_429)
 	if provider == "gemini":
 		# Served through Google's OpenAI-compatible endpoint to keep one code path.
 		conf = {"base": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-2.0-flash"}
-		return _chat_openai(messages, system, tools, api_key, model or conf["model"], conf["base"], max_tokens)
+		return _chat_openai(messages, system, tools, api_key, model or conf["model"], conf["base"], max_tokens, backoff_429)
 	conf = OPENAI_COMPAT.get(provider)
 	if not conf:
 		raise ProviderError(f"Unknown provider: {provider}")
-	return _chat_openai(messages, system, tools, api_key, model or conf["model"], conf["base"], max_tokens)
+	return _chat_openai(messages, system, tools, api_key, model or conf["model"], conf["base"], max_tokens, backoff_429)
 
 
 def _clean_openai_msg(m):
@@ -187,16 +212,21 @@ def _clean_openai_msg(m):
 	return keep
 
 
-def _chat_openai(messages, system, tools, api_key, model, base, max_tokens):
+def _chat_openai(messages, system, tools, api_key, model, base, max_tokens, backoff_429=True):
 	messages = [_clean_openai_msg(m) for m in messages]
 	msgs = ([{"role": "system", "content": system}] if system else []) + messages
 	payload = {"model": model, "messages": msgs, "max_tokens": max_tokens}
+	if "gpt-oss" in (model or ""):
+		# These models burn hidden reasoning tokens by default; the agent loop is
+		# tool-driven, so the deliberation is wasted latency on every roundtrip.
+		payload["reasoning_effort"] = "low"
 	if tools:
 		payload["tools"] = tools
 	data = _post(
 		f"{base}/chat/completions",
 		{"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
 		payload,
+		backoff_429=backoff_429,
 	)
 	choice = (data.get("choices") or [{}])[0]
 	msg = choice.get("message") or {}
@@ -211,7 +241,7 @@ def _chat_openai(messages, system, tools, api_key, model, base, max_tokens):
 	return {"text": msg.get("content") or "", "tool_calls": calls, "raw_message": msg}
 
 
-def _chat_anthropic(messages, system, tools, api_key, model, max_tokens):
+def _chat_anthropic(messages, system, tools, api_key, model, max_tokens, backoff_429=True):
 	# Adapt OpenAI-dialect history to Anthropic content blocks.
 	amsgs = []
 	for m in messages:
@@ -266,6 +296,7 @@ def _chat_anthropic(messages, system, tools, api_key, model, max_tokens):
 		"https://api.anthropic.com/v1/messages",
 		{"x-api-key": api_key, "anthropic-version": "2023-06-01", "Content-Type": "application/json"},
 		payload,
+		backoff_429=backoff_429,
 	)
 	text, calls = "", []
 	for block in data.get("content") or []:
