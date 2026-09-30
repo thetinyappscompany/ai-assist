@@ -18,7 +18,7 @@
    "fieldname": "provider",
    "fieldtype": "Select",
    "label": "AI Provider",
-   "options": "groq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen"
+   "options": "groq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous"
   },
   {
    "fieldname": "api_key",
@@ -41,7 +41,7 @@
    "fieldname": "vision_provider",
    "fieldtype": "Select",
    "label": "Vision Provider",
-   "options": "\ngroq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen",
+   "options": "\ngroq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous",
    "description": "Optional \u2014 provider for reading invoice/receipt images (empty = same as AI Provider)"
   },
   {

@@ -18,9 +18,17 @@ OPENAI_COMPAT = {
 		"base": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
 		"model": "qwen-plus",
 	},
+	# Hermes Agent's local proxy, which attaches our Nous Portal OAuth credential
+	# upstream. Base URL comes from settings because the proxy may be on another
+	# host; the api_key is a placeholder the proxy ignores.
+	"nous": {
+		"base": "http://127.0.0.1:8645/v1",
+		"model": "deepseek/deepseek-v4-pro",
+	},
 }
 
 VISION_MODELS = {
+	"nous": "qwen/qwen3.8-omni-flash",
 	"openai": "gpt-4o",
 	"groq": "qwen/qwen3.8-27b",  # llama-4-scout was retired; qwen3.8 takes images
 	"mistral": "pixtral-12b-2409",
@@ -44,6 +52,11 @@ def _get_session():
 		adapter = requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=8, max_retries=0)
 		_session.mount("https://", adapter)
 	return _session
+
+
+def provider_base(provider, default):
+	"""Site-level override, so a local proxy can live on another host/port."""
+	return (frappe.conf.get(f"ai_assist_{provider}_url") or default).rstrip("/")
 
 
 def get_settings():
@@ -124,17 +137,20 @@ def chat(messages, system=None, tools=None, provider=None, api_key=None, model=N
 		provider = provider or p
 		api_key = api_key or k
 		model = model or m
+	provider = (provider or "").lower()
+	if not api_key and provider == "nous":
+		api_key = "local"  # the proxy attaches the real credential
 	if not api_key:
 		raise ProviderError("No AI key configured — set one in AI Assist Settings.")
-
-	provider = provider.lower()
 	fb, fb_key = (None, None) if explicit else _fallback_chat_provider(provider)
 
 	order = [(provider, api_key, model)]
 	if fb:
 		order.append((fb, fb_key, None))
-		if _limited(provider):
-			# Primary was rate-limited recently — lead with the healthy one.
+		if _limited(provider) and not _limited(fb):
+			# Primary was rate-limited recently — lead with the fallback, but only
+			# while the fallback itself looks healthy. Preferring a provider that
+			# is ALSO flagged just buys a guaranteed failure before every call.
 			order.reverse()
 
 	first_error = None
@@ -195,11 +211,13 @@ def _dispatch(provider, messages, system, tools, api_key, model, max_tokens, bac
 	if provider == "gemini":
 		# Served through Google's OpenAI-compatible endpoint to keep one code path.
 		conf = {"base": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-2.0-flash"}
-		return _chat_openai(messages, system, tools, api_key, model or conf["model"], conf["base"], max_tokens, backoff_429)
+		return _chat_openai(messages, system, tools, api_key, model or conf["model"],
+		provider_base(provider, conf["base"]), max_tokens, backoff_429)
 	conf = OPENAI_COMPAT.get(provider)
 	if not conf:
 		raise ProviderError(f"Unknown provider: {provider}")
-	return _chat_openai(messages, system, tools, api_key, model or conf["model"], conf["base"], max_tokens, backoff_429)
+	return _chat_openai(messages, system, tools, api_key, model or conf["model"],
+		provider_base(provider, conf["base"]), max_tokens, backoff_429)
 
 
 def _clean_openai_msg(m):
