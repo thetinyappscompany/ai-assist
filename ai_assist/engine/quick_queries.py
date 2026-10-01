@@ -302,6 +302,7 @@ _q(
 		("customer_type", "Type"), ("mobile_no", "Mobile")],
 	order_by="modified desc",
 	follow_ups=["top_customers", "outstanding_receivables"],
+	company_filter=False,
 )
 _q(
 	"supplier_list", "Suppliers", "purchase",
@@ -311,6 +312,7 @@ _q(
 		("mobile_no", "Mobile")],
 	order_by="modified desc",
 	follow_ups=["top_suppliers", "outstanding_payables"],
+	company_filter=False,
 )
 _q(
 	"item_list", "Items", "inventory",
@@ -320,6 +322,7 @@ _q(
 		("stock_uom", "UOM")],
 	order_by="modified desc",
 	follow_ups=["stock_balance", "top_selling_items"],
+	company_filter=False,
 )
 _q(
 	"open_sales_orders", "Open Sales Orders", "sales",

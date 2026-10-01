@@ -297,6 +297,37 @@ def _agent_config(agent_id):
 		return None
 
 
+def _instant_answer(msg):
+	"""Answer from the deterministic registry, or None to let the agent run."""
+	from ai_assist.engine import nlu
+
+	m = nlu.match(msg)
+	if not m["confident"]:
+		return None
+	q = qq.QUERIES.get(m["id"]) or {}
+	try:
+		res = qq.execute(m["id"], _company())
+	except Exception:
+		return None  # never let the fast path break a question the agent could answer
+
+	reply = f"**{res.get('title') or q.get('label') or ''}** — {res.get('summary') or ''}".strip(" —")
+	actions = []
+	if q.get("doctype"):
+		filters = {}
+		for f in q.get("filters") or []:
+			if isinstance(f, (list, tuple)) and len(f) == 3:
+				filters[f[0]] = [f[1], f[2]] if f[1] != "=" else f[2]
+		actions.append({"type": "list", "doctype": q["doctype"], "filters": filters})
+	return {
+		"success": True,
+		"reply": reply or "Here you go.",
+		"state": {"phase": "idle"},
+		"history": [],
+		"actions": actions,
+		"instant": True,
+	}
+
+
 @frappe.whitelist()
 def desk_chat(message, history=None, agent="analyst", state=None):
 	"""The Desk widget's endpoint. Agent behavior is data-driven (AI Assist Agent)."""
@@ -311,6 +342,16 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 		"label": "Analyst", "instructions": "", "allow_reads": 1, "allow_navigation": 1, "allow_drafts": 0}
 	can_draft = bool(config.get("allow_drafts"))
 	draft = (state or {}).get("draft") if (state or {}).get("phase") == "drafted" else None
+
+	# Instant path: if the registry already answers this, do not call a model.
+	# It is free, it is sub-second, it cannot hallucinate a number, and it keeps
+	# working when the provider is rate-limited or unreachable — which is when
+	# a user most needs a straight answer. Only on a fresh question, so it can
+	# never hijack a conversation that is mid-thread or awaiting a draft.
+	if not history and not draft and msg:
+		instant = _instant_answer(msg)
+		if instant:
+			return instant
 
 	if can_draft and draft and SUBMIT_RE.match(msg):
 		try:
