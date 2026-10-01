@@ -292,6 +292,35 @@ _q(
 )
 
 # — sales —
+# — master data: people ask "how many customers do we have" constantly, and
+# until these existed the matcher had nowhere sensible to send them.
+_q(
+	"customer_list", "Customers", "sales",
+	doctype="Customer",
+	filters=[["disabled", "=", 0]],
+	cols=[("name", "Customer"), ("customer_group", "Group"), ("territory", "Territory"),
+		("customer_type", "Type"), ("mobile_no", "Mobile")],
+	order_by="modified desc",
+	follow_ups=["top_customers", "outstanding_receivables"],
+)
+_q(
+	"supplier_list", "Suppliers", "purchase",
+	doctype="Supplier",
+	filters=[["disabled", "=", 0]],
+	cols=[("name", "Supplier"), ("supplier_group", "Group"), ("supplier_type", "Type"),
+		("mobile_no", "Mobile")],
+	order_by="modified desc",
+	follow_ups=["top_suppliers", "outstanding_payables"],
+)
+_q(
+	"item_list", "Items", "inventory",
+	doctype="Item",
+	filters=[["disabled", "=", 0]],
+	cols=[("item_code", "Item"), ("item_name", "Name"), ("item_group", "Group"),
+		("stock_uom", "UOM")],
+	order_by="modified desc",
+	follow_ups=["stock_balance", "top_selling_items"],
+)
 _q(
 	"open_sales_orders", "Open Sales Orders", "sales",
 	doctype="Sales Order",

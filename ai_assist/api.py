@@ -95,9 +95,35 @@ def basic_query(query_id, company=None):
 
 @frappe.whitelist()
 def basic(message, company=None):
-	qid = qq.match_free_text(message or "")
-	if qid:
-		return basic_query(qid, company)
+	"""Answer from the registry with no model call at all.
+
+	Three outcomes, and the middle one matters: a confident match runs the
+	query, a near-miss offers the two or three intents it was choosing between
+	rather than guessing, and a genuine miss says so and suggests.
+	"""
+	from ai_assist.engine import nlu
+
+	m = nlu.match(message or "")
+	if m["confident"]:
+		res = basic_query(m["id"], company)
+		if isinstance(res, dict):
+			res["matched"] = {"id": m["id"], "score": m["score"]}
+		return res
+
+	def _label(qid):
+		q = qq.QUERIES.get(qid)
+		return q["label"] if q else qid
+
+	near = [q for q in ([m["id"]] + m["alternatives"]) if q][:3]
+	if near and m["score"] >= nlu.MIN_SCORE * 0.6:
+		return {
+			"success": True,
+			"mode": "basic",
+			"answer": "Did you mean " + " or ".join(_label(q) for q in near) + "?",
+			"suggestions": qq.suggestion_meta(near),
+			"usage": {"input_tokens": 0, "output_tokens": 0},
+		}
+
 	options = ", ".join(sorted({q["label"] for q in list(qq.QUERIES.values())[:12]}))
 	return {
 		"success": True,
