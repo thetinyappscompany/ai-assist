@@ -8,7 +8,7 @@ frappe.ui.form.on("WhatsApp Instance", {
 		} else {
 			frm.add_custom_button(__("Disconnect"), () =>
 				frappe.confirm(__("Unlink this WhatsApp number? The client stops sending and receiving."), () =>
-					frappe.call({ method: "wa_gateway.api.logout", args: { instance: frm.doc.name } })
+					frappe.call({ method: "ai_assist.whatsapp.api.logout", args: { instance: frm.doc.name } })
 						.then(() => frm.reload_doc())
 				)
 			);
@@ -26,7 +26,7 @@ frappe.ui.form.on("WhatsApp Instance", {
 
 function pair(frm) {
 	frappe.dom.freeze(__("Starting session…"));
-	frappe.call({ method: "wa_gateway.api.pair", args: { instance: frm.doc.name } })
+	frappe.call({ method: "ai_assist.whatsapp.api.pair", args: { instance: frm.doc.name } })
 		.then((r) => {
 			frappe.dom.unfreeze();
 			const qr = (r.message || {}).qr;
@@ -79,7 +79,7 @@ function showQR(frm, qr) {
 }
 
 function showCredentials(frm) {
-	frappe.call({ method: "wa_gateway.api.client_credentials", args: { instance: frm.doc.name } }).then((r) => {
+	frappe.call({ method: "ai_assist.whatsapp.api.client_credentials", args: { instance: frm.doc.name } }).then((r) => {
 		const c = r.message || {};
 		const base = window.location.origin;
 		frappe.msgprint({

@@ -239,12 +239,93 @@ def incoming():
 	# Forwarding happens in the background so a slow tenant site can never stall
 	# the gateway's receive loop.
 	frappe.enqueue(
+		"ai_assist.whatsapp.api.autoreply",
+		queue="short", message_name=msg.name, enqueue_after_commit=True,
+	)
+	frappe.enqueue(
 		"ai_assist.whatsapp.api.forward_to_client",
 		queue="short",
 		message_name=msg.name,
 		enqueue_after_commit=True,
 	)
 	return {"ok": True, "message": msg.name}
+
+
+def autoreply(message_name):
+	"""Answer an incoming WhatsApp message with the assistant.
+
+	Runs in the background: the node must never wait on a model call to finish
+	delivering a message.
+
+	Two gates, deliberately. The instance must have auto_reply on, AND the
+	contact must be ai_enabled. Answering a stranger's "who owes us money" with
+	real figures would be a data breach wearing a chatbot costume, so unknown
+	numbers get the fallback text or nothing at all.
+	"""
+	msg = frappe.get_doc("WhatsApp Message", message_name)
+	if msg.direction != "Incoming" or not (msg.body or "").strip():
+		return
+	inst = frappe.get_doc("WhatsApp Instance", msg.instance)
+	if not inst.get("auto_reply"):
+		return
+
+	allowed = bool(frappe.db.get_value("WhatsApp Contact", msg.contact, "ai_enabled"))
+	if not allowed:
+		fallback = (inst.get("auto_reply_fallback") or "").strip()
+		if fallback:
+			_send_reply(inst, msg, fallback)
+		return
+
+	reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst")
+	if reply:
+		_send_reply(inst, msg, reply)
+
+
+def _compose_reply(msg, agent_id):
+	"""Registry first — instant and free — then the agent for anything else."""
+	from ai_assist.api import _agent_config, _company
+	from ai_assist.engine import nlu, quick_queries as qq
+
+	text = (msg.body or "").strip()
+	m = nlu.match(text)
+	if m["confident"]:
+		try:
+			res = qq.execute(m["id"], _company())
+			q = qq.QUERIES.get(m["id"]) or {}
+			return f"{res.get('title') or q.get('label')}: {res.get('summary') or ''}".strip(": ")
+		except Exception as e:
+			frappe.log_error(title="WhatsApp registry answer failed", message=str(e)[:500])
+
+	try:
+		from ai_assist.ai.agent import run_agent
+		cfg = _agent_config(agent_id) or _agent_config("analyst")
+		# No navigation and no drafting over WhatsApp: there is no Desk to open,
+		# and a document created from a chat message has no approval step.
+		cfg = dict(cfg or {}, allow_navigation=0, allow_drafts=0)
+		out = run_agent(text, [], mode="desk", config=cfg)
+		return (out.get("reply") or "").strip()[:3000]
+	except Exception as e:
+		frappe.log_error(title="WhatsApp auto-reply failed", message=str(e)[:500])
+		return ""
+
+
+def _send_reply(inst, msg, text):
+	"""Send through the node and log it against the same chat."""
+	out = frappe.get_doc({
+		"doctype": "WhatsApp Message", "instance": inst.name,
+		"contact": msg.contact, "chat": msg.chat,
+		"direction": "Outgoing", "status": "Queued",
+		"to_number": msg.from_number, "message_type": "text", "body": text,
+	}).insert(ignore_permissions=True)
+	try:
+		res = _call_node(f"/session/{inst.name}/send", {"to": msg.from_number, "type": "text", "text": text})
+		out.db_set({"status": "Sent", "wa_message_id": (res or {}).get("id")})
+		if msg.chat:
+			frappe.db.set_value("WhatsApp Chat", msg.chat, {
+				"last_message": text[:140], "last_message_on": now_datetime()})
+	except Exception as e:
+		out.db_set({"status": "Failed", "error": str(e)[:500]})
+	frappe.db.commit()
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

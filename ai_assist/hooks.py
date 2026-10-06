@@ -267,8 +267,3 @@ after_install = ["ai_assist.install.after_migrate", "ai_assist.whatsapp.install.
 
 
 
-# WhatsApp dashboard SPA — every /wa/* path is handed to one Jinja page and
-# vue-router takes it from there.
-website_route_rules = [
-	{"from_route": "/wa/<path:app_path>", "to_route": "wa"},
-]

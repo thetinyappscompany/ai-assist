@@ -12,6 +12,7 @@
   "column_break_1",
   "instance",
   "blocked",
+  "ai_enabled",
   "section_link",
   "customer",
   "supplier",
@@ -99,6 +100,13 @@
    "label": "Last Message",
    "read_only": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "ai_enabled",
+   "fieldtype": "Check",
+   "label": "AI Replies",
+   "default": "0",
+   "description": "Let this person get AI answers from your ERP data. Off by default \u2014 an unverified number must not be able to query the business."
   }
  ],
  "index_web_pages_for_search": 0,

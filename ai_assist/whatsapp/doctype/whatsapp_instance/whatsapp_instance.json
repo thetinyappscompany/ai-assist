@@ -15,6 +15,11 @@
   "last_seen",
   "restricted",
   "restricted_detail",
+  "section_ai",
+  "auto_reply",
+  "auto_reply_agent",
+  "column_break_ai",
+  "auto_reply_fallback",
   "section_api",
   "api_key",
   "api_secret",
@@ -173,6 +178,37 @@
    "fieldtype": "Small Text",
    "label": "Restriction Detail",
    "read_only": 1
+  },
+  {
+   "fieldname": "section_ai",
+   "fieldtype": "Section Break",
+   "label": "AI Auto-Reply"
+  },
+  {
+   "fieldname": "auto_reply",
+   "fieldtype": "Check",
+   "label": "Reply with AI",
+   "default": "0",
+   "description": "Answer incoming messages automatically. Only contacts with AI Replies enabled are answered."
+  },
+  {
+   "fieldname": "auto_reply_agent",
+   "fieldtype": "Link",
+   "options": "AI Assist Agent",
+   "label": "Agent",
+   "depends_on": "auto_reply",
+   "description": "Use a read-only agent (Analyst) unless you really intend WhatsApp to create documents."
+  },
+  {
+   "fieldname": "column_break_ai",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "auto_reply_fallback",
+   "fieldtype": "Small Text",
+   "label": "Reply to everyone else",
+   "depends_on": "auto_reply",
+   "description": "Sent to contacts who are not AI-enabled. Leave blank to stay silent."
   }
  ],
  "index_web_pages_for_search": 0,

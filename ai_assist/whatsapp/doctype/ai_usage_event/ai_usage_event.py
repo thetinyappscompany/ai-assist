@@ -2,7 +2,7 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import flt
 
-from ai_assist.whatsapp.wa_gateway.doctype.ai_model_rate.ai_model_rate import rate_for
+from ai_assist.whatsapp.doctype.ai_model_rate.ai_model_rate import rate_for
 
 
 class AIUsageEvent(Document):
