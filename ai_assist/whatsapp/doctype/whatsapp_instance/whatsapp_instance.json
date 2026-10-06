@@ -1,0 +1,201 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:instance_id",
+ "creation": "2026-09-29 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "instance_id",
+  "label",
+  "enabled",
+  "column_break_1",
+  "status",
+  "phone_number",
+  "last_seen",
+  "restricted",
+  "restricted_detail",
+  "section_api",
+  "api_key",
+  "api_secret",
+  "rate_limit_per_minute",
+  "section_webhook",
+  "webhook_url",
+  "webhook_secret",
+  "section_node",
+  "node",
+  "pair_code",
+  "section_billing",
+  "plan",
+  "column_break_billing",
+  "billing_starts_on"
+ ],
+ "fields": [
+  {
+   "description": "Generated from the label; used in API paths.",
+   "fieldname": "instance_id",
+   "fieldtype": "Data",
+   "label": "Instance ID",
+   "reqd": 0,
+   "unique": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Label",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Disconnected",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Disconnected\nPairing\nConnected",
+   "read_only": 1
+  },
+  {
+   "fieldname": "phone_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Phone Number",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_seen",
+   "fieldtype": "Datetime",
+   "label": "Last Seen",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_api",
+   "fieldtype": "Section Break",
+   "label": "Client API Credentials"
+  },
+  {
+   "fieldname": "api_key",
+   "fieldtype": "Data",
+   "label": "API Key",
+   "read_only": 1
+  },
+  {
+   "fieldname": "api_secret",
+   "fieldtype": "Password",
+   "label": "API Secret",
+   "read_only": 1
+  },
+  {
+   "default": "8",
+   "description": "Outbound cap per minute. Keep this low \u2014 bursty, machine-timed sending is what gets numbers banned.",
+   "fieldname": "rate_limit_per_minute",
+   "fieldtype": "Int",
+   "label": "Rate Limit (msgs/min)"
+  },
+  {
+   "fieldname": "section_webhook",
+   "fieldtype": "Section Break",
+   "label": "Incoming Webhook (client site)"
+  },
+  {
+   "description": "Client site endpoint that receives incoming messages",
+   "fieldname": "webhook_url",
+   "fieldtype": "Data",
+   "label": "Webhook URL"
+  },
+  {
+   "description": "Used to HMAC-sign deliveries so the client can verify us",
+   "fieldname": "webhook_secret",
+   "fieldtype": "Password",
+   "label": "Webhook Secret"
+  },
+  {
+   "fieldname": "section_node",
+   "fieldtype": "Section Break",
+   "label": "Session"
+  },
+  {
+   "default": "local",
+   "description": "Which gateway server owns this session",
+   "fieldname": "node",
+   "fieldtype": "Data",
+   "label": "Gateway Node"
+  },
+  {
+   "fieldname": "pair_code",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Last Pair QR",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_billing",
+   "fieldtype": "Section Break",
+   "label": "Billing"
+  },
+  {
+   "description": "No plan means usage is metered but nothing is charged.",
+   "fieldname": "plan",
+   "fieldtype": "Link",
+   "label": "Plan",
+   "options": "Gateway Plan"
+  },
+  {
+   "fieldname": "column_break_billing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Periods before this date are not charged, so a trial or a migration does not get back-billed.",
+   "fieldname": "billing_starts_on",
+   "fieldtype": "Date",
+   "label": "Billing Starts On"
+  },
+  {
+   "fieldname": "restricted",
+   "fieldtype": "Check",
+   "label": "Restricted by WhatsApp",
+   "read_only": 1,
+   "description": "Set when WhatsApp refuses messages to new contacts (error 463)."
+  },
+  {
+   "fieldname": "restricted_detail",
+   "fieldtype": "Small Text",
+   "label": "Restriction Detail",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-09-29 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "WhatsApp",
+ "name": "WhatsApp Instance",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

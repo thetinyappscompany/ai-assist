@@ -11,8 +11,8 @@ app_license = "mit"
 # on a stale widget after each change.
 app_include_js = "assist_widget.bundle.js"
 
-after_migrate = ["ai_assist.install.after_migrate"]
-after_install = ["ai_assist.install.after_migrate"]
+after_migrate = ["ai_assist.install.after_migrate", "ai_assist.whatsapp.install.after_migrate"]
+after_install = ["ai_assist.install.after_migrate", "ai_assist.whatsapp.install.after_migrate"]
 
 # Apps
 # ------------------
@@ -265,3 +265,10 @@ after_install = ["ai_assist.install.after_migrate"]
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+
+
+# WhatsApp dashboard SPA — every /wa/* path is handed to one Jinja page and
+# vue-router takes it from there.
+website_route_rules = [
+	{"from_route": "/wa/<path:app_path>", "to_route": "wa"},
+]

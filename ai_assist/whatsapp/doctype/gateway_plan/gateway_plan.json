@@ -1,0 +1,127 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:plan_name",
+ "creation": "2026-09-29 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "plan_name",
+  "enabled",
+  "currency",
+  "column_break_1",
+  "monthly_fee",
+  "section_msg",
+  "included_messages",
+  "message_overage_rate",
+  "column_break_2",
+  "section_ai",
+  "included_ai_cost",
+  "ai_markup_percent",
+  "hard_cap_ai_cost"
+ ],
+ "fields": [
+  {
+   "fieldname": "plan_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Plan Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "default": "USD",
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "monthly_fee",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Monthly Fee",
+   "precision": "2"
+  },
+  {
+   "fieldname": "section_msg",
+   "fieldtype": "Section Break",
+   "label": "Messages"
+  },
+  {
+   "description": "Billable outgoing messages covered by the monthly fee.",
+   "fieldname": "included_messages",
+   "fieldtype": "Int",
+   "label": "Included Messages / month"
+  },
+  {
+   "fieldname": "message_overage_rate",
+   "fieldtype": "Float",
+   "label": "Overage Rate / message",
+   "precision": "6"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_ai",
+   "fieldtype": "Section Break",
+   "label": "AI"
+  },
+  {
+   "description": "Provider cost absorbed by the monthly fee, before markup.",
+   "fieldname": "included_ai_cost",
+   "fieldtype": "Float",
+   "label": "Included AI Cost / month",
+   "precision": "6"
+  },
+  {
+   "default": "0",
+   "fieldname": "ai_markup_percent",
+   "fieldtype": "Float",
+   "label": "AI Markup %",
+   "precision": "2"
+  },
+  {
+   "description": "Refuse further AI calls once this month's provider cost reaches this. 0 = no cap.",
+   "fieldname": "hard_cap_ai_cost",
+   "fieldtype": "Float",
+   "label": "Hard Cap AI Cost / month",
+   "precision": "6"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-09-29 11:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "WhatsApp",
+ "name": "Gateway Plan",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
