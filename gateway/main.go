@@ -501,7 +501,7 @@ func (g *Gateway) onMessage(instance string, evt *events.Message) {
 		kind, mime = "video", evt.Message.GetVideoMessage().GetMimetype()
 	}
 
-	g.post("/api/method/wa_gateway.api.incoming", map[string]any{
+	g.post("/api/method/ai_assist.whatsapp.api.incoming", map[string]any{
 		"instance":  instance,
 		"id":        evt.Info.ID,
 		"from":      evt.Info.Sender.User,
@@ -517,7 +517,7 @@ func (g *Gateway) onMessage(instance string, evt *events.Message) {
 
 // ── talking back to Frappe ───────────────────────────────────────────────────
 func (g *Gateway) notify(payload map[string]any) {
-	g.post("/api/method/wa_gateway.api.session_event", payload)
+	g.post("/api/method/ai_assist.whatsapp.api.session_event", payload)
 }
 
 func (g *Gateway) post(path string, payload map[string]any) {
