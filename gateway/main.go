@@ -14,13 +14,14 @@ package main
 
 import (
 	"bytes"
-	"math/rand"
 	"context"
 	"crypto/subtle"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log"
+	"math/rand"
 	"net/http"
 	"os"
 	"strings"
@@ -28,11 +29,11 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow"
+	waE2E "go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
-	waE2E "go.mau.fi/whatsmeow/proto/waE2E"
 	"google.golang.org/protobuf/proto"
 
 	_ "modernc.org/sqlite"
@@ -45,6 +46,8 @@ type Session struct {
 	mu       sync.Mutex
 	sendMu   sync.Mutex
 	lastSend time.Time
+	typingMu sync.Mutex
+	typing   map[string]chan struct{} // chat JID -> stop channel for its keepalive
 }
 
 // minSendGap is the floor between two outbound messages on one number, before
@@ -52,6 +55,12 @@ type Session struct {
 // every five minutes; this is a deliberately conservative default that callers
 // can still exceed by queueing.
 const minSendGap = 4 * time.Second
+
+// maxVoiceBytes caps what we will pull down and hold in memory for one message.
+// WhatsApp voice notes are Opus at roughly 1 KB/s, so this is ~16 minutes —
+// far beyond anything someone dictates at an ERP, and a hard stop against a
+// crafted message trying to exhaust the node.
+const maxVoiceBytes = 1 << 20
 
 // pace blocks until enough time has passed since this session's last send, plus
 // a random 0-2s so the cadence is not machine-regular.
@@ -192,6 +201,8 @@ func (g *Gateway) handleSession(w http.ResponseWriter, r *http.Request) {
 		g.handleConnect(w, r, id)
 	case "send":
 		g.handleSend(w, r, id)
+	case "typing":
+		g.handleTyping(w, r, id)
 	case "logout":
 		g.handleLogout(w, r, id)
 	case "status":
@@ -280,7 +291,7 @@ func (g *Gateway) restoreAll() {
 			log.Printf("restore %s: no device for %s", instance, jidStr)
 			continue
 		}
-		s := &Session{ID: instance, Client: whatsmeow.NewClient(device, g.log)}
+		s := &Session{ID: instance, Client: whatsmeow.NewClient(device, g.log), typing: map[string]chan struct{}{}}
 		g.attach(s)
 		g.put(instance, s)
 		if err := s.Client.Connect(); err != nil {
@@ -298,7 +309,7 @@ func (g *Gateway) handleConnect(w http.ResponseWriter, r *http.Request, id strin
 	}
 	device := g.container.NewDevice()
 	client := whatsmeow.NewClient(device, g.log)
-	s := &Session{ID: id, Client: client}
+	s := &Session{ID: id, Client: client, typing: map[string]chan struct{}{}}
 	g.attach(s)
 	g.put(id, s)
 
@@ -408,6 +419,8 @@ func (g *Gateway) handleSend(w http.ResponseWriter, r *http.Request, id string) 
 		return
 	}
 
+	// The reply is on its way, so the keepalive has done its job.
+	g.setTyping(s, jid, false, 0)
 	// Space sends out, with jitter. Mechanically-timed traffic is itself a
 	// signal to WhatsApp's abuse detection; vendors operating at scale advise
 	// seconds between messages, not milliseconds.
@@ -456,12 +469,96 @@ func parseRecipient(to string) (types.JID, error) {
 	return types.NewJID(digits, types.DefaultUserServer), nil
 }
 
+// ── typing indicator ─────────────────────────────────────────────────────────
+// WhatsApp expires "composing" after roughly 25 seconds, and an agent turn can
+// outlast that. Rather than make the caller remember to re-ping, the node keeps
+// it alive itself for a bounded TTL: Frappe says "I am working on a reply for
+// this chat" once, and sending the reply (or the TTL) ends it. A bound matters —
+// a crashed caller must not leave a number looking like it types forever.
+func (g *Gateway) setTyping(s *Session, to types.JID, on bool, ttl time.Duration) {
+	key := to.String()
+	s.typingMu.Lock()
+	if stop, ok := s.typing[key]; ok {
+		close(stop)
+		delete(s.typing, key)
+	}
+	if !on {
+		s.typingMu.Unlock()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = s.Client.SendChatPresence(ctx, to, types.ChatPresencePaused, types.ChatPresenceMediaText)
+		return
+	}
+	stop := make(chan struct{})
+	s.typing[key] = stop
+	s.typingMu.Unlock()
+
+	send := func(state types.ChatPresence) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := s.Client.SendChatPresence(ctx, to, state, types.ChatPresenceMediaText); err != nil {
+			log.Printf("typing %s: %v", key, err)
+		}
+	}
+	send(types.ChatPresenceComposing)
+	go func() {
+		tick := time.NewTicker(8 * time.Second)
+		defer tick.Stop()
+		deadline := time.After(ttl)
+		for {
+			select {
+			case <-stop:
+				return
+			case <-deadline:
+				s.typingMu.Lock()
+				if cur, ok := s.typing[key]; ok && cur == stop {
+					delete(s.typing, key)
+				}
+				s.typingMu.Unlock()
+				send(types.ChatPresencePaused)
+				return
+			case <-tick.C:
+				send(types.ChatPresenceComposing)
+			}
+		}
+	}()
+}
+
+func (g *Gateway) handleTyping(w http.ResponseWriter, r *http.Request, id string) {
+	s := g.get(id)
+	if s == nil || s.Client == nil || !s.Client.IsConnected() {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "session not connected"})
+		return
+	}
+	var body struct {
+		To  string `json:"to"`
+		On  *bool  `json:"on"`
+		TTL int    `json:"ttl_seconds"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "bad json"})
+		return
+	}
+	to, err := parseRecipient(body.To)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	on := body.On == nil || *body.On
+	ttl := time.Duration(body.TTL) * time.Second
+	if ttl <= 0 || ttl > 2*time.Minute {
+		ttl = 60 * time.Second
+	}
+	g.setTyping(s, to, on, ttl)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 // ── receiving ────────────────────────────────────────────────────────────────
 func (g *Gateway) attach(s *Session) {
 	s.Client.AddEventHandler(func(evt any) {
 		switch v := evt.(type) {
 		case *events.Message:
-			g.onMessage(s.ID, v)
+			g.onMessage(s, v)
 		case *events.Connected:
 			g.persistJID(s.ID, s.Client)
 			g.notify(map[string]any{"instance": s.ID, "status": "Connected",
@@ -475,9 +572,44 @@ func (g *Gateway) attach(s *Session) {
 	})
 }
 
-func (g *Gateway) onMessage(instance string, evt *events.Message) {
+// phoneOf returns a real phone number for an address that may arrive as a LID.
+// WhatsApp increasingly addresses contacts by an internal "linked id"
+// (<digits>@lid) instead of their number, and a LID is NOT dialable — sending to
+// one, or storing it as a contact's phone, silently breaks replies. The paired
+// device keeps a LID<->phone map, so consult it (and the event's own alternative
+// address) before falling back to the raw id.
+func phoneOf(c *whatsmeow.Client, jid, alt types.JID) string {
+	if jid.Server == types.DefaultUserServer {
+		return jid.User
+	}
+	if alt.Server == types.DefaultUserServer && alt.User != "" {
+		return alt.User
+	}
+	if c != nil && c.Store != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if pn, err := c.Store.GetAltJID(ctx, jid); err == nil &&
+			pn.Server == types.DefaultUserServer && pn.User != "" {
+			return pn.User
+		}
+	}
+	return jid.User
+}
+
+func (g *Gateway) onMessage(s *Session, evt *events.Message) {
+	instance := s.ID
 	if evt.Info.IsFromMe {
 		return // our own echoes are already logged by the send path
+	}
+	// Status updates, channels and broadcast lists are NOT conversations. A
+	// contact posting a status delivers a message to us from their number, so
+	// treating it as a chat replies to someone who never wrote to us — which is
+	// exactly what happened: eight unsolicited messages to six contacts. Only
+	// real one-to-one chats and groups go any further.
+	if evt.Info.Chat.Server == types.BroadcastServer ||
+		evt.Info.Chat.Server == types.NewsletterServer ||
+		evt.Info.Sender.Server == types.NewsletterServer {
+		return
 	}
 	text := evt.Message.GetConversation()
 	if text == "" && evt.Message.GetExtendedTextMessage() != nil {
@@ -485,6 +617,7 @@ func (g *Gateway) onMessage(instance string, evt *events.Message) {
 	}
 	kind := "text"
 	var mime, fileName string
+	var audio *waE2E.AudioMessage
 	switch {
 	case evt.Message.GetImageMessage() != nil:
 		kind, mime = "image", evt.Message.GetImageMessage().GetMimetype()
@@ -497,21 +630,52 @@ func (g *Gateway) onMessage(instance string, evt *events.Message) {
 		fileName = evt.Message.GetDocumentMessage().GetFileName()
 	case evt.Message.GetAudioMessage() != nil:
 		kind, mime = "audio", evt.Message.GetAudioMessage().GetMimetype()
+		audio = evt.Message.GetAudioMessage()
 	case evt.Message.GetVideoMessage() != nil:
 		kind, mime = "video", evt.Message.GetVideoMessage().GetMimetype()
 	}
 
+	// Voice notes are fetched here because only the paired device holds the
+	// decryption keys — Frappe cannot download them itself. Base64 over the
+	// existing POST keeps the node and Frappe independently deployable; voice
+	// notes are small, and anything larger is skipped rather than buffered.
+	var media string
+	if audio != nil {
+		if sz := audio.GetFileLength(); sz > 0 && sz <= maxVoiceBytes {
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			data, err := s.Client.Download(ctx, audio)
+			cancel()
+			if err != nil {
+				log.Printf("download voice %s: %v", evt.Info.ID, err)
+			} else {
+				media = base64.StdEncoding.EncodeToString(data)
+			}
+		} else {
+			log.Printf("voice %s skipped: %d bytes", evt.Info.ID, sz)
+		}
+	}
+
 	g.post("/api/method/ai_assist.whatsapp.api.incoming", map[string]any{
+		"media_b64": media,
+		"seconds":   audio.GetSeconds(),
 		"instance":  instance,
 		"id":        evt.Info.ID,
-		"from":      evt.Info.Sender.User,
-		"to":        evt.Info.Chat.User,
+		"from":      phoneOf(s.Client, evt.Info.Sender, evt.Info.SenderAlt),
+		"to":        phoneOf(s.Client, evt.Info.Chat, evt.Info.RecipientAlt),
+		"lid":       evt.Info.Sender.String(),
 		"type":      kind,
 		"text":      text,
 		"mime":      mime,
 		"file_name": fileName,
 		"timestamp": evt.Info.Timestamp.Unix(),
 		"push_name": evt.Info.PushName,
+		"is_group":  evt.Info.IsGroup,
+		"group_subject": func() string {
+			if evt.Info.IsGroup {
+				return evt.Info.Chat.String()
+			}
+			return ""
+		}(),
 	})
 }
 

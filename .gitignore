@@ -54,3 +54,7 @@ jspm_packages/
 # Aider AI Chat
 .aider*
 whatsapp_worker/venv/
+
+# Build artefacts and vendored environments (too large for git)
+gateway/wa-gateway
+whatsapp_worker/venv/

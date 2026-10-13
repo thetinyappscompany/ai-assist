@@ -126,23 +126,47 @@ _INDEX = None
 
 
 def _build_index(queries, samples):
-	"""One document per query: its label, id, department and sample phrasings."""
-	docs, labels = {}, {}
+	"""Index each intent as a SET of short documents — one per sample phrasing.
+
+	Not one document per intent. These samples are paraphrases of each other, not
+	prose about a topic: a question matches if it looks like ANY ONE of them. With
+	a single merged document BM25's length normalisation punished exactly the
+	intents we had taught the most, so adding a phrasing could push its own intent
+	below a rival's — the opposite of what a training set should do. Scoring each
+	phrasing separately and keeping the best makes a new sample monotonically
+	helpful, which is the property that lets us tune this by adding examples.
+	"""
+	docs, labels, variants, qualified = {}, {}, {}, {}
 	for qid, q in queries.items():
 		lab = tokens(" ".join([q.get("label", ""), qid.replace("_", " ")]))
-		rest = tokens(" ".join([q.get("department", ""), " ".join(samples.get(qid, []))]))
+		phrasings = samples.get(qid, [])
+		rest = tokens(" ".join([q.get("department", ""), " ".join(phrasings)]))
 		labels[qid] = lab
-		docs[qid] = lab | rest
+		docs[qid] = lab | rest          # kept for IDF and for callers that inspect it
+		# The label rides along with every phrasing, so naming the intent is
+		# still strong evidence however the rest of the sentence is worded.
+		vs = [lab | tokens(p) for p in phrasings]
+		dept = tokens(q.get("department", ""))
+		if dept:
+			vs.append(lab | dept)
+		variants[qid] = vs or [lab]
+		qualified[qid] = bool(
+			_QUALIFIED.search(q.get("label", "") or "")
+			or any(_QUALIFIED.search(p) for p in phrasings)
+		)
 
-	# IDF: a token in every document tells us nothing; a rare one is decisive.
+	# IDF stays intent-level: a token in every intent tells us nothing, and that
+	# is a property of the vocabulary, not of how many ways we spelled one intent.
 	n = max(len(docs), 1)
 	df = {}
 	for toks in docs.values():
 		for t in toks:
 			df[t] = df.get(t, 0) + 1
 	idf = {t: math.log((n + 1) / (c + 0.5)) for t, c in df.items()}
-	avgdl = (sum(len(d) for d in docs.values()) / n) if n else 1.0
-	return {"docs": docs, "labels": labels, "idf": idf, "avgdl": avgdl or 1.0}
+	all_vs = [v for vs in variants.values() for v in vs]
+	avgdl = (sum(len(v) for v in all_vs) / len(all_vs)) if all_vs else 1.0
+	return {"docs": docs, "labels": labels, "variants": variants,
+		"qualified": qualified, "idf": idf, "avgdl": avgdl or 1.0}
 
 
 def index(queries=None, samples=None, rebuild=False):
@@ -175,31 +199,95 @@ def rank(message, limit=3):
     want = tokens(message)
     if not want:
         return []
-    idf, docs, labels = idx["idf"], idx["docs"], idx["labels"]
+    idf, labels, variants = idx["idf"], idx["labels"], idx["variants"]
     avgdl = idx["avgdl"]
     k1, b = 1.2, 0.5
 
     want_weight = sum(idf.get(t, 1.0) for t in want) or 1.0
     scored = []
-    for qid, doc in docs.items():
-        hit = want & doc
-        if not hit:
-            continue
-        dl = len(doc) or 1
-        norm = k1 * (1 - b + b * (dl / avgdl))
+    for qid, vs in variants.items():
         lab = labels.get(qid, set())
-        # LABEL_BOOST: "Profit & Loss" naming the intent is far stronger
-        # evidence than the same word buried in one of its sample phrasings.
-        got = sum(
-            idf.get(t, 1.0) * (LABEL_BOOST if t in lab else 1.0) * (k1 + 1) / (1 + norm)
-            for t in hit
-        )
-        # Breadth bonus: explaining three words of the question is stronger
-        # evidence than one heavily-weighted hit on the intent's name.
-        got *= 1.0 + 0.18 * (len(hit) - 1)
-        scored.append((qid, got / want_weight))
+        best = 0.0
+        for doc in vs:
+            hit = want & doc
+            if not hit:
+                continue
+            dl = len(doc) or 1
+            norm = k1 * (1 - b + b * (dl / avgdl))
+            # LABEL_BOOST: "Profit & Loss" naming the intent is far stronger
+            # evidence than the same word buried in one of its sample phrasings.
+            got = sum(
+                idf.get(t, 1.0) * (LABEL_BOOST if t in lab else 1.0) * (k1 + 1) / (1 + norm)
+                for t in hit
+            )
+            # Breadth bonus: explaining three words of the question is stronger
+            # evidence than one heavily-weighted hit on the intent's name.
+            got *= 1.0 + 0.18 * (len(hit) - 1)
+            if got > best:
+                best = got
+        if best:
+            scored.append((qid, best / want_weight))
     scored.sort(key=lambda x: -x[1])
     return scored[:limit]
+
+
+# A registry intent answers exactly ONE canned question ("what is outstanding?").
+# If the user qualified it — a ranking, a breakdown, a named entity, a custom
+# period — the canned answer is not merely incomplete, it is wrong: asking "which
+# 3 customers owe the most" and being told the company-wide total looks like an
+# answer and is not one. These questions must go to the agent, which can group
+# and filter. Erring toward the agent costs seconds; erring toward the registry
+# costs trust.
+_QUALIFIED = re.compile(
+	r"\b(top|biggest|largest|highest|lowest|smallest|worst|best|most|least"
+	r"|rank|ranked|ranking|breakdown|break down|split|group(ed)? by"
+	r"|per (customer|supplier|item|month|week|day|branch|warehouse|company)"
+	r"|by (customer|supplier|item|month|week|day|branch|warehouse|company)"
+	r"|each|every|compare|comparison|versus|vs"
+	r"|more than|less than|greater than|above|below|over|under"
+	r"|which \d+|first \d+|last \d+|between)\b",
+	re.I,
+)
+
+
+# Asking for something to be CREATED or CHANGED is never a registry question.
+# The registry only reads, so matching "make a payment entry for 5000" to the
+# "recent payments" query answers a different question entirely and looks like
+# the work was done. Deliberately verb-led: "approve" and a bare "register" are
+# excluded because they appear as nouns in read questions ("leave applications to
+# approve", "salary register").
+_WRITE_INTENT = re.compile(
+	r"\b(create|creating|add|adding|make|draft|drafting|raise|issue"
+	r"|enter|log a|record a|book a|post a|register (a|an|new)"
+	r"|update|updating|change|changing|edit|rename|delete|remove|cancel|submit)\b",
+	re.I,
+)
+
+
+def is_write_request(message):
+	"""True when the user is asking for something to be created or changed."""
+	return bool(_WRITE_INTENT.search(message or ""))
+
+
+def is_qualified(message):
+	"""True when the message narrows, ranks or slices — regardless of intent."""
+	return bool(_QUALIFIED.search(message or ""))
+
+
+def needs_agent(message, intent_id=None):
+	"""True when a message asks for more than the matched registry query can give.
+
+	Intent-aware on purpose. Some intents ARE rankings ("Top Customers",
+	"Revenue by Month") and a qualified question is exactly what they answer; the
+	flag is derived from each intent's own phrasings rather than hand-listed, so
+	a new ranking intent classifies itself. Only a qualified question that landed
+	on a PLAIN intent is a mismatch worth paying the agent for.
+	"""
+	if not _QUALIFIED.search(message or ""):
+		return False
+	if intent_id and index()["qualified"].get(intent_id):
+		return False
+	return True
 
 
 def match(message):

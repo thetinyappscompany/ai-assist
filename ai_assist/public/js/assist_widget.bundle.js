@@ -1,4 +1,4 @@
-/* ERPERA Assist — Desk widget.
+/* AI Assist — Desk widget.
  * A floating AI assistant inside the ERPNext Desk:
  *  - launcher next to the notification bell (desktop navbar) and below Notification
  *    (workspace sidebar)
@@ -128,7 +128,7 @@
 		panel.innerHTML =
 			'<div class="erpera-head">' +
 			'<span style="display:flex;color:var(--primary,#2490ef)">' + AI_ICON + "</span>" +
-			'<span class="erpera-title">ERPERA Assist</span>' +
+			'<span class="erpera-title">AI Assist</span>' +
 			'<select class="erpera-agent" title="Choose agent"></select>' +
 			'<button class="erpera-clear" title="New chat window"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>' +
 			'<button class="erpera-close" title="Close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
@@ -144,7 +144,7 @@
 			'<button class="erpera-send">' +
 			'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h13M12 6l6 6-6 6"/></svg>' +
 			"</button></div>" +
-			'<div class="erpera-hint">Reads &amp; navigation only — nothing is changed without you.</div>';
+			'<div class="erpera-hint">Reads &amp; navigation only. Nothing is changed without you.</div>';
 		document.body.appendChild(panel);
 
 		var head = panel.querySelector(".erpera-head");
@@ -222,14 +222,14 @@
 			var a = agentById(chat.agent);
 			panel.querySelector(".erpera-hint").textContent =
 				a && a.allow_drafts
-					? "Creates drafts only — you approve every submission."
-					: "Reads & navigation only — nothing is changed without you.";
+					? "Creates drafts only. You approve every submission."
+					: "Reads & navigation only. Nothing is changed without you.";
 		}
 
 		function greet() {
 			var a = agentById(chat.agent);
 			if (a) addMsg("b", "**" + a.label + "** here. " + (a.description || "How can I help?"));
-			else addMsg("b", "Hi — ask me about your data, or say **show outstanding invoices** and I'll take you there.");
+			else addMsg("b", "Hi, ask me about your data, or say **show outstanding invoices** and I'll take you there.");
 		}
 
 		function fillAgentSelect() {
@@ -268,7 +268,7 @@
 				},
 				error: function () {
 					typing.remove();
-					addMsg("b", "Something went wrong — try again.");
+					addMsg("b", "Something went wrong. Try again.");
 				},
 				always: function () {
 					chat.busy = false;
@@ -300,7 +300,7 @@
 			var f = fileInp.files && fileInp.files[0];
 			fileInp.value = "";
 			if (!f) return;
-			if (f.size > 14 * 1024 * 1024) { addMsg("b", "File too large — please keep it under ~14MB."); return; }
+			if (f.size > 14 * 1024 * 1024) { addMsg("b", "File too large. Please keep it under ~14MB."); return; }
 			var rd = new FileReader();
 			rd.onload = function () {
 				addMsg("u", "Uploaded: " + f.name);
@@ -425,7 +425,7 @@
 	function makeLauncher(cls, title) {
 		var b = document.createElement("button");
 		b.className = "erpera-fab " + cls;
-		b.title = title || "ERPERA Assist";
+		b.title = title || "AI Assist";
 		b.innerHTML = AI_ICON;
 		b.addEventListener("click", function (e) { e.preventDefault(); togglePanel(); });
 		return b;
@@ -434,7 +434,7 @@
 	function injectDesktopNavbar() {
 		var bell = document.querySelector(".desktop-navbar .desktop-notifications");
 		if (!bell || document.getElementById("erpera-navbar-launcher")) return;
-		var b = makeLauncher("erpera-navbar-btn", "ERPERA Assist");
+		var b = makeLauncher("erpera-navbar-btn", "AI Assist");
 		b.id = "erpera-navbar-launcher";
 		bell.parentElement.insertBefore(b, bell);
 	}
@@ -445,7 +445,7 @@
 		var item = document.createElement("div");
 		item.className = "sidebar-item-container";
 		item.id = "erpera-sidebar-launcher";
-		item.setAttribute("title", "ERPERA Assist");
+		item.setAttribute("title", "AI Assist");
 		item.innerHTML =
 			'<div class="standard-sidebar-item">' +
 			'<a class="item-anchor" href="#">' +

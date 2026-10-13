@@ -107,6 +107,22 @@
    "label": "AI Replies",
    "default": "0",
    "description": "Let this person get AI answers from your ERP data. Off by default \u2014 an unverified number must not be able to query the business."
+  },
+  {
+   "fieldname": "ai_user",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Answer as",
+   "depends_on": "eval:doc.ai_enabled",
+   "description": "The AI answers this contact with THIS user's permissions. Leave empty and the contact gets the fallback text only \u2014 never live data."
+  },
+  {
+   "fieldname": "allow_create",
+   "fieldtype": "Check",
+   "default": "0",
+   "label": "Allow Creating Records",
+   "depends_on": "eval:doc.ai_enabled",
+   "description": "Off by default. When on, the AI may create records over WhatsApp as the user above \u2014 transactions as drafts, but masters (Customer, Supplier, Item) are live the moment they are created. What it may create is set by the instance's auto-reply agent."
   }
  ],
  "index_web_pages_for_search": 0,

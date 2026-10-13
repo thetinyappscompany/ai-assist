@@ -23,7 +23,7 @@ def is_submittable(doctype):
 def _truncate(s, label="result too large"):
 	if len(s) <= MAX_RESULT_CHARS:
 		return s
-	return s[:MAX_RESULT_CHARS] + f"\n... [TRUNCATED — {label}]"
+	return s[:MAX_RESULT_CHARS] + f"\n... [TRUNCATED: {label}]"
 
 
 def _err(msg):
@@ -82,6 +82,30 @@ READ_TOOLS = [
 	{
 		"type": "function",
 		"function": {
+			"name": "aggregate",
+			"description": (
+				"Sum and count matching documents in ONE call. The only correct way to "
+				"answer 'what is the total/how much/how many' questions. NEVER add up or "
+				"count rows from list_documents: that list is capped and will give a wrong "
+				"total. Optionally group_by a field to get a breakdown (e.g. per customer)."
+			),
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"doctype": {"type": "string"},
+					"filters": {"description": "Frappe filters, e.g. [[\"outstanding_amount\",\">\",0]]"},
+					"sum_fields": {"type": "array", "items": {"type": "string"},
+						"description": "Currency/number fields to total, e.g. [\"outstanding_amount\"]"},
+					"group_by": {"type": "string", "description": "Optional field to break the total down by."},
+					"limit": {"type": "number", "description": "Max groups to return (default 20)."},
+				},
+				"required": ["doctype"],
+			},
+		},
+	},
+	{
+		"type": "function",
+		"function": {
 			"name": "search_link",
 			"description": "Fuzzy-search records by name/title (autocomplete). Use to resolve any name the user mentions to a real record.",
 			"parameters": {
@@ -95,7 +119,7 @@ READ_TOOLS = [
 		"type": "function",
 		"function": {
 			"name": "get_doctype_fields",
-			"description": "Field schema of a DocType — names, types, required, options. Use before creating a document type you haven't created yet.",
+			"description": "Field schema of a DocType: names, types, required, options. Use before creating a document type you haven't created yet.",
 			"parameters": {
 				"type": "object",
 				"properties": {"doctype": {"type": "string"}},
@@ -123,8 +147,8 @@ NAV_TOOLS = [
 		"function": {
 			"name": "navigate",
 			"description": (
-				"Navigate the user's ERPNext Desk. Use when the user asks to SHOW/OPEN/SEE records "
-				"— open the real list/form/report with filters applied. You can navigate AND answer "
+				"Navigate the user's ERPNext Desk. Use when the user asks to SHOW/OPEN/SEE records. "
+				"Open the real list/form/report with filters applied. You can navigate AND answer "
 				"with numbers in the same turn."
 			),
 			"parameters": {
@@ -152,9 +176,9 @@ WRITE_TOOLS = [
 			"name": "create_record",
 			"description": (
 				"Create a document. Transactions (invoices, payments, orders, stock entries...) are created as "
-				"DRAFTS the user must submit — you cannot submit. Masters (Item/Customer/Supplier/Lead) are live "
+				"DRAFTS the user must submit; you cannot submit. Masters (Item/Customer/Supplier/Lead) are live "
 				"on create. For item documents pass items:[{item_code,qty,rate}]. For Payment Entry pass "
-				"payment_type, party_type, party, paid_amount, mode_of_payment — accounts and invoice "
+				"payment_type, party_type, party, paid_amount, mode_of_payment. Accounts and invoice "
 				"allocation are resolved automatically."
 			),
 			"parameters": {
@@ -297,14 +321,29 @@ def execute_tool(name, args, ctx):
 	ctx: dict the agent shares per-conversation (records last_draft)."""
 	try:
 		if name == "list_documents":
+			limit = min(int(args.get("limit") or 20), 50)
 			rows = frappe.get_list(
 				args["doctype"],
 				fields=args.get("fields") or ["name"],
 				filters=args.get("filters"),
 				order_by=args.get("order_by") or "modified desc",
-				limit_page_length=min(int(args.get("limit") or 20), 50),
+				limit_page_length=limit,
 			)
-			return _truncate(json.dumps({"count": len(rows), "data": rows}, default=str, indent=1))
+			# The warning goes FIRST: long results get tail-truncated, so a note
+			# after the rows would be cut off in exactly the case that needs it.
+			out = {}
+			if len(rows) == limit:
+				# Without this the model reports the page size as the answer — "50
+				# invoices are outstanding" when there are 300. It must be told the
+				# list was cut off and where the real number comes from.
+				out["truncated"] = True
+				out["note"] = (
+					f"Cut off at the {limit}-row limit. There are MORE matches. "
+					"This is NOT a count. Call aggregate for totals or counts."
+				)
+			out["returned"] = len(rows)
+			out["data"] = rows
+			return _truncate(json.dumps(out, default=str, indent=1))
 
 		if name == "get_document":
 			doc = frappe.get_doc(args["doctype"], args["name"])
@@ -317,6 +356,21 @@ def execute_tool(name, args, ctx):
 			if not frappe.has_permission(args["doctype"], "read"):
 				return _err("no permission")
 			return json.dumps({"count": n})
+
+		if name == "aggregate":
+			from ai_assist.engine import agg as _agg
+
+			doctype = args["doctype"]
+			if not frappe.has_permission(doctype, "read"):
+				return _err("no permission")
+			filters = args.get("filters")
+			sums = args.get("sum_fields") or []
+			if args.get("group_by"):
+				rows = _agg.group(doctype, filters, args["group_by"],
+					sums[0] if sums else None, limit=min(int(args.get("limit") or 20), 50))
+				return _truncate(json.dumps({"group_by": args["group_by"], "data": rows}, default=str, indent=1))
+			count, totals = _agg.agg(doctype, filters, sums)
+			return json.dumps({"count": count, "totals": totals}, default=str)
 
 		if name == "search_link":
 			from frappe.desk.search import search_link as _sl
@@ -384,7 +438,7 @@ def execute_tool(name, args, ctx):
 					"link": link,
 					"is_draft": draft,
 					**({"grand_total": flt(total)} if total else {}),
-					"note": "DRAFT created — the user must review and submit. Do NOT claim it is submitted."
+					"note": "DRAFT created. The user must review and submit. Do NOT claim it is submitted."
 					if draft
 					else "Master record created (live).",
 				}
@@ -393,7 +447,7 @@ def execute_tool(name, args, ctx):
 		if name == "update_record":
 			doc = frappe.get_doc(args["doctype"], args["name"])
 			if int(doc.docstatus) != 0:
-				return _err(f"{args['name']} is submitted — submitted documents can't be edited.")
+				return _err(f"{args['name']} is submitted. Submitted documents can't be edited.")
 			doc.check_permission("write")
 			for k, v in (args.get("data") or {}).items():
 				doc.set(k, v)
@@ -409,7 +463,7 @@ def execute_tool(name, args, ctx):
 				"filters": args.get("filters") or {},
 			}
 			ctx.setdefault("actions", []).append(action)
-			return json.dumps({"success": True, "note": "Navigation queued — the Desk will open it."})
+			return json.dumps({"success": True, "note": "Navigation queued. The Desk will open it."})
 
 		return _err(f"unknown tool {name}")
 	except frappe.PermissionError:

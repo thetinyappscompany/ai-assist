@@ -25,11 +25,17 @@ SAMPLES = {
 		"unpaid customer invoices", "who has not paid us", "money to collect",
 		"customer dues", "pending payments from customers", "receivables",
 		"who hasnt paid us", "customers who have not paid", "payments owed to us",
+		"total outstanding", "total outstanding from customers", "what is our total outstanding",
+		"how much do customers owe us", "outstanding amount from customers",
+		"total receivables", "total amount outstanding", "outstanding balance from customers",
+		"how much money is outstanding", "sum of outstanding invoices",
 	],
 	"outstanding_payables": [
 		"who do we owe", "outstanding payables", "how much do we owe suppliers",
 		"unpaid supplier bills", "supplier dues", "payables", "our pending bills",
 		"bills we have not paid", "what we owe to vendors",
+		"total payables", "total outstanding to suppliers", "how much do we owe in total",
+		"outstanding amount to suppliers",
 	],
 	"recent_payments": [
 		"recent payments", "latest payments received", "payments this week",

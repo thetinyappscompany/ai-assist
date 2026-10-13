@@ -5,12 +5,30 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "section_chat",
   "provider",
   "api_key",
   "model",
+  "section_fallback",
+  "fallback_provider",
+  "fallback_api_key",
+  "fallback_model",
+  "section_vision",
   "vision_provider",
   "vision_api_key",
-  "vision_model"
+  "vision_model",
+  "section_logging",
+  "log_calls",
+  "log_content",
+  "column_break_logging",
+  "content_retention_days",
+  "section_control",
+  "federation_enabled",
+  "control_url",
+  "column_break_control",
+  "control_site",
+  "control_token",
+  "licence_ok_at"
  ],
  "fields": [
   {
@@ -18,37 +36,159 @@
    "fieldname": "provider",
    "fieldtype": "Select",
    "label": "AI Provider",
-   "options": "groq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous"
+   "options": "groq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous",
+   "permlevel": 1
   },
   {
    "fieldname": "api_key",
    "fieldtype": "Password",
-   "label": "API Key"
+   "label": "API Key",
+   "permlevel": 1
   },
   {
    "description": "Optional \u2014 override the provider's default model",
    "fieldname": "model",
    "fieldtype": "Data",
-   "label": "Model"
+   "label": "Model",
+   "permlevel": 1
   },
   {
    "description": "Optional \u2014 model used for invoice/receipt image reading",
    "fieldname": "vision_model",
    "fieldtype": "Data",
-   "label": "Vision Model"
+   "label": "Vision Model",
+   "permlevel": 1
   },
   {
    "fieldname": "vision_provider",
    "fieldtype": "Select",
    "label": "Vision Provider",
    "options": "\ngroq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous",
-   "description": "Optional \u2014 provider for reading invoice/receipt images (empty = same as AI Provider)"
+   "description": "Optional \u2014 provider for reading invoice/receipt images (empty = same as AI Provider)",
+   "permlevel": 1
   },
   {
    "fieldname": "vision_api_key",
    "fieldtype": "Password",
    "label": "Vision API Key",
-   "description": "Optional \u2014 key for the vision provider (empty = main API Key)"
+   "description": "Optional \u2014 key for the vision provider (empty = main API Key)",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "section_chat",
+   "fieldtype": "Section Break",
+   "label": "Chat Model (used by every user)"
+  },
+  {
+   "fieldname": "section_fallback",
+   "fieldtype": "Section Break",
+   "label": "Fallback"
+  },
+  {
+   "fieldname": "fallback_provider",
+   "fieldtype": "Select",
+   "label": "Fallback Provider",
+   "options": "\ngroq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous",
+   "description": "Used when the primary provider fails or is rate-limited. Leave empty for none.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "fallback_api_key",
+   "fieldtype": "Password",
+   "label": "Fallback API Key",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "fallback_model",
+   "fieldtype": "Data",
+   "label": "Fallback Model",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "section_vision",
+   "fieldtype": "Section Break",
+   "label": "Vision"
+  },
+  {
+   "fieldname": "section_logging",
+   "fieldtype": "Section Break",
+   "label": "Call Logging"
+  },
+  {
+   "fieldname": "log_calls",
+   "fieldtype": "Check",
+   "label": "Log Every Call",
+   "default": "1",
+   "description": "Records provider, model, tokens, time taken and cost for every model call in AI Call Log. Off means no metering and no billing data."
+  },
+  {
+   "fieldname": "log_content",
+   "fieldtype": "Check",
+   "label": "Store Prompts and Responses",
+   "default": "1",
+   "depends_on": "log_calls",
+   "description": "Keeps what was asked and answered. This is the client's own business data \u2014 turn it off to keep the usage figures without the content."
+  },
+  {
+   "fieldname": "column_break_logging",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "content_retention_days",
+   "fieldtype": "Int",
+   "label": "Delete Content After (days)",
+   "default": "30",
+   "depends_on": "log_content",
+   "description": "Prompts and responses are blanked after this many days; tokens, cost and timing are kept for good. 0 keeps content indefinitely."
+  },
+  {
+   "fieldname": "section_control",
+   "fieldtype": "Section Break",
+   "label": "Licence",
+   "description": "AI Assist will not answer anything until a valid API key is in place."
+  },
+  {
+   "fieldname": "federation_enabled",
+   "fieldtype": "Check",
+   "label": "Report usage to provider",
+   "default": "0",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "control_url",
+   "fieldtype": "Data",
+   "label": "Licence Server",
+   "depends_on": "federation_enabled",
+   "description": "Set by your provider. Leave blank to use the configured default.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "column_break_control",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "control_site",
+   "fieldtype": "Data",
+   "label": "Site Name There",
+   "depends_on": "federation_enabled",
+   "description": "The Managed Site record's name on the control plane. Blank uses this site's own name.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "control_token",
+   "fieldtype": "Password",
+   "label": "API Key",
+   "permlevel": 0,
+   "reqd": 0,
+   "description": "The key for this site. You generate it yourself on your AI Assist account page \u2014 use the Get an API Key button above. Without it the assistant answers nothing, on the Desk or on WhatsApp."
+  },
+  {
+   "fieldname": "licence_ok_at",
+   "fieldtype": "Datetime",
+   "label": "Licence Last Confirmed",
+   "read_only": 1,
+   "permlevel": 1,
+   "description": "Anchors the grace window if the licence server is unreachable."
   }
  ],
  "index_web_pages_for_search": 0,
@@ -61,10 +201,19 @@
  "owner": "Administrator",
  "permissions": [
   {
-   "create": 1,
-   "read": 1,
    "role": "System Manager",
-   "write": 1
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "ERPERA Operator",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "export": 1
   }
  ],
  "sort_field": "modified",

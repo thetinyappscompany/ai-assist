@@ -9,7 +9,7 @@ import calendar
 from datetime import date, timedelta
 
 import frappe
-from frappe.utils import add_days, flt, getdate, nowdate
+from frappe.utils import add_days, flt, fmt_money, getdate, nowdate
 
 
 # ─── helpers ──────────────────────────────────────────────────────────────────
@@ -41,17 +41,27 @@ def _fy_name():
 
 
 def fmt_inr(v):
+	"""Money, grouped the way this site is configured to group it.
+
+	Python's `{:,.2f}` is always western grouping, so an Indian site read
+	1,482,650.00 where it should say 14,82,650.00 -- in a function called
+	fmt_inr. Defer to the site's Number Format instead of hardcoding either
+	convention, so a site outside India keeps its own.
+	"""
 	try:
-		return f"{flt(v):,.2f}"
+		return fmt_money(flt(v), precision=2)
 	except Exception:
-		return "0.00"
+		return f"{flt(v):,.2f}" if v is not None else "0.00"
 
 
 def fmt_n(v):
 	try:
-		return f"{int(flt(v)):,}"
+		return fmt_money(int(flt(v)), precision=0)
 	except Exception:
-		return "0"
+		try:
+			return f"{int(flt(v)):,}"
+		except Exception:
+			return "0"
 
 
 def _with_company(filters, company):
@@ -132,7 +142,7 @@ def _run_group(q, company, extra_filters=None, order_by=None):
 	columns = [q.get("group_label", "Name"), "Count"] + (["Total"] if af else [])
 	out = []
 	for r in rows:
-		row = {q.get("group_label", "Name"): r.get("label") or "—", "Count": r.get("_count")}
+		row = {q.get("group_label", "Name"): r.get("label") or "-", "Count": r.get("_count")}
 		if af:
 			row["Total"] = fmt_inr(r.get("total"))
 		out.append(row)
@@ -167,7 +177,7 @@ def _run_report(q, company, extra_filters=None, order_by=None):
 	rows = [{labels[i]: (r.get(keys[i]) if r.get(keys[i]) is not None else "") for i in range(len(labels))} for r in raw]
 	return {
 		"title": q["label"],
-		"summary": f"{q['report']} — first {len(rows)} rows.",
+		"summary": f"{q['report']}, first {len(rows)} rows.",
 		"kpis": [],
 		"columns": labels,
 		"rows": rows,

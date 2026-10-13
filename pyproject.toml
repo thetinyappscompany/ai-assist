@@ -4,7 +4,7 @@ authors = [
     { name = "reformiqo", email = "info@reformiqo.com"}
 ]
 description = "ai assist"
-requires-python = ">=3.14"
+requires-python = ">=3.11"
 readme = "README.md"
 dynamic = ["version"]
 dependencies = [

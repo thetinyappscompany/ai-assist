@@ -15,18 +15,24 @@ ALL_MODES = ["basic", "pro", "max", "cowork"]
 
 
 def _friendly_ai_error(e):
+	from ai_assist.ai.licence import LicenceError
+
+	# A licence failure already carries a sentence written for a person; it must
+	# not be rewritten as a provider problem the operator cannot act on.
+	if isinstance(e, LicenceError):
+		return str(e)
 	msg = str(e)
 	if "tier_not_allowed" in msg or ("403" in msg and "subscription" in msg.lower()):
 		return ("The configured AI model isn't available on this API key's plan. Set a "
 			"free-tier model (e.g. 'mistral-small-latest') or a different provider/key in "
 			"AI Assist Settings.")
 	if "NameResolutionError" in msg or "Max retries exceeded" in msg or "Connection" in msg:
-		return ("Couldn't reach the AI provider — your internet/VPN connection dropped for a "
+		return ("Couldn't reach the AI provider. Your internet/VPN connection dropped for a "
 			"moment. Check the connection and try again.")
 	if "429" in msg or "rate" in msg.lower():
-		return "The AI provider is rate-limiting right now — wait a moment and try again. (Tip: switch to Groq or DeepSeek in AI Assist Settings for higher limits.)"
+		return "The AI provider is rate-limiting right now. Wait a moment and try again. (Tip: switch to Groq or DeepSeek in AI Assist Settings for higher limits.)"
 	if "401" in msg or "invalid" in msg.lower() and "key" in msg.lower():
-		return "The AI key looks invalid — check AI Assist Settings."
+		return "The AI key looks invalid. Check AI Assist Settings."
 	return "AI error: " + msg[:200]
 
 
@@ -128,7 +134,7 @@ def basic(message, company=None):
 	return {
 		"success": True,
 		"mode": "basic",
-		"answer": "I couldn't match that to a quick query. Try one from the left panel — for example: " + options + ".",
+		"answer": "I couldn't match that to a quick query. Try one from the left panel, for example: " + options + ".",
 		"usage": {"input_tokens": 0, "output_tokens": 0},
 	}
 
@@ -224,7 +230,7 @@ def cowork_chat(message, state=None, history=None):
 			doc.submit()  # permission-checked by Frappe
 			_remember("creation", f"{nowdate()}: submitted {draft['doctype']} \"{draft['docname']}\"")
 			link = draft.get("link") or f"/app/{draft['doctype'].replace(' ', '-').lower()}/{draft['docname']}"
-			return {"success": True, "reply": f"Submitted — **{draft['docname']}** is now live.\n[View in Desk]({link})",
+			return {"success": True, "reply": f"Submitted. **{draft['docname']}** is now live.\n[View in Desk]({link})",
 				"state": {"phase": "idle"}, "history": [], "link": link}
 		except Exception as e:
 			return {"success": True,
@@ -237,13 +243,13 @@ def cowork_chat(message, state=None, history=None):
 				doc.delete()
 		except Exception:
 			pass
-		return {"success": True, "reply": f"Discarded — draft {draft['docname']} deleted. What next?",
+		return {"success": True, "reply": f"Discarded. Draft {draft['docname']} deleted. What next?",
 			"state": {"phase": "idle"}, "history": []}
 
 	mem = _memories()
 	extra = ""
 	if mem:
-		extra = "\n\nMEMORY (from earlier sessions — apply preferences, recall creations):\n" + "\n".join(
+		extra = "\n\nMEMORY (from earlier sessions, apply preferences and recall creations):\n" + "\n".join(
 			f"- [{m.kind}] {m.content}" for m in mem
 		)
 	try:
@@ -302,7 +308,7 @@ def _instant_answer(msg):
 	from ai_assist.engine import nlu
 
 	m = nlu.match(msg)
-	if not m["confident"]:
+	if not m["confident"] or nlu.needs_agent(msg, m["id"]) or nlu.is_write_request(msg):
 		return None
 	q = qq.QUERIES.get(m["id"]) or {}
 	try:
@@ -310,7 +316,14 @@ def _instant_answer(msg):
 	except Exception:
 		return None  # never let the fast path break a question the agent could answer
 
-	reply = f"**{res.get('title') or q.get('label') or ''}** — {res.get('summary') or ''}".strip(" —")
+	# A qualified question that produced nothing almost always means the match
+	# was topically wrong — "which 2 customers owe us the most" landing on Top
+	# Customers (by sales) returns "0 groups, ₹0.00", which reads as an answer
+	# and is not one. Plain questions keep their legitimate empty results.
+	if not res.get("rows") and not res.get("total_count") and nlu.is_qualified(msg):
+		return None
+
+	reply = f"**{res.get('title') or q.get('label') or ''}**: {res.get('summary') or ''}".strip(" :")
 	actions = []
 	if q.get("doctype"):
 		filters = {}
@@ -338,6 +351,19 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 	if isinstance(state, str):
 		state = json.loads(state or "null")
 	msg = (message or "").strip()
+	from ai_assist.ai import licence, telemetry
+
+	# Checked here as well as at the provider, so an unlicensed site gets one
+	# clear sentence instead of a working instant answer followed by a failure
+	# the moment a question needs a model.
+	lic = licence.check()
+	if not lic.get("ok"):
+		return {"success": True, "reply": lic.get("message") or licence.NO_KEY_MESSAGE,
+			"state": state or {"phase": "idle"}, "history": history or []}
+
+	# One Desk question can cost several model roundtrips; a shared correlation id
+	# is what lets the log add them up per turn instead of per call.
+	telemetry.set_context(channel="Desk", user=frappe.session.user, agent=agent)
 	config = _agent_config(agent) or _agent_config("analyst") or {
 		"label": "Analyst", "instructions": "", "allow_reads": 1, "allow_navigation": 1, "allow_drafts": 0}
 	can_draft = bool(config.get("allow_drafts"))
@@ -359,7 +385,7 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 			doc.submit()
 			_remember("creation", f"{nowdate()}: submitted {draft['doctype']} \"{draft['docname']}\"")
 			link = draft.get("link") or f"/app/{draft['doctype'].replace(' ', '-').lower()}/{draft['docname']}"
-			return {"success": True, "reply": f"Submitted — **{draft['docname']}** is now live.",
+			return {"success": True, "reply": f"Submitted. **{draft['docname']}** is now live.",
 				"state": {"phase": "idle"}, "history": [],
 				"actions": [{"type": "form", "doctype": draft["doctype"], "name": draft["docname"]}]}
 		except Exception as e:
@@ -372,7 +398,7 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 				doc.delete()
 		except Exception:
 			pass
-		return {"success": True, "reply": f"Discarded — draft {draft['docname']} deleted.",
+		return {"success": True, "reply": f"Discarded. Draft {draft['docname']} deleted.",
 			"state": {"phase": "idle"}, "history": []}
 
 	mem = _memories()

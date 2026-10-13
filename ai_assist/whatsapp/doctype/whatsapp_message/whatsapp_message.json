@@ -107,6 +107,21 @@
    "label": "File Name"
   },
   {
+   "fieldname": "duration_seconds",
+   "fieldtype": "Int",
+   "label": "Duration (s)",
+   "read_only": 1,
+   "depends_on": "eval:doc.message_type=='audio'"
+  },
+  {
+   "fieldname": "transcript",
+   "fieldtype": "Small Text",
+   "label": "Transcript",
+   "read_only": 1,
+   "depends_on": "eval:doc.message_type=='audio'",
+   "description": "What the voice note was heard to say. The reply is built from this text, so it is kept for audit."
+  },
+  {
    "fieldname": "section_meta",
    "fieldtype": "Section Break",
    "label": "Delivery"

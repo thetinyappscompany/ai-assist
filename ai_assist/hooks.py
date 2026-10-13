@@ -158,6 +158,18 @@ after_install = ["ai_assist.install.after_migrate", "ai_assist.whatsapp.install.
 # Scheduled Tasks
 # ---------------
 
+scheduler_events = {
+	"daily": [
+		# Prompts and responses age out; tokens, cost and timing are kept.
+		"ai_assist.ai_assist.doctype.ai_call_log.ai_call_log.purge_old_content",
+	],
+	"hourly": [
+		# Both no-op unless this site has been pointed at a control plane.
+		"ai_assist.ai.federation.push_pending",
+		"ai_assist.ai.federation.pull_config",
+	],
+}
+
 # scheduler_events = {
 # 	"all": [
 # 		"ai_assist.tasks.all"

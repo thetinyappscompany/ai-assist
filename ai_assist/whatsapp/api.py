@@ -192,6 +192,33 @@ def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None
 	return contact, chat
 
 
+def _attach_media(msg, data):
+	"""Save an inbound voice note as a File on the message.
+
+	Only the paired device can decrypt WhatsApp media, so the node downloads it
+	and hands us the bytes; keeping the file means a transcript can always be
+	checked against what was actually said.
+	"""
+	import base64
+
+	try:
+		raw = base64.b64decode(data["media_b64"])
+	except Exception:
+		frappe.log_error(title="WhatsApp media decode failed", message=msg.name)
+		return
+	ext = {"audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav"}.get(
+		(data.get("mime") or "").split(";")[0].strip(), "ogg")
+	try:
+		f = frappe.get_doc({
+			"doctype": "File", "file_name": f"{msg.name}.{ext}",
+			"attached_to_doctype": "WhatsApp Message", "attached_to_name": msg.name,
+			"is_private": 1, "content": raw, "decode": False,
+		}).insert(ignore_permissions=True)
+		msg.db_set("media_url", f.file_url)
+	except Exception as e:
+		frappe.log_error(title="WhatsApp media save failed", message=str(e)[:500])
+
+
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def incoming():
 	"""A message arrived on some session. Log it, then hand it to the tenant."""
@@ -222,9 +249,15 @@ def incoming():
 			"media_url": data.get("media_url"),
 			"media_mime": data.get("mime"),
 			"file_name": data.get("file_name"),
-			"raw": json.dumps(data, indent=1)[:9000],
+			"duration_seconds": int(data.get("seconds") or 0),
+			# raw minus the audio payload: a base64 voice note would bloat every
+			# row and is already saved as a file attachment.
+			"raw": json.dumps({k: v for k, v in data.items() if k != "media_b64"}, indent=1)[:9000],
 		}
 	).insert(ignore_permissions=True)
+
+	if data.get("media_b64"):
+		_attach_media(msg, data)
 	frappe.db.commit()
 
 	if chat:
@@ -257,28 +290,168 @@ def autoreply(message_name):
 	Runs in the background: the node must never wait on a model call to finish
 	delivering a message.
 
-	Two gates, deliberately. The instance must have auto_reply on, AND the
-	contact must be ai_enabled. Answering a stranger's "who owes us money" with
-	real figures would be a data breach wearing a chatbot costume, so unknown
-	numbers get the fallback text or nothing at all.
+	Three gates, deliberately. The instance must have auto_reply on, the contact
+	must be ai_enabled, AND that contact must name the ERP user whose permissions
+	the answer is built with. Answering a stranger's "who owes us money" with real
+	figures would be a data breach wearing a chatbot costume, so unknown numbers
+	get the fallback text or nothing at all.
 	"""
 	msg = frappe.get_doc("WhatsApp Message", message_name)
-	if msg.direction != "Incoming" or not (msg.body or "").strip():
+	if msg.direction != "Incoming":
+		return
+	# Defence in depth: the node already drops status/channel traffic, but an
+	# auto-reply is an outbound message to a real person, so it does not rely on
+	# one filter. Anything that is not addressed to this instance's own number is
+	# not a conversation with us and gets no reply.
+	if not _is_direct_chat(msg):
 		return
 	inst = frappe.get_doc("WhatsApp Instance", msg.instance)
 	if not inst.get("auto_reply"):
 		return
 
-	allowed = bool(frappe.db.get_value("WhatsApp Contact", msg.contact, "ai_enabled"))
-	if not allowed:
+	# Licence first, before transcription: a voice note costs a model call, so
+	# checking after we had already paid for it would defeat the point. WhatsApp
+	# gets no exemption from the key that every other channel needs.
+	from ai_assist.ai import licence
+
+	lic = licence.check()
+	if not lic.get("ok"):
+		_set_typing(inst, msg.from_number, False)
+		_send_reply(inst, msg, lic.get("message") or licence.NO_KEY_MESSAGE)
+		return
+
+	# A voice note has no text until we make some. Transcribe before the gates so
+	# the body is populated for the agent, the history and the chat log alike.
+	if msg.message_type == "audio" and not (msg.body or "").strip():
+		_set_typing(inst, msg.from_number, True, ttl=90)
+		if not _voice_text(msg):
+			_send_reply(inst, msg,
+				"Sorry, I could not make out that voice note. Could you send it again, "
+				"or type the question?")
+			return
+	if not (msg.body or "").strip():
+		return
+
+	enabled, as_user = frappe.db.get_value(
+		"WhatsApp Contact", msg.contact, ["ai_enabled", "ai_user"]) or (0, None)
+	# A contact with no mapped ERP user gets no data. The node posts as Guest, so
+	# without this the agent would either answer as Guest (every read denied) or,
+	# worse, be handed an admin session by a message from any number on earth.
+	if not (enabled and as_user and frappe.db.exists("User", as_user)):
 		fallback = (inst.get("auto_reply_fallback") or "").strip()
 		if fallback:
 			_send_reply(inst, msg, fallback)
+		else:
+			# Nothing is going out, so stop any indicator we turned on while
+			# transcribing — otherwise the sender watches us "type" for 90s.
+			_set_typing(inst, msg.from_number, False)
 		return
 
-	reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst")
+	prev = frappe.session.user
+	_set_typing(inst, msg.from_number, True, ttl=90)
+	try:
+		frappe.set_user(as_user)
+		from ai_assist.ai import telemetry
+
+		telemetry.set_context(channel="WhatsApp", user=as_user,
+			agent=inst.get("auto_reply_agent") or "analyst",
+			reference_doctype="WhatsApp Message", reference_name=msg.name)
+		reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst")
+	finally:
+		frappe.set_user(prev)
+		telemetry.clear_context()
 	if reply:
+		# A transcript is a guess, so show the user what was heard before acting
+		# on it — a misheard amount is far cheaper to catch here than afterwards.
+		if msg.get("transcript"):
+			reply = f"\u201c{msg.transcript}\u201d\n\n{reply}"
 		_send_reply(inst, msg, reply)
+	else:
+		_set_typing(inst, msg.from_number, False)
+
+
+def _is_direct_chat(msg):
+	"""True only for a one-to-one conversation with this instance's number.
+
+	A WhatsApp status post arrives as a message addressed to "status" rather than
+	to us; so do channel and broadcast-list posts. Replying to one messages a
+	contact who never wrote to us. Group chats are excluded too: an assistant
+	that answers every group message is a nuisance, and nobody has asked for it.
+	"""
+	# NOTE: for a one-to-one chat WhatsApp sets the chat to the OTHER party, so
+	# `to_number` holds their number, never ours. Comparing it against this
+	# instance's own number blocks every genuine message — the test is whether the
+	# chat is addressable at all.
+	to = "".join(c for c in str(msg.to_number or "") if c.isdigit())
+	if len(to) < 7:
+		return False  # "status", a channel handle, anything unaddressable
+	if msg.get("chat") and frappe.db.get_value("WhatsApp Chat", msg.chat, "is_group"):
+		return False
+	return True
+
+
+def _set_typing(inst, to_number, on=True, ttl=90):
+	"""Show (or clear) the "typing…" indicator on the recipient's phone.
+
+	Best-effort by design: a presence hint must never cost us the actual reply,
+	so every failure here is swallowed. The node refreshes it on its own — see
+	setTyping in gateway/main.go — because WhatsApp expires it after ~25s and an
+	agent turn can easily outlast that.
+	"""
+	try:
+		_call_node(f"/session/{inst.name}/typing",
+			{"to": to_number, "on": bool(on), "ttl_seconds": int(ttl)})
+	except Exception:
+		pass
+
+
+def _voice_text(msg):
+	"""Transcribe a voice note and store the transcript on the message.
+
+	Returns the text, or "" when nothing could be made out. The transcript is
+	saved to `body` as well so the chat log reads normally and so the next turn's
+	history contains words rather than an empty audio row.
+	"""
+	from ai_assist.ai import transcribe as T
+
+	if not msg.media_url:
+		return ""
+	try:
+		content = frappe.get_doc("File", {"file_url": msg.media_url}).get_content()
+	except Exception as e:
+		frappe.log_error(title="WhatsApp voice file missing", message=str(e)[:300])
+		return ""
+	try:
+		text = T.transcribe(content, filename=f"{msg.name}.ogg", mime=msg.media_mime or "audio/ogg")
+	except T.TranscriptionError as e:
+		frappe.log_error(title="WhatsApp transcription failed", message=str(e)[:500])
+		return ""
+	if text:
+		msg.db_set({"transcript": text, "body": text})
+	return text
+
+
+def _chat_history(msg, limit=12):
+	"""Recent turns of this WhatsApp chat, as agent messages.
+
+	Without history every message is a first message: the agent asks "shall I
+	create it?" and then cannot remember having asked, so the confirmation step
+	that makes creation safe can never complete.
+	"""
+	rows = frappe.get_all(
+		"WhatsApp Message",
+		filters={"chat": msg.chat, "name": ("!=", msg.name), "message_type": "text"},
+		fields=["direction", "body"], order_by="creation desc", limit=limit,
+	)
+	out = []
+	for r in reversed(rows):
+		body = (r.body or "").strip()
+		if body:
+			out.append({
+				"role": "user" if r.direction == "Incoming" else "assistant",
+				"content": body[:1500],
+			})
+	return out
 
 
 def _compose_reply(msg, agent_id):
@@ -288,21 +461,33 @@ def _compose_reply(msg, agent_id):
 
 	text = (msg.body or "").strip()
 	m = nlu.match(text)
-	if m["confident"]:
+	if m["confident"] and not nlu.needs_agent(text, m["id"]) and not nlu.is_write_request(text):
+		res = None
 		try:
 			res = qq.execute(m["id"], _company())
-			q = qq.QUERIES.get(m["id"]) or {}
-			return f"{res.get('title') or q.get('label')}: {res.get('summary') or ''}".strip(": ")
 		except Exception as e:
 			frappe.log_error(title="WhatsApp registry answer failed", message=str(e)[:500])
+		# A qualified question that produced nothing almost always means the match
+		# was topically wrong — "which 2 customers owe us the most" landing on Top
+		# Customers (by sales) returns "0 groups, ₹0.00", which reads as an answer
+		# and is not one. Falling through to the agent is not an error, so it is a
+		# plain condition rather than an exception. Plain questions keep their
+		# legitimate empty results.
+		if res and (res.get("rows") or res.get("total_count") or not nlu.is_qualified(text)):
+			q = qq.QUERIES.get(m["id"]) or {}
+			return f"{res.get('title') or q.get('label')}: {res.get('summary') or ''}".strip(": ")
 
 	try:
 		from ai_assist.ai.agent import run_agent
 		cfg = _agent_config(agent_id) or _agent_config("analyst")
-		# No navigation and no drafting over WhatsApp: there is no Desk to open,
-		# and a document created from a chat message has no approval step.
-		cfg = dict(cfg or {}, allow_navigation=0, allow_drafts=0)
-		out = run_agent(text, [], mode="desk", config=cfg)
+		# Never navigate: there is no Desk on the other end to open anything in.
+		cfg = dict(cfg or {}, allow_navigation=0)
+		# Creating is off unless this specific contact is trusted with it. WHAT may
+		# be created is the agent's business (write_doctypes); WHETHER this number
+		# may create at all is the contact's.
+		if not frappe.db.get_value("WhatsApp Contact", msg.contact, "allow_create"):
+			cfg["allow_drafts"] = 0
+		out = run_agent(text, _chat_history(msg), mode="desk", config=cfg)
 		return (out.get("reply") or "").strip()[:3000]
 	except Exception as e:
 		frappe.log_error(title="WhatsApp auto-reply failed", message=str(e)[:500])

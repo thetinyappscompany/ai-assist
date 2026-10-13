@@ -9,6 +9,8 @@ import time
 import frappe
 import requests
 
+from ai_assist.ai import telemetry
+
 OPENAI_COMPAT = {
 	"openai": {"base": "https://api.openai.com/v1", "model": "gpt-4o"},
 	"groq": {"base": "https://api.groq.com/openai/v1", "model": "openai/gpt-oss-120b"},
@@ -131,6 +133,13 @@ def chat(messages, system=None, tools=None, provider=None, api_key=None, model=N
 	tools:    OpenAI-style [{type:"function", function:{name, description, parameters}}]
 	Returns {"text": str, "tool_calls": [{"id","name","arguments"(dict)}], "raw_message": dict}
 	"""
+	# Every model call is licensed, with no exception for the channel it came
+	# from. This is the single choke point: Desk, WhatsApp and any future
+	# surface all arrive here, so a caller cannot be added later that skips it.
+	from ai_assist.ai import licence
+
+	licence.ensure()
+
 	explicit = bool(provider and api_key)
 	if not explicit:
 		p, k, m, _ = get_settings()
@@ -142,26 +151,37 @@ def chat(messages, system=None, tools=None, provider=None, api_key=None, model=N
 		api_key = "local"  # the proxy attaches the real credential
 	if not api_key:
 		raise ProviderError("No AI key configured — set one in AI Assist Settings.")
-	fb, fb_key = (None, None) if explicit else _fallback_chat_provider(provider)
+	fb, fb_key, fb_model = (None, None, None) if explicit else _fallback_chat_provider(provider)
 
 	order = [(provider, api_key, model)]
 	if fb:
-		order.append((fb, fb_key, None))
+		order.append((fb, fb_key, fb_model))
 		if _limited(provider) and not _limited(fb):
 			# Primary was rate-limited recently — lead with the fallback, but only
 			# while the fallback itself looks healthy. Preferring a provider that
 			# is ALSO flagged just buys a guaranteed failure before every call.
 			order.reverse()
 
+	# Every attempt is metered — including the ones that fail. A provider that
+	# burns three seconds and returns 429 costs real time, and a log that only
+	# records successes cannot explain where a slow turn went.
 	first_error = None
-	for prov, key, mdl in order:
+	for i, (prov, key, mdl) in enumerate(order):
+		t = telemetry.timer()
 		try:
 			# While another provider is still untried, never sleep on a 429:
 			# switching costs ~0.3s, backing off costs 12s.
-			return _dispatch(prov, messages, system, tools, key, mdl, max_tokens,
+			out = _dispatch(prov, messages, system, tools, key, mdl, max_tokens,
 				backoff_429=(len(order) == 1))
+			telemetry.log_call(kind="chat", provider=prov, model=out.get("model") or mdl,
+				messages=messages, system=system, result=out, usage=out.get("usage"),
+				duration_ms=t.ms, fallback_used=(i > 0))
+			return out
 		except ProviderError as e:
 			first_error = first_error or e
+			telemetry.log_call(kind="chat", provider=prov, model=mdl, messages=messages,
+				system=system, duration_ms=t.ms, status="Failed", error=str(e),
+				fallback_used=(i > 0))
 			if "429" in str(e):
 				_mark_limited(prov)
 			if len(order) > 1:
@@ -170,10 +190,17 @@ def chat(messages, system=None, tools=None, provider=None, api_key=None, model=N
 	# Everything was busy. One short retry of the preferred provider still beats
 	# both a 25s stall and an instant "try again".
 	time.sleep(2)
+	prov, key, mdl = order[0]
+	t = telemetry.timer()
 	try:
-		prov, key, mdl = order[0]
-		return _dispatch(prov, messages, system, tools, key, mdl, max_tokens, backoff_429=False)
-	except ProviderError:
+		out = _dispatch(prov, messages, system, tools, key, mdl, max_tokens, backoff_429=False)
+		telemetry.log_call(kind="chat", provider=prov, model=out.get("model") or mdl,
+			messages=messages, system=system, result=out, usage=out.get("usage"),
+			duration_ms=t.ms, fallback_used=True)
+		return out
+	except ProviderError as e:
+		telemetry.log_call(kind="chat", provider=prov, model=mdl, messages=messages,
+			system=system, duration_ms=t.ms, status="Failed", error=str(e), fallback_used=True)
 		raise first_error
 
 
@@ -194,15 +221,35 @@ def _mark_limited(provider):
 		pass
 
 
+def _usable_fallback(provider, key, primary):
+	if not provider or provider == primary or not key:
+		return None
+	if provider not in OPENAI_COMPAT and provider != "anthropic":
+		return None
+	return provider
+
+
 def _fallback_chat_provider(primary):
-	"""The vision provider doubles as the chat fallback when it's a different,
-	chat-capable provider with its own key (e.g. chat=groq, vision=mistral)."""
+	"""(provider, key, model) for the second provider to try, or (None, None, None).
+
+	The explicit Fallback fields in AI Assist Settings come first. Before those
+	existed the vision provider doubled as the chat fallback, so that is kept as
+	a second choice — otherwise upgrading the app would silently drop the
+	failover that sites are already relying on.
+	"""
 	s = frappe.get_cached_doc("AI Assist Settings")
+
+	fb = (s.get("fallback_provider") or "").lower()
+	key = s.get_password("fallback_api_key", raise_exception=False) or ""
+	if _usable_fallback(fb, key, primary):
+		return fb, key, (s.get("fallback_model") or "").strip() or None
+
 	fb = (s.get("vision_provider") or "").lower()
-	if not fb or fb == primary or (fb not in OPENAI_COMPAT and fb != "anthropic"):
-		return None, None
 	key = s.get_password("vision_api_key", raise_exception=False) or ""
-	return (fb, key) if key else (None, None)
+	if _usable_fallback(fb, key, primary):
+		return fb, key, None
+
+	return None, None, None
 
 
 def _dispatch(provider, messages, system, tools, api_key, model, max_tokens, backoff_429=True):
@@ -256,7 +303,8 @@ def _chat_openai(messages, system, tools, api_key, model, base, max_tokens, back
 		except Exception:
 			args = {}
 		calls.append({"id": tc.get("id"), "name": fn.get("name"), "arguments": args})
-	return {"text": msg.get("content") or "", "tool_calls": calls, "raw_message": msg}
+	return {"text": msg.get("content") or "", "tool_calls": calls, "raw_message": msg,
+		"usage": data.get("usage") or {}, "model": data.get("model") or model}
 
 
 def _chat_anthropic(messages, system, tools, api_key, model, max_tokens, backoff_429=True):
@@ -333,7 +381,16 @@ def _chat_anthropic(messages, system, tools, api_key, model, max_tokens, backoff
 			}
 			for c in calls
 		]
-	return {"text": text, "tool_calls": calls, "raw_message": raw}
+	u = data.get("usage") or {}
+	return {"text": text, "tool_calls": calls, "raw_message": raw,
+		"usage": {"prompt_tokens": u.get("input_tokens") or 0,
+			"completion_tokens": u.get("output_tokens") or 0},
+		"model": data.get("model") or model}
+
+
+# _vision_call returns plain text by contract; the usage block is left here for
+# the logger instead of changing a return shape other callers rely on.
+_LAST_VISION_USAGE = {}
 
 
 def vision(image_data_url, prompt, provider=None, api_key=None, model=None, max_tokens=2048):
@@ -348,17 +405,31 @@ def vision(image_data_url, prompt, provider=None, api_key=None, model=None, max_
 	if not api_key:
 		raise ProviderError("No AI key configured — set one in AI Assist Settings.")
 
+	t = telemetry.timer()
 	try:
-		return _vision_call(provider, api_key, model, image_data_url, prompt, max_tokens)
+		out = _vision_call(provider, api_key, model, image_data_url, prompt, max_tokens)
+		telemetry.log_call(kind="vision", provider=provider, model=model, prompt=prompt,
+			response=out if isinstance(out, str) else None, usage=_LAST_VISION_USAGE.get("u"),
+			duration_ms=t.ms)
+		return out
 	except ProviderError as e:
+		telemetry.log_call(kind="vision", provider=provider, model=model, prompt=prompt,
+			duration_ms=t.ms, status="Failed", error=str(e))
 		# Vision provider down/rate-limited → try the main chat provider's vision model.
 		p, k, _, _ = get_settings()
 		if p == provider or not k or not VISION_MODELS.get(p):
 			raise
 		frappe.logger("ai_assist").warning(f"vision on {provider} failed ({e}) — falling back to {p}")
+		t2 = telemetry.timer()
 		try:
-			return _vision_call(p, k, VISION_MODELS[p], image_data_url, prompt, max_tokens)
-		except ProviderError:
+			out = _vision_call(p, k, VISION_MODELS[p], image_data_url, prompt, max_tokens)
+			telemetry.log_call(kind="vision", provider=p, model=VISION_MODELS[p], prompt=prompt,
+				response=out if isinstance(out, str) else None,
+				usage=_LAST_VISION_USAGE.get("u"), duration_ms=t2.ms, fallback_used=True)
+			return out
+		except ProviderError as e2:
+			telemetry.log_call(kind="vision", provider=p, model=VISION_MODELS[p], prompt=prompt,
+				duration_ms=t2.ms, status="Failed", error=str(e2), fallback_used=True)
 			raise e
 
 
@@ -410,4 +481,5 @@ def _vision_call(provider, api_key, model, image_data_url, prompt, max_tokens):
 			],
 		},
 	)
+	_LAST_VISION_USAGE["u"] = data.get("usage") or {}
 	return ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
