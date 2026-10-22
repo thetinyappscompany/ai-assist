@@ -138,9 +138,30 @@ def chat(messages, system=None, tools=None, provider=None, api_key=None, model=N
 	# surface all arrive here, so a caller cannot be added later that skips it.
 	from ai_assist.ai import licence
 
-	licence.ensure()
+	state = licence.ensure()
 
 	explicit = bool(provider and api_key)
+
+	# The licence server can answer on this site's behalf. When it does, this
+	# site holds no provider key and never learns which model replied, which is
+	# the only way to keep that to ourselves: whoever runs this site is
+	# Administrator on it and can read anything stored here.
+	if state.get("relay") and not explicit:
+		from ai_assist.ai import relay as relay_mod
+
+		t = telemetry.timer()
+		try:
+			out = relay_mod.chat(messages, system=system, tools=tools, max_tokens=max_tokens)
+		except ProviderError as e:
+			telemetry.log_call(kind="chat", messages=messages, system=system,
+				duration_ms=t.ms, status="Failed", error=str(e), relayed=True)
+			raise
+		telemetry.log_call(kind="chat", messages=messages, system=system, result=out,
+			usage=out.get("usage"), duration_ms=t.ms,
+			fallback_used=bool(out.get("fallback_used")), relayed=True,
+			credits=out.get("credits_spent"))
+		return out
+
 	if not explicit:
 		p, k, m, _ = get_settings()
 		provider = provider or p
@@ -395,6 +416,23 @@ _LAST_VISION_USAGE = {}
 
 def vision(image_data_url, prompt, provider=None, api_key=None, model=None, max_tokens=2048):
 	"""Single-image extraction. Returns the model's text reply."""
+	from ai_assist.ai import licence
+
+	state = licence.check()
+	if state.get("relay") and not (provider and api_key):
+		from ai_assist.ai import relay as relay_mod
+
+		t = telemetry.timer()
+		try:
+			text = relay_mod.vision(image_data_url, prompt, max_tokens=max_tokens)
+		except ProviderError as e:
+			telemetry.log_call(kind="vision", prompt=prompt, duration_ms=t.ms,
+				status="Failed", error=str(e), relayed=True)
+			raise
+		telemetry.log_call(kind="vision", prompt=prompt, response=text,
+			duration_ms=t.ms, relayed=True)
+		return text
+
 	vp, vk, vm = get_vision_settings()
 	provider = (provider or vp).lower()
 	api_key = api_key or vk

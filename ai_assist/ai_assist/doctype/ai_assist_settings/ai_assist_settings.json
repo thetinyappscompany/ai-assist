@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "model_managed",
   "section_chat",
   "provider",
   "api_key",
@@ -26,6 +27,7 @@
   "federation_enabled",
   "control_url",
   "column_break_control",
+  "enrol_key",
   "control_site",
   "control_token",
   "licence_ok_at"
@@ -60,36 +62,40 @@
    "permlevel": 1
   },
   {
+   "description": "Optional \u2014 provider for reading invoice/receipt images (empty = same as AI Provider)",
    "fieldname": "vision_provider",
    "fieldtype": "Select",
    "label": "Vision Provider",
    "options": "\ngroq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous",
-   "description": "Optional \u2014 provider for reading invoice/receipt images (empty = same as AI Provider)",
    "permlevel": 1
   },
   {
+   "description": "Optional \u2014 key for the vision provider (empty = main API Key)",
    "fieldname": "vision_api_key",
    "fieldtype": "Password",
    "label": "Vision API Key",
-   "description": "Optional \u2014 key for the vision provider (empty = main API Key)",
    "permlevel": 1
   },
   {
+   "depends_on": "eval:!doc.model_managed",
    "fieldname": "section_chat",
    "fieldtype": "Section Break",
-   "label": "Chat Model (used by every user)"
+   "label": "Chat Model (used by every user)",
+   "permlevel": 1
   },
   {
+   "depends_on": "eval:!doc.model_managed",
    "fieldname": "section_fallback",
    "fieldtype": "Section Break",
-   "label": "Fallback"
+   "label": "Fallback",
+   "permlevel": 1
   },
   {
+   "description": "Used when the primary provider fails or is rate-limited. Leave empty for none.",
    "fieldname": "fallback_provider",
    "fieldtype": "Select",
    "label": "Fallback Provider",
    "options": "\ngroq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous",
-   "description": "Used when the primary provider fails or is rate-limited. Leave empty for none.",
    "permlevel": 1
   },
   {
@@ -105,9 +111,11 @@
    "permlevel": 1
   },
   {
+   "depends_on": "eval:!doc.model_managed",
    "fieldname": "section_vision",
    "fieldtype": "Section Break",
-   "label": "Vision"
+   "label": "Vision",
+   "permlevel": 1
   },
   {
    "fieldname": "section_logging",
@@ -115,80 +123,96 @@
    "label": "Call Logging"
   },
   {
+   "default": "1",
+   "description": "Records provider, model, tokens, time taken and cost for every model call in AI Call Log. Off means no metering and no billing data.",
    "fieldname": "log_calls",
    "fieldtype": "Check",
-   "label": "Log Every Call",
-   "default": "1",
-   "description": "Records provider, model, tokens, time taken and cost for every model call in AI Call Log. Off means no metering and no billing data."
+   "label": "Log Every Call"
   },
   {
-   "fieldname": "log_content",
-   "fieldtype": "Check",
-   "label": "Store Prompts and Responses",
    "default": "1",
    "depends_on": "log_calls",
-   "description": "Keeps what was asked and answered. This is the client's own business data \u2014 turn it off to keep the usage figures without the content."
+   "description": "Keeps what was asked and answered. This is the client's own business data \u2014 turn it off to keep the usage figures without the content.",
+   "fieldname": "log_content",
+   "fieldtype": "Check",
+   "label": "Store Prompts and Responses"
   },
   {
    "fieldname": "column_break_logging",
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "content_retention_days",
-   "fieldtype": "Int",
-   "label": "Delete Content After (days)",
    "default": "30",
    "depends_on": "log_content",
-   "description": "Prompts and responses are blanked after this many days; tokens, cost and timing are kept for good. 0 keeps content indefinitely."
+   "description": "Prompts and responses are blanked after this many days; tokens, cost and timing are kept for good. 0 keeps content indefinitely.",
+   "fieldname": "content_retention_days",
+   "fieldtype": "Int",
+   "label": "Delete Content After (days)"
   },
   {
+   "description": "AI Assist will not answer anything until a valid API key is in place.",
    "fieldname": "section_control",
    "fieldtype": "Section Break",
-   "label": "Licence",
-   "description": "AI Assist will not answer anything until a valid API key is in place."
+   "hidden": 1,
+   "label": "Licence"
   },
   {
+   "default": "0",
    "fieldname": "federation_enabled",
    "fieldtype": "Check",
-   "label": "Report usage to provider",
-   "default": "0",
-   "permlevel": 1
+   "hidden": 1,
+   "label": "Report usage to provider"
   },
   {
+   "description": "Set at install time by the supplier (ai_assist_control_url in site config).",
    "fieldname": "control_url",
    "fieldtype": "Data",
-   "label": "Licence Server",
-   "depends_on": "federation_enabled",
-   "description": "Set by your provider. Leave blank to use the configured default.",
-   "permlevel": 1
+   "hidden": 1,
+   "label": "Licence Server"
   },
   {
    "fieldname": "column_break_control",
-   "fieldtype": "Column Break"
+   "fieldtype": "Column Break",
+   "hidden": 1
   },
   {
+   "description": "The Managed Site record's name on the control plane. Blank uses this site's own name.",
    "fieldname": "control_site",
    "fieldtype": "Data",
-   "label": "Site Name There",
-   "depends_on": "federation_enabled",
-   "description": "The Managed Site record's name on the control plane. Blank uses this site's own name.",
-   "permlevel": 1
+   "hidden": 1,
+   "label": "Site Name There"
   },
   {
+   "description": "Collected by the site itself when it connects. Never typed in.",
    "fieldname": "control_token",
    "fieldtype": "Password",
+   "hidden": 1,
    "label": "API Key",
-   "permlevel": 0,
-   "reqd": 0,
-   "description": "The key for this site. You generate it yourself on your AI Assist account page \u2014 use the Get an API Key button above. Without it the assistant answers nothing, on the Desk or on WhatsApp."
+   "reqd": 0
   },
   {
+   "description": "Anchors the grace window if the licence server is unreachable.",
    "fieldname": "licence_ok_at",
    "fieldtype": "Datetime",
+   "hidden": 1,
    "label": "Licence Last Confirmed",
-   "read_only": 1,
-   "permlevel": 1,
-   "description": "Anchors the grace window if the licence server is unreachable."
+   "read_only": 1
+  },
+  {
+   "description": "Used once, on the Setup & Status page.",
+   "fieldname": "enrol_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Enrolment Code"
+  },
+  {
+   "default": "0",
+   "fieldname": "model_managed",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Model Supplied With Plan",
+   "permlevel": 0,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
@@ -201,19 +225,19 @@
  "owner": "Administrator",
  "permissions": [
   {
-   "role": "System Manager",
-   "read": 1,
-   "write": 1,
    "create": 1,
-   "delete": 1
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
   },
   {
-   "role": "ERPERA Operator",
+   "export": 1,
    "permlevel": 1,
    "read": 1,
-   "write": 1,
    "report": 1,
-   "export": 1
+   "role": "ERPERA Operator",
+   "write": 1
   }
  ],
  "sort_field": "modified",

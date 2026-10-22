@@ -24,13 +24,15 @@ TIMEOUT = 6
 
 _CACHE_KEY = "ai_assist:licence"
 
+# Nobody pastes a key any more, so neither message asks for one. Each names
+# the one thing that will actually fix it.
 NO_KEY_MESSAGE = (
-	"AI Assist needs an API key before it can answer. "
-	"Ask your administrator to paste the key into AI Assist Settings."
+	"AI Assist is not set up on this site yet. "
+	"An administrator can finish it on the Setup & Status page."
 )
 UNREACHABLE_MESSAGE = (
 	"AI Assist could not confirm its licence and the grace period has run out. "
-	"Ask your administrator to check the connection to the licence server."
+	"Ask your administrator to check this server's internet access."
 )
 
 
@@ -49,7 +51,9 @@ def _conf():
 		s = frappe.get_cached_doc("AI Assist Settings")
 	except Exception:
 		return None
-	url = (frappe.conf.get("ai_assist_control_url") or s.get("control_url") or "").rstrip("/")
+	from ai_assist.ai.control import server_url
+
+	url = server_url()
 	token = s.get_password("control_token", raise_exception=False)
 	if not url or not token:
 		return None
@@ -158,10 +162,6 @@ def portal_url():
 	readable from the Desk. It is a configured value rather than a derived one
 	because the portal and the licence endpoint need not share a hostname.
 	"""
-	url = (frappe.conf.get("ai_assist_portal_url") or "").rstrip("/")
-	if url:
-		return url
-	base = (frappe.conf.get("ai_assist_control_url") or "").rstrip("/")
-	if not base:
-		base = (frappe.db.get_single_value("AI Assist Settings", "control_url") or "").rstrip("/")
-	return f"{base}/account" if base else ""
+	from ai_assist.ai.control import portal_url
+
+	return portal_url()

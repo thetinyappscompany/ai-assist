@@ -143,8 +143,17 @@ def log_call(
 	fallback_used=False,
 	prompt=None,
 	response=None,
+	relayed=False,
+	credits=None,
 ):
-	"""Write one AI Call Log row. Never raises."""
+	"""Write one AI Call Log row. Never raises.
+
+	A relayed call was made by the licence server, not here. Its row carries no
+	provider, no model and no upstream cost, because this site is not told any
+	of those and storing a blank is honest where storing a guess is not. It is
+	also marked as already pushed: the server that made the call already has
+	the record, and sending ours would duplicate it with worse data.
+	"""
 	try:
 		s = _settings()
 		if s is not None and not int(s.get("log_calls") or 0):
@@ -153,7 +162,10 @@ def log_call(
 		usage = usage or {}
 		in_tok = int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
 		out_tok = int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
-		cost, currency, rated = compute_cost(provider, model, in_tok, out_tok)
+		if relayed:
+			cost, currency, rated = 0.0, None, 0
+		else:
+			cost, currency, rated = compute_cost(provider, model, in_tok, out_tok)
 
 		ctx = get_context()
 		doc = {
@@ -177,6 +189,8 @@ def log_call(
 			"cost": cost,
 			"currency": currency,
 			"rated": 1 if rated else 0,
+			"credits_used": float(credits) if credits else 0.0,
+			"pushed": 1 if relayed else 0,
 			"error": _shorten(error) if error else None,
 		}
 

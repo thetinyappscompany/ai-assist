@@ -29,7 +29,9 @@ def _conf():
 		return None
 	if not cint(s.get("federation_enabled")):
 		return None
-	url = (s.get("control_url") or "").rstrip("/")
+	from ai_assist.ai.control import server_url
+
+	url = server_url()
 	site = s.get("control_site") or frappe.local.site
 	token = s.get_password("control_token", raise_exception=False) if hasattr(s, "get_password") else None
 	if not url or not token:
@@ -108,10 +110,15 @@ def pull_config():
 		s = frappe.get_doc("AI Assist Settings")
 		changed = []
 
-		for slot, prov_field, model_field, key_field in (
+		# When the licence server answers on our behalf there is no provider,
+		# model or key for this site to adopt, and writing one would put back
+		# exactly what relaying exists to keep off this machine.
+		slots = () if cint(cfg.get("relay")) else (
 			("primary", "provider", "model", "api_key"),
 			("fallback", "fallback_provider", "fallback_model", "fallback_api_key"),
-		):
+		)
+
+		for slot, prov_field, model_field, key_field in slots:
 			block = cfg.get(slot)
 			if not block:
 				continue

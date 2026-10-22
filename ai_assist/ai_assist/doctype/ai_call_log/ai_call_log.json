@@ -21,6 +21,7 @@
   "total_tokens",
   "column_break_usage",
   "duration_ms",
+  "credits_used",
   "cost",
   "currency",
   "rated",
@@ -42,35 +43,36 @@
   {
    "fieldname": "occurred_on",
    "fieldtype": "Datetime",
+   "in_list_view": 1,
    "label": "Occurred On",
    "read_only": 1,
-   "in_list_view": 1,
    "search_index": 1
   },
   {
    "fieldname": "user",
    "fieldtype": "Link",
-   "options": "User",
-   "label": "User",
-   "read_only": 1,
    "in_list_view": 1,
+   "label": "User",
+   "options": "User",
+   "read_only": 1,
    "search_index": 1
   },
   {
    "fieldname": "channel",
    "fieldtype": "Select",
-   "options": "Desk\nWhatsApp\nAPI\nBackground",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
    "label": "Channel",
-   "read_only": 1,
-   "in_standard_filter": 1
+   "options": "Desk\nWhatsApp\nAPI\nBackground",
+   "read_only": 1
   },
   {
    "fieldname": "kind",
    "fieldtype": "Select",
-   "options": "chat\nvision\ntranscription\nother",
+   "in_standard_filter": 1,
    "label": "Kind",
-   "read_only": 1,
-   "in_standard_filter": 1
+   "options": "chat\nvision\ntranscription\nother",
+   "read_only": 1
   },
   {
    "fieldname": "column_break_who",
@@ -80,35 +82,32 @@
    "fieldname": "provider",
    "fieldtype": "Data",
    "label": "Provider",
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "permlevel": 1
+   "permlevel": 1,
+   "read_only": 1
   },
   {
    "fieldname": "model",
    "fieldtype": "Data",
    "label": "Model",
-   "read_only": 1,
-   "in_list_view": 1,
-   "permlevel": 1
+   "permlevel": 1,
+   "read_only": 1
   },
   {
+   "description": "The primary provider failed and a second one answered.",
    "fieldname": "fallback_used",
    "fieldtype": "Check",
    "label": "Fallback Used",
-   "read_only": 1,
-   "description": "The primary provider failed and a second one answered.",
-   "permlevel": 1
+   "permlevel": 1,
+   "read_only": 1
   },
   {
    "fieldname": "status",
    "fieldtype": "Select",
-   "options": "Success\nFailed",
-   "label": "Status",
-   "read_only": 1,
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Success\nFailed",
+   "read_only": 1
   },
   {
    "fieldname": "section_usage",
@@ -119,18 +118,21 @@
    "fieldname": "input_tokens",
    "fieldtype": "Int",
    "label": "Input Tokens",
+   "permlevel": 1,
    "read_only": 1
   },
   {
    "fieldname": "output_tokens",
    "fieldtype": "Int",
    "label": "Output Tokens",
+   "permlevel": 1,
    "read_only": 1
   },
   {
    "fieldname": "total_tokens",
    "fieldtype": "Int",
    "label": "Total Tokens",
+   "permlevel": 1,
    "read_only": 1
   },
   {
@@ -140,33 +142,33 @@
   {
    "fieldname": "duration_ms",
    "fieldtype": "Int",
+   "in_list_view": 1,
    "label": "Time Taken (ms)",
-   "read_only": 1,
-   "in_list_view": 1
+   "read_only": 1
   },
   {
    "fieldname": "cost",
    "fieldtype": "Float",
    "label": "Cost",
+   "permlevel": 1,
    "precision": "6",
-   "read_only": 1,
-   "permlevel": 1
+   "read_only": 1
   },
   {
    "fieldname": "currency",
    "fieldtype": "Link",
-   "options": "Currency",
    "label": "Currency",
-   "read_only": 1,
-   "permlevel": 1
+   "options": "Currency",
+   "permlevel": 1,
+   "read_only": 1
   },
   {
+   "description": "A matching AI Model Rate was found, so the cost is real rather than zero by default.",
    "fieldname": "rated",
    "fieldtype": "Check",
    "label": "Rated",
-   "read_only": 1,
-   "description": "A matching AI Model Rate was found, so the cost is real rather than zero by default.",
-   "permlevel": 1
+   "permlevel": 1,
+   "read_only": 1
   },
   {
    "fieldname": "section_content",
@@ -207,49 +209,57 @@
    "fieldtype": "Column Break"
   },
   {
+   "description": "One conversational turn can cost several calls; they share this id.",
    "fieldname": "correlation_id",
    "fieldtype": "Data",
    "label": "Turn",
    "read_only": 1,
-   "search_index": 1,
-   "description": "One conversational turn can cost several calls; they share this id."
+   "search_index": 1
   },
   {
    "fieldname": "reference_doctype",
    "fieldtype": "Link",
-   "options": "DocType",
    "label": "Reference Type",
+   "options": "DocType",
    "read_only": 1
   },
   {
    "fieldname": "reference_name",
    "fieldtype": "Dynamic Link",
-   "options": "reference_doctype",
    "label": "Reference",
+   "options": "reference_doctype",
    "read_only": 1
   },
   {
+   "description": "Cleared until the central site has accepted this row.",
    "fieldname": "pushed",
    "fieldtype": "Check",
    "label": "Sent To Control Plane",
+   "permlevel": 1,
    "read_only": 1,
-   "search_index": 1,
-   "description": "Cleared until the central site has accepted this row.",
-   "permlevel": 1
+   "search_index": 1
   },
   {
+   "depends_on": "eval:doc.status=='Failed'",
    "fieldname": "section_error",
    "fieldtype": "Section Break",
-   "label": "Error",
-   "depends_on": "eval:doc.status=='Failed'"
+   "label": "Error"
   },
   {
+   "description": "Raw provider error. Operator-only: the text usually names the vendor.",
    "fieldname": "error",
    "fieldtype": "Small Text",
    "label": "Error",
-   "read_only": 1,
    "permlevel": 1,
-   "description": "Raw provider error. Operator-only: the text usually names the vendor."
+   "read_only": 1
+  },
+  {
+   "fieldname": "credits_used",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Credits Used",
+   "precision": "4",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
@@ -261,19 +271,19 @@
  "owner": "Administrator",
  "permissions": [
   {
-   "role": "System Manager",
+   "delete": 1,
+   "export": 1,
    "read": 1,
    "report": 1,
-   "export": 1,
-   "delete": 1
+   "role": "System Manager"
   },
   {
-   "role": "ERPERA Operator",
+   "export": 1,
    "permlevel": 1,
    "read": 1,
-   "write": 1,
    "report": 1,
-   "export": 1
+   "role": "ERPERA Operator",
+   "write": 1
   }
  ],
  "sort_field": "occurred_on",
