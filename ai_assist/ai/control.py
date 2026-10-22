@@ -15,7 +15,10 @@ import frappe
 # What the app ships with, so a fresh install works before anyone configures
 # anything. Override per bench or per site with "ai_assist_control_url" in
 # site config; that always wins.
-DEFAULT_URL = "http://v16.erpera.io:6003"
+#
+# https, not http: the site token travels on every call, and a customer's
+# bench may sit on any network between here and there.
+DEFAULT_URL = "https://control.erpera.io"
 
 
 def server_url():
