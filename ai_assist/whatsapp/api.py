@@ -455,27 +455,16 @@ def _chat_history(msg, limit=12):
 
 
 def _compose_reply(msg, agent_id):
-	"""Registry first — instant and free — then the agent for anything else."""
-	from ai_assist.api import _agent_config, _company
-	from ai_assist.engine import nlu, quick_queries as qq
+	"""Registry first — instant and free — then the agent for anything else.
+
+	Both now happen in one call upstream: the control plane tries the
+	deterministic registry before it reaches for a model, and says which it
+	used. Unlike the Desk this asks for the free answer on every message, not
+	only the first, because a WhatsApp thread is mostly one-off questions.
+	"""
+	from ai_assist.api import _agent_config
 
 	text = (msg.body or "").strip()
-	m = nlu.match(text)
-	if m["confident"] and not nlu.needs_agent(text, m["id"]) and not nlu.is_write_request(text):
-		res = None
-		try:
-			res = qq.execute(m["id"], _company())
-		except Exception as e:
-			frappe.log_error(title="WhatsApp registry answer failed", message=str(e)[:500])
-		# A qualified question that produced nothing almost always means the match
-		# was topically wrong — "which 2 customers owe us the most" landing on Top
-		# Customers (by sales) returns "0 groups, ₹0.00", which reads as an answer
-		# and is not one. Falling through to the agent is not an error, so it is a
-		# plain condition rather than an exception. Plain questions keep their
-		# legitimate empty results.
-		if res and (res.get("rows") or res.get("total_count") or not nlu.is_qualified(text)):
-			q = qq.QUERIES.get(m["id"]) or {}
-			return f"{res.get('title') or q.get('label')}: {res.get('summary') or ''}".strip(": ")
 
 	try:
 		from ai_assist.ai.agent import run_agent
@@ -487,8 +476,13 @@ def _compose_reply(msg, agent_id):
 		# may create at all is the contact's.
 		if not frappe.db.get_value("WhatsApp Contact", msg.contact, "allow_create"):
 			cfg["allow_drafts"] = 0
-		out = run_agent(text, _chat_history(msg), mode="desk", config=cfg)
-		return (out.get("reply") or "").strip()[:3000]
+		out = run_agent(text, _chat_history(msg), mode="desk", config=cfg,
+			allow_instant=True)
+		reply = (out.get("reply") or "").strip()
+		if out.get("instant"):
+			# WhatsApp bolds with one asterisk; markdown's two render literally.
+			reply = reply.replace("**", "*")
+		return reply[:3000]
 	except Exception as e:
 		frappe.log_error(title="WhatsApp auto-reply failed", message=str(e)[:500])
 		return ""

@@ -1,0 +1,206 @@
+# ai_assist/ai/brain.py
+# Asking the control plane to think, and letting it read back.
+#
+# Everything that decides an answer now lives on the control plane: the prompts,
+# the tool list, the model, the loop. This module is the whole of what is left
+# on a customer's site for that, and it is deliberately dull, because dull is
+# the point. A customer is Administrator here, so anything in this file is
+# theirs to read and change, and there is nothing in it worth either.
+#
+# What it does do is hand over the one thing the control plane cannot get by
+# itself: permission to read this site. Each user gets their own ERPNext key
+# pair, registered once, so a question asked by a storekeeper is answered with
+# a storekeeper's sight of the data rather than an administrator's.
+
+import json
+
+import frappe
+from frappe import _
+
+TIMEOUT = 240          # a turn is several model calls plus several reads back here
+KEY_TTL = 86400        # how long we trust that a user's key is registered
+
+
+class BrainError(frappe.ValidationError):
+	"""The control plane could not answer, and said why."""
+
+
+def _conf():
+	from ai_assist.ai import licence
+
+	return licence._conf()
+
+
+def _call(method, payload, timeout=None):
+	import requests
+
+	c = _conf()
+	if not c:
+		raise BrainError(_("This site is not connected to AI Assist yet."))
+
+	body = dict(payload)
+	body.update({"site": c["site"], "token": c["token"]})
+	try:
+		r = requests.post(f"{c['url']}/api/method/{method}", json=body,
+		                  timeout=timeout or TIMEOUT)
+	except Exception:
+		raise BrainError(_("AI Assist could not be reached. Check this server's internet access."))
+
+	try:
+		data = r.json()
+	except ValueError:
+		data = {}
+
+	if not r.ok:
+		msg = _("AI Assist could not answer just now. Please try again.")
+		for raw in json.loads(data.get("_server_messages") or "[]"):
+			try:
+				msg = json.loads(raw).get("message") or msg
+			except Exception:
+				pass
+		out = data.get("message")
+		if isinstance(out, dict) and out.get("error"):
+			msg = out["error"]
+		err = BrainError(msg)
+		err.payload = out if isinstance(out, dict) else {}
+		raise err
+
+	out = data.get("message")
+	if not isinstance(out, dict):
+		raise BrainError(_("AI Assist returned an unexpected answer."))
+	return out
+
+
+# ─── This site's own key, one per person ──────────────────────────────────────
+
+def _keypair(user):
+	"""This user's ERPNext key pair, reusing one if it already works.
+
+	Regenerating a secret invalidates the old one, which would quietly break
+	any other integration signing as this user, so a pair that still decrypts
+	is kept as it is.
+	"""
+	from frappe.utils.password import get_decrypted_password
+
+	key = frappe.db.get_value("User", user, "api_key")
+	secret = (get_decrypted_password("User", user, "api_secret", raise_exception=False)
+	          if key else None)
+	if key and secret:
+		return key, secret
+
+	doc = frappe.get_doc("User", user)
+	if not doc.api_key:
+		doc.api_key = frappe.generate_hash(length=15)
+	secret = frappe.generate_hash(length=15)
+	doc.api_secret = secret
+	doc.save(ignore_permissions=True)
+	frappe.db.commit()
+	return doc.api_key, secret
+
+
+def register_user(user=None):
+	"""Make sure the control plane can read this site as this person.
+
+	Minting a key for yourself grants nothing you did not already have: you can
+	sign in as yourself. So this is allowed for the session user, and for anyone
+	else only by a System Manager, which is what the WhatsApp worker runs as.
+	"""
+	user = user or frappe.session.user
+	if user == "Guest":
+		raise BrainError(_("Sign in to use AI Assist."))
+	if user != frappe.session.user and "System Manager" not in frappe.get_roles():
+		raise BrainError(_("Not permitted."))
+
+	flag = f"ai_assist:brain-key:{user}"
+	if frappe.cache().get_value(flag):
+		return True
+	key, secret = _keypair(user)
+	out = _call("erpera_admin.api.register_key",
+	            {"user": user, "api_key": key, "api_secret": secret}, timeout=30)
+	if out.get("ok"):
+		frappe.cache().set_value(flag, 1, expires_in_sec=KEY_TTL)
+		return True
+	return False
+
+
+def forget_user(user=None):
+	frappe.cache().delete_value(f"ai_assist:brain-key:{user or frappe.session.user}")
+
+
+def _who():
+	"""Who is asking, which is what picks the key we are read with.
+
+	Registering here rather than at each call site: naming the user and being
+	readable as that user are the same fact, and a call that names someone the
+	control plane holds no key for silently falls back to the site default,
+	which would answer with more permission than the asker has.
+	"""
+	register_user()
+	return {"user": frappe.session.user}
+
+
+# ─── Setup ────────────────────────────────────────────────────────────────────
+
+def connect(base_url=None, api_key=None, api_secret=None):
+	"""Hand over the site-level key, and let the control plane prove it works."""
+	return _call("erpera_admin.api.connect_erp", {
+		"base_url": (base_url or frappe.utils.get_url()).rstrip("/"),
+		"api_key": api_key,
+		"api_secret": api_secret,
+	}, timeout=60)
+
+
+def state():
+	try:
+		return _call("erpera_admin.api.erp_state", {}, timeout=20)
+	except BrainError as e:
+		return {"ok": False, "error": str(e)}
+
+
+# ─── Basic mode and the dashboard ─────────────────────────────────────────────
+
+def quick_run(query_id, company=None, extra_filters=None, order_by=None):
+	"""Run one of the registry's queries. What it does is decided upstream."""
+	return _call("erpera_admin.api.quick_run", {
+		"query_id": query_id,
+		"company": company,
+		"extra_filters": json.dumps(extra_filters) if extra_filters else None,
+		"order_by": order_by,
+		"context": json.dumps(_who()),
+	}, timeout=90)
+
+
+def quick_ask(message, company=None):
+	"""Basic mode: the answer, a choice of near misses, or an honest miss."""
+	return _call("erpera_admin.api.quick_ask", {
+		"message": message, "company": company, "context": json.dumps(_who()),
+	}, timeout=90)
+
+
+def dashboard(company=None, days=None):
+	return _call("erpera_admin.api.dashboard", {
+		"company": company, "days": days, "context": json.dumps(_who()),
+	}, timeout=120)
+
+
+# ─── Asking ───────────────────────────────────────────────────────────────────
+
+def ask(message, history=None, mode="desk", config=None, extra_system=None,
+        channel="Desk", agent=None, user=None, allow_instant=False):
+	"""One turn. The question goes up; the answer, and what it cost, come down."""
+	user = user or frappe.session.user
+	register_user(user)
+	payload = {
+		"message": message,
+		"history": json.dumps(history or []),
+		"mode": mode,
+		"config": json.dumps(config) if config else None,
+		"allow_instant": 1 if allow_instant else 0,
+		"context": json.dumps({
+			"user": user,
+			"channel": channel,
+			"agent": agent,
+			"extra_system": extra_system,
+		}),
+	}
+	return _call(method="erpera_admin.api.ask", payload=payload)

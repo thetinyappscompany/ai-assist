@@ -101,7 +101,60 @@ def status(recheck=0):
 			"company_name": frappe.defaults.get_user_default("Company") or "",
 		},
 		"can_connect": frappe.has_permission("AI Assist Settings", "write"),
+		"access": _access_state() if connected else {"status": "Not connected"},
 	}
+
+
+def _access_state():
+	"""Whether the control plane can read this site, as it sees it.
+
+	Asked of the other side rather than inferred from here, because what
+	matters is not that we sent a key, it is that the key works when used.
+	"""
+	from ai_assist.ai import brain
+
+	try:
+		out = brain.state() or {}
+	except Exception:
+		return {"status": "Unknown"}
+	return {
+		"status": out.get("status") or "Not connected",
+		"base_url": out.get("base_url"),
+		"last_checked": out.get("last_checked"),
+		"error": out.get("error"),
+		"users": out.get("users_registered") or 0,
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def grant_access(base_url=None, api_key=None, api_secret=None):
+	"""Let the control plane read and write this site, as this site's users.
+
+	It answers questions about this site's data, so it has to be able to read
+	this site. A key is the only way Frappe offers to do that from outside, so
+	one is issued here and sent up, the way a database password is given to the
+	thing that must query the database.
+
+	Left blank, the pair is minted for whoever is doing the setup and becomes
+	the site default: the credential used when there is no signed-in person,
+	such as a WhatsApp message. Everyone else gets their own, issued the first
+	time they ask something, so an answer never carries more permission than
+	the person asking.
+	"""
+	if not frappe.has_permission("AI Assist Settings", "write"):
+		frappe.throw(_("Only an administrator can do this."), frappe.PermissionError)
+	if not already_connected():
+		frappe.throw(_("Connect this site first."))
+
+	from ai_assist.ai import brain
+
+	if not (api_key and api_secret):
+		api_key, api_secret = brain._keypair(frappe.session.user)
+	out = brain.connect(base_url=base_url or _base_url(),
+	                    api_key=api_key, api_secret=api_secret)
+	# The registration flag is per user and now stale for this one.
+	brain.forget_user()
+	return out
 
 
 @frappe.whitelist(methods=["POST"])

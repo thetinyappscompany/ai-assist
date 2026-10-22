@@ -9,7 +9,6 @@ import re
 import frappe
 from frappe.utils import flt, nowdate
 
-from ai_assist.engine import quick_queries as qq
 
 ALL_MODES = ["basic", "pro", "max", "cowork"]
 
@@ -87,13 +86,15 @@ def me():
 
 @frappe.whitelist()
 def basic_query(query_id, company=None):
-	result = qq.execute(query_id, _company(company))
-	follow = result.get("followUps") or []
+	"""Run one quick query. What it does is decided upstream; this just asks."""
+	from ai_assist.ai import brain
+
+	out = brain.quick_run(query_id, company=_company(company))
 	return {
 		"success": True,
 		"mode": "basic",
-		"result": result,
-		"suggestions": qq.suggestion_meta(follow),
+		"result": out.get("result") or {},
+		"suggestions": out.get("suggestions") or [],
 		"query_id": query_id,
 		"usage": {"input_tokens": 0, "output_tokens": 0},
 	}
@@ -103,40 +104,15 @@ def basic_query(query_id, company=None):
 def basic(message, company=None):
 	"""Answer from the registry with no model call at all.
 
-	Three outcomes, and the middle one matters: a confident match runs the
-	query, a near-miss offers the two or three intents it was choosing between
-	rather than guessing, and a genuine miss says so and suggests.
+	The matcher, the registry and the wording of a near-miss all live on the
+	control plane now, so this hands over the sentence and returns what comes
+	back.
 	"""
-	from ai_assist.engine import nlu
+	from ai_assist.ai import brain
 
-	m = nlu.match(message or "")
-	if m["confident"]:
-		res = basic_query(m["id"], company)
-		if isinstance(res, dict):
-			res["matched"] = {"id": m["id"], "score": m["score"]}
-		return res
-
-	def _label(qid):
-		q = qq.QUERIES.get(qid)
-		return q["label"] if q else qid
-
-	near = [q for q in ([m["id"]] + m["alternatives"]) if q][:3]
-	if near and m["score"] >= nlu.MIN_SCORE * 0.6:
-		return {
-			"success": True,
-			"mode": "basic",
-			"answer": "Did you mean " + " or ".join(_label(q) for q in near) + "?",
-			"suggestions": qq.suggestion_meta(near),
-			"usage": {"input_tokens": 0, "output_tokens": 0},
-		}
-
-	options = ", ".join(sorted({q["label"] for q in list(qq.QUERIES.values())[:12]}))
-	return {
-		"success": True,
-		"mode": "basic",
-		"answer": "I couldn't match that to a quick query. Try one from the left panel, for example: " + options + ".",
-		"usage": {"input_tokens": 0, "output_tokens": 0},
-	}
+	out = brain.quick_ask(message, company=_company(company))
+	out.pop("ok", None)
+	return {"success": True, "usage": {"input_tokens": 0, "output_tokens": 0}, **out}
 
 
 @frappe.whitelist()
@@ -152,9 +128,12 @@ def basic_filtered(query_id, applied_filters=None, sort_by=None, company=None):
 		m = re.match(r"^([a-zA-Z0-9_]+)\s+(asc|desc)$", sort_by.strip())
 		if m:
 			order_by = f"{m.group(1)} {m.group(2)}"
-	result = qq.execute(query_id, _company(company), extra_filters=extra, order_by=order_by)
-	return {"success": True, "mode": "pro", "result": result, "query_id": query_id,
-		"usage": {"input_tokens": 0, "output_tokens": 0}}
+	from ai_assist.ai import brain
+
+	out = brain.quick_run(query_id, company=_company(company), extra_filters=extra,
+	                      order_by=order_by)
+	return {"success": True, "mode": "pro", "result": out.get("result") or {},
+		"query_id": query_id, "usage": {"input_tokens": 0, "output_tokens": 0}}
 
 
 # ─── Max (read-only agent) ────────────────────────────────────────────────────
@@ -303,44 +282,6 @@ def _agent_config(agent_id):
 		return None
 
 
-def _instant_answer(msg):
-	"""Answer from the deterministic registry, or None to let the agent run."""
-	from ai_assist.engine import nlu
-
-	m = nlu.match(msg)
-	if not m["confident"] or nlu.needs_agent(msg, m["id"]) or nlu.is_write_request(msg):
-		return None
-	q = qq.QUERIES.get(m["id"]) or {}
-	try:
-		res = qq.execute(m["id"], _company())
-	except Exception:
-		return None  # never let the fast path break a question the agent could answer
-
-	# A qualified question that produced nothing almost always means the match
-	# was topically wrong — "which 2 customers owe us the most" landing on Top
-	# Customers (by sales) returns "0 groups, ₹0.00", which reads as an answer
-	# and is not one. Plain questions keep their legitimate empty results.
-	if not res.get("rows") and not res.get("total_count") and nlu.is_qualified(msg):
-		return None
-
-	reply = f"**{res.get('title') or q.get('label') or ''}**: {res.get('summary') or ''}".strip(" :")
-	actions = []
-	if q.get("doctype"):
-		filters = {}
-		for f in q.get("filters") or []:
-			if isinstance(f, (list, tuple)) and len(f) == 3:
-				filters[f[0]] = [f[1], f[2]] if f[1] != "=" else f[2]
-		actions.append({"type": "list", "doctype": q["doctype"], "filters": filters})
-	return {
-		"success": True,
-		"reply": reply or "Here you go.",
-		"state": {"phase": "idle"},
-		"history": [],
-		"actions": actions,
-		"instant": True,
-	}
-
-
 @frappe.whitelist()
 def desk_chat(message, history=None, agent="analyst", state=None):
 	"""The Desk widget's endpoint. Agent behavior is data-driven (AI Assist Agent)."""
@@ -369,16 +310,6 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 	can_draft = bool(config.get("allow_drafts"))
 	draft = (state or {}).get("draft") if (state or {}).get("phase") == "drafted" else None
 
-	# Instant path: if the registry already answers this, do not call a model.
-	# It is free, it is sub-second, it cannot hallucinate a number, and it keeps
-	# working when the provider is rate-limited or unreachable — which is when
-	# a user most needs a straight answer. Only on a fresh question, so it can
-	# never hijack a conversation that is mid-thread or awaiting a draft.
-	if not history and not draft and msg:
-		instant = _instant_answer(msg)
-		if instant:
-			return instant
-
 	if can_draft and draft and SUBMIT_RE.match(msg):
 		try:
 			doc = frappe.get_doc(draft["doctype"], draft["docname"])
@@ -406,7 +337,11 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 	if mem and can_draft:
 		extra = "\n\nMEMORY (from earlier sessions):\n" + "\n".join(f"- [{m.kind}] {m.content}" for m in mem)
 	try:
-		out = run_agent(msg, history=history or [], extra_system=extra, config=config)
+		# The registry answers a fresh question for free upstream, before any
+		# model is called. Never mid-thread or on a pending draft, where it
+		# would hijack the conversation.
+		out = run_agent(msg, history=history or [], extra_system=extra, config=config,
+			allow_instant=not history and not draft)
 	except Exception as e:
 		return {"success": True, "reply": _friendly_ai_error(e),
 			"state": state or {"phase": "idle"}, "history": history or []}
@@ -468,16 +403,17 @@ def vision_extract(image):
 
 @frappe.whitelist()
 def today_summary_api(company=None):
-	from ai_assist.engine.dashboard import today_summary
+	from ai_assist.ai import brain
 
-	return {"success": True, "data": today_summary(_company(company))}
+	return {"success": True, "data": brain.dashboard(company=_company(company)).get("today") or {}}
 
 
 @frappe.whitelist()
 def dashboard_trends(company=None, days=30):
-	from ai_assist.engine.dashboard import get_dashboard_trends
+	from ai_assist.ai import brain
 
-	return {"success": True, "data": get_dashboard_trends(_company(company), int(days or 30))}
+	out = brain.dashboard(company=_company(company), days=int(days or 30))
+	return {"success": True, "data": out.get("trends") or {}}
 
 
 # ─── Settings ─────────────────────────────────────────────────────────────────

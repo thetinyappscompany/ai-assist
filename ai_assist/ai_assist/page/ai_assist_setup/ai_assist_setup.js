@@ -120,6 +120,7 @@ class AIAssistSetup {
 			<div class="ai-s-wrap">
 				${this.banner_html(meta, note)}
 				${this.steps_html()}
+				${s.connected ? this.access_html() : ""}
 				${s.connected ? this.facts_html() : this.form_html()}
 			</div>
 		`);
@@ -166,6 +167,12 @@ class AIAssistSetup {
 						: format_number(flt(credits), null, 2),
 			},
 		];
+
+		steps.push({
+			done: (s.access || {}).status === "Connected",
+			label: __("AI can read this site"),
+			value: (s.access || {}).status || __("Not yet"),
+		});
 
 		return `
 			<div class="ai-s-card">
@@ -239,6 +246,81 @@ class AIAssistSetup {
 		`;
 	}
 
+	// AI Assist answers questions about this site's data, so it has to be able
+	// to read this site. This is where that permission is given, and it is kept
+	// separate from registering the site because they fail for different
+	// reasons and a person needs to see which one did.
+	access_html() {
+		const a = this.state.access || {};
+		const connected = a.status === "Connected";
+		if (connected) {
+			return `
+				<div class="ai-s-card">
+					<div class="ai-s-h2">${__("Data access")}</div>
+					<table class="table ai-s-table"><tbody>
+						<tr><td class="ai-s-k">${__("Status")}</td><td>${__("Connected")}</td></tr>
+						<tr><td class="ai-s-k">${__("This site's address")}</td><td>${frappe.utils.escape_html(
+							a.base_url || "-"
+						)}</td></tr>
+						<tr><td class="ai-s-k">${__("Last checked")}</td><td>${
+							a.last_checked ? frappe.datetime.str_to_user(a.last_checked) : "-"
+						}</td></tr>
+						<tr><td class="ai-s-k">${__("Keys issued")}</td><td>${frappe.utils.escape_html(
+							String(a.users || 0)
+						)}</td></tr>
+					</tbody></table>
+					<div class="ai-s-help">${__(
+						"Each person who asks a question gets their own key, so answers never show more than that person can already see."
+					)}</div>
+					${
+						this.state.can_connect
+							? `<div class="ai-s-buttons"><button class="btn btn-default ai-s-access">${__(
+									"Reconnect"
+							  )}</button></div>`
+							: ""
+					}
+				</div>
+			`;
+		}
+		if (!this.state.can_connect) {
+			return `<div class="ai-s-card"><div class="ai-s-note warn">${__(
+				"An administrator still has to give AI Assist access to this site's data."
+			)}</div></div>`;
+		}
+		return `
+			<div class="ai-s-card">
+				<div class="ai-s-h2">${__("Give AI Assist access to your data")}</div>
+				<p class="ai-s-lede">${__(
+					"Questions are answered from this site's own records, so AI Assist needs to be able to read them. Leave the key fields empty and this site will issue one itself."
+				)}</p>
+				${
+					a.error
+						? `<div class="ai-s-note danger">${frappe.utils.escape_html(a.error)}</div>`
+						: ""
+				}
+				<div class="ai-s-field">
+					<label>${__("This site's address")}</label>
+					<input type="text" class="form-control ai-s-url"
+						value="${frappe.utils.escape_html(a.base_url || this.state.base_url || "")}">
+					<div class="ai-s-help">${__(
+						"The address AI Assist should reach this site on, as seen from the internet."
+					)}</div>
+				</div>
+				<div class="ai-s-two">
+					<div class="ai-s-field">
+						<label>${__("API key")} <span class="text-muted">(${__("optional")})</span></label>
+						<input type="text" class="form-control ai-s-key" autocomplete="off">
+					</div>
+					<div class="ai-s-field">
+						<label>${__("API secret")} <span class="text-muted">(${__("optional")})</span></label>
+						<input type="password" class="form-control ai-s-secret" autocomplete="new-password">
+					</div>
+				</div>
+				<button class="btn btn-primary ai-s-access">${__("Grant Access")}</button>
+			</div>
+		`;
+	}
+
 	facts_html() {
 		const s = this.state;
 		const l = s.licence;
@@ -289,6 +371,7 @@ class AIAssistSetup {
 
 	bind() {
 		this.$body.find(".ai-s-connect").on("click", () => this.connect());
+		this.$body.find(".ai-s-access").on("click", () => this.grant_access());
 		this.$body.find(".ai-s-recheck").on("click", () => this.load(1));
 		this.$body
 			.find(".ai-s-buy")
@@ -296,6 +379,38 @@ class AIAssistSetup {
 		this.$body
 			.find(".ai-s-settings")
 			.on("click", () => frappe.set_route("Form", "AI Assist Settings"));
+	}
+
+	async grant_access() {
+		const $btn = this.$body.find(".ai-s-access");
+		$btn.prop("disabled", true).text(__("Connecting") + "...");
+		try {
+			const { message } = await frappe.call({
+				method: "ai_assist.ai.enrol.grant_access",
+				args: {
+					base_url: (this.$body.find(".ai-s-url").val() || "").trim(),
+					api_key: (this.$body.find(".ai-s-key").val() || "").trim(),
+					api_secret: (this.$body.find(".ai-s-secret").val() || "").trim(),
+				},
+			});
+			frappe.show_alert(
+				{
+					message: message && message.ok
+						? __("AI Assist can now read this site.")
+						: __("Saved."),
+					indicator: "green",
+				},
+				7
+			);
+			await this.load();
+		} catch (e) {
+			$btn.prop("disabled", false).text(__("Grant Access"));
+			frappe.msgprint({
+				title: __("Could not connect"),
+				message: frappe.utils.escape_html(this.clean(e)),
+				indicator: "red",
+			});
+		}
 	}
 
 	async connect() {
