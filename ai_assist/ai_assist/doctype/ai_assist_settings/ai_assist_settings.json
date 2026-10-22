@@ -39,20 +39,28 @@
    "fieldtype": "Select",
    "label": "AI Provider",
    "options": "groq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous",
-   "permlevel": 1
+   "permlevel": 1,
+   "hidden": 1,
+   "read_only": 1,
+   "description": "No longer used. The model is chosen by AI Assist, not on this site."
   },
   {
    "fieldname": "api_key",
    "fieldtype": "Password",
    "label": "API Key",
-   "permlevel": 1
+   "permlevel": 1,
+   "hidden": 1,
+   "read_only": 1,
+   "description": "No longer used. The model is chosen by AI Assist, not on this site."
   },
   {
-   "description": "Optional \u2014 override the provider's default model",
+   "description": "No longer used. The model is chosen by AI Assist, not on this site.",
    "fieldname": "model",
    "fieldtype": "Data",
    "label": "Model",
-   "permlevel": 1
+   "permlevel": 1,
+   "hidden": 1,
+   "read_only": 1
   },
   {
    "description": "Optional \u2014 model used for invoice/receipt image reading",

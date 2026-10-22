@@ -7,6 +7,7 @@ import json
 import re
 
 import frappe
+from frappe import _
 from frappe.utils import flt, nowdate
 
 
@@ -393,10 +394,11 @@ def cowork_search(doctype, text=""):
 
 @frappe.whitelist()
 def vision_extract(image):
+	"""Read an uploaded bill. The PDF is rendered here; the reading happens upstream."""
 	from ai_assist.ai import vision
 
-	extracted = vision.extract(image)
-	return {"success": True, "extracted": extracted, "message": vision.to_message(extracted)}
+	extracted, message = vision.read(image)
+	return {"success": True, "extracted": extracted, "message": message}
 
 
 # ─── Dashboard ────────────────────────────────────────────────────────────────
@@ -420,16 +422,21 @@ def dashboard_trends(company=None, days=30):
 
 @frappe.whitelist()
 def set_provider(llm_provider=None, llm_key=None):
+	"""Kept so the older screen does not break, but it no longer stores a key.
+
+	This site does not call a model any more, so a key pasted here would be
+	stored, never used, and quietly believed in. Saying so is better than
+	accepting it.
+	"""
 	if "System Manager" not in frappe.get_roles():
 		frappe.throw("Only a System Manager can change the AI provider.", frappe.PermissionError)
-	s = frappe.get_doc("AI Assist Settings")
-	if llm_provider:
-		s.provider = llm_provider
-	if llm_key:
-		s.api_key = llm_key
-	s.save(ignore_permissions=True)
-	frappe.db.commit()
-	return {"success": True}
+	return {
+		"success": True,
+		"managed": True,
+		"message": _(
+			"AI Assist chooses the model for this site, so there is no key to set here."
+		),
+	}
 
 
 @frappe.whitelist()

@@ -183,6 +183,21 @@ def dashboard(company=None, days=None):
 	}, timeout=120)
 
 
+def read_document(image_data_url):
+	"""Have a bill read. What the model is told to look for is decided upstream."""
+	return _call("erpera_admin.api.read_document", {
+		"image": image_data_url, "context": json.dumps(_who()),
+	}, timeout=120)
+
+
+def hear(audio_b64, filename="voice.ogg", mime="audio/ogg"):
+	"""Have a voice note transcribed, with their key rather than one of ours."""
+	return _call("erpera_admin.api.hear", {
+		"audio": audio_b64, "filename": filename, "mime": mime,
+		"context": json.dumps(_who()),
+	}, timeout=150)
+
+
 # ─── Asking ───────────────────────────────────────────────────────────────────
 
 def ask(message, history=None, mode="desk", config=None, extra_system=None,
