@@ -259,16 +259,23 @@ def list_agents():
 	"""
 	from ai_assist.ai import brain
 
+	reason = None
 	try:
 		rows = brain.agents()
+	except brain.BrainError as e:
+		rows, reason = [], str(e)
 	except Exception:
 		rows = []
 	if not rows:
 		# Unreachable for the moment. Offer the read-only one rather than an
-		# empty picker, so the widget opens and says something useful.
+		# empty picker, so the widget opens and says something useful — and say
+		# why it is alone. A picker that is quietly short reads as a missing
+		# feature, when what it means is that this site is not talking to us.
 		rows = [{"agent_id": "analyst", "label": "Analyst",
 		         "description": "Answers questions about your data and opens the right lists and reports.",
 		         "allow_drafts": 0}]
+		return {"success": True, "agents": rows, "degraded": True,
+		        "reason": reason or _("AI Assist could not be reached, so only the read-only agent is offered.")}
 	return {"success": True, "agents": rows}
 
 

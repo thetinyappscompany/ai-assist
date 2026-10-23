@@ -89,6 +89,7 @@
 	/* ── shared agent list (fetched once for every window) ──────────────── */
 	var agents = [];
 	var agentsLoaded = false;
+	var agentsNotice = "";
 	var agentWaiters = [];
 
 	function agentById(id) {
@@ -105,7 +106,11 @@
 		frappe.call({
 			method: "ai_assist.api.list_agents",
 			callback: function (r) {
-				agents = ((r.message || {}).agents) || [];
+				var m = r.message || {};
+				agents = m.agents || [];
+				// Short list + a reason = the site is not enrolled, or we are
+				// unreachable. Carry the reason so the picker can say so.
+				agentsNotice = m.degraded ? (m.reason || "") : "";
 				agentsLoaded = true;
 				agentWaiters.forEach(function (fn) { try { fn(); } catch (e) {} });
 				agentWaiters = [];
@@ -220,10 +225,11 @@
 
 		function renderHint() {
 			var a = agentById(chat.agent);
-			panel.querySelector(".erpera-hint").textContent =
-				a && a.allow_drafts
-					? "Creates drafts only. You approve every submission."
-					: "Reads & navigation only. Nothing is changed without you.";
+			var hint;
+			if (agentsNotice) hint = agentsNotice;
+			else if (a && a.allow_drafts) hint = "Creates drafts only. You approve every submission.";
+			else hint = "Reads & navigation only. Nothing is changed without you.";
+			panel.querySelector(".erpera-hint").textContent = hint;
 		}
 
 		function greet() {
