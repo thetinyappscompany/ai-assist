@@ -222,12 +222,6 @@ class AIAssistSetup {
 					<div class="ai-s-fixed">${frappe.utils.escape_html(s.site)}</div>
 				</div>
 
-				<div class="ai-s-field">
-					<label>${__("Enrolment code")}</label>
-					<input type="text" class="form-control ai-s-code" autocomplete="off">
-					<div class="ai-s-help">${__("Only if your supplier gave you one. Leave it empty otherwise.")}</div>
-				</div>
-
 				<div class="ai-s-two">
 					<div class="ai-s-field">
 						<label>${__("Contact email")}</label>
@@ -425,7 +419,6 @@ class AIAssistSetup {
 			const { message } = await frappe.call({
 				method: "ai_assist.ai.enrol.connect",
 				args: {
-					enrol_key: (this.$body.find(".ai-s-code").val() || "").trim(),
 					email: (this.$body.find(".ai-s-email").val() || "").trim(),
 					company_name: (this.$body.find(".ai-s-company").val() || "").trim(),
 				},

@@ -27,7 +27,6 @@
   "federation_enabled",
   "control_url",
   "column_break_control",
-  "enrol_key",
   "control_site",
   "control_token",
   "licence_ok_at"
@@ -205,13 +204,6 @@
    "hidden": 1,
    "label": "Licence Last Confirmed",
    "read_only": 1
-  },
-  {
-   "description": "Used once, on the Setup & Status page.",
-   "fieldname": "enrol_key",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "Enrolment Code"
   },
   {
    "default": "0",

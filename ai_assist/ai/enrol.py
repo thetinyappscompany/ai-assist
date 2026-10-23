@@ -6,8 +6,7 @@
 # is collected, stored and used without anyone reading it, so nobody can paste
 # it into the wrong field, lose it, or mail it to themselves.
 #
-# All that is left to ask for is who to contact and, if the supplier issues
-# them, a short enrolment code.
+# All that is left to ask for is who to contact.
 #
 # Enrolment runs once. If a key is already stored this does nothing, because
 # re-enrolling a working site is never what anyone meant to do.
@@ -158,7 +157,7 @@ def grant_access(base_url=None, api_key=None, api_secret=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def connect(enrol_key=None, email=None, company_name=None):
+def connect(email=None, company_name=None):
 	"""Ask the licence server for this site's key and store it."""
 	if not frappe.has_permission("AI Assist Settings", "write"):
 		frappe.throw(_("Only an administrator can connect this site."),
@@ -183,7 +182,6 @@ def connect(enrol_key=None, email=None, company_name=None):
 		"base_url": _base_url(),
 		"email": email or frappe.session.user,
 		"company_name": company_name or frappe.defaults.get_user_default("Company"),
-		"enrol_key": enrol_key,
 	}
 	try:
 		r = requests.post(f"{url}/api/method/erpera_admin.api.enrol",
