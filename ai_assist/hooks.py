@@ -1,8 +1,8 @@
 app_name = "ai_assist"
-app_title = "Ai Assist"
-app_publisher = "reformiqo"
-app_description = "ai assist"
-app_email = "info@reformiqo.com"
+app_title = "AI Assist"
+app_publisher = "The Tiny App Company"
+app_description = "Ask your ERPNext a question in plain language and get the answer with the documents behind it"
+app_email = "info@thetinyappcompany.com"
 app_license = "mit"
 
 # Desk widget: floating AI assistant (launcher in navbar + workspace sidebar)

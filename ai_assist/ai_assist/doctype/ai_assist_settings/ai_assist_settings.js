@@ -1,4 +1,4 @@
-// Copyright (c) 2026, Reformiqo and contributors
+// Copyright (c) 2026, The Tiny App Company and contributors
 // For license information, please see license.txt
 
 // Connecting a site is a page of its own now, so this form's job is only to

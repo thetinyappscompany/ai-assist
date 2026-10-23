@@ -1,9 +1,9 @@
 [project]
 name = "ai_assist"
 authors = [
-    { name = "reformiqo", email = "info@reformiqo.com"}
+    { name = "The Tiny App Company", email = "info@thetinyappcompany.com"}
 ]
-description = "ai assist"
+description = "Ask your ERPNext a question in plain language and get the answer with the documents behind it"
 requires-python = ">=3.11"
 readme = "README.md"
 dynamic = ["version"]

@@ -7,7 +7,7 @@
 
 import frappe
 
-OPERATOR_ROLE = "ERPERA Operator"
+OPERATOR_ROLE = "TTAC Operator"
 
 
 def ensure_operator_role():

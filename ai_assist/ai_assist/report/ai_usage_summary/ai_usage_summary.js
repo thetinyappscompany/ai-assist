@@ -1,4 +1,4 @@
-// Copyright (c) 2026, reformiqo and contributors
+// Copyright (c) 2026, The Tiny App Company and contributors
 // For license information, please see license.txt
 
 frappe.query_reports["AI Usage Summary"] = {
@@ -21,9 +21,9 @@ frappe.query_reports["AI Usage Summary"] = {
 			fieldname: "group_by",
 			label: __("Group By"),
 			fieldtype: "Select",
-			// Model is omitted for anyone who is not an ERPERA Operator; the
+			// Model is omitted for anyone who is not an TTAC Operator; the
 			// server refuses it too, so this is convenience, not the control.
-			options: frappe.user_roles.includes("ERPERA Operator")
+			options: frappe.user_roles.includes("TTAC Operator")
 				? ["User", "Model", "Channel", "Day", "Agent"]
 				: ["User", "Channel", "Day", "Agent"],
 			default: "User",

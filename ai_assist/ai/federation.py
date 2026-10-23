@@ -1,5 +1,5 @@
 # ai_assist/ai/federation.py
-# Talks to the ERPERA Admin control plane.
+# Talks to the TTAC Admin control plane.
 #
 # Two jobs, both best-effort and both safe to run twice: push what our calls
 # cost, and pull back which model we should be answering with. Neither may ever

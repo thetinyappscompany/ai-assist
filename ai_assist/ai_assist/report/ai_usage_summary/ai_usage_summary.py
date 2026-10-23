@@ -1,4 +1,4 @@
-# Copyright (c) 2026, reformiqo and contributors
+# Copyright (c) 2026, The Tiny App Company and contributors
 # For license information, please see license.txt
 
 """What the AI cost, grouped the way the questions actually get asked.
