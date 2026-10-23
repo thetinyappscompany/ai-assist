@@ -251,41 +251,43 @@ def cowork_chat(message, state=None, history=None):
 
 @frappe.whitelist()
 def list_agents():
-	"""Enabled agents for the widget picker."""
-	rows = frappe.get_all(
-		"AI Assist Agent",
-		filters={"enabled": 1},
-		fields=["agent_id", "label", "description", "allow_drafts"],
-		order_by="sort_order asc, label asc",
-	)
-	if not rows:
-		from ai_assist.install import seed_agents
+	"""The agents the widget may offer.
 
-		seed_agents()
-		rows = frappe.get_all(
-			"AI Assist Agent", filters={"enabled": 1},
-			fields=["agent_id", "label", "description", "allow_drafts"],
-			order_by="sort_order asc, label asc",
-		)
+	The list is the control plane's, not this site's. There is nothing here to
+	add to, which is the point: an agent's instructions decide what every
+	answer looks like, and that is not a field a customer edits.
+	"""
+	from ai_assist.ai import brain
+
+	try:
+		rows = brain.agents()
+	except Exception:
+		rows = []
+	if not rows:
+		# Unreachable for the moment. Offer the read-only one rather than an
+		# empty picker, so the widget opens and says something useful.
+		rows = [{"agent_id": "analyst", "label": "Analyst",
+		         "description": "Answers questions about your data and opens the right lists and reports.",
+		         "allow_drafts": 0}]
 	return {"success": True, "agents": rows}
 
 
-def _agent_config(agent_id):
-	try:
-		a = frappe.get_cached_doc("AI Assist Agent", agent_id)
-		if not a.enabled:
-			return None
-		return {"label": a.label, "instructions": a.instructions or "",
-			"allow_reads": int(a.allow_reads), "allow_navigation": int(a.allow_navigation),
-			"allow_drafts": int(a.allow_drafts),
-			"write_doctypes": [x.strip() for x in (a.get("write_doctypes") or "").split(",") if x.strip()]}
-	except Exception:
-		return None
+def _agent_allows_drafts(agent_id):
+	"""Whether the chosen agent drafts, as the control plane sees it.
+
+	Only used to decide whether "submit" and "discard" mean anything in this
+	thread. What the agent may actually do is settled upstream.
+	"""
+	for a in list_agents()["agents"]:
+		if a.get("agent_id") == agent_id:
+			return bool(a.get("allow_drafts"))
+	return False
 
 
 @frappe.whitelist()
 def desk_chat(message, history=None, agent="analyst", state=None):
-	"""The Desk widget's endpoint. Agent behavior is data-driven (AI Assist Agent)."""
+	"""The Desk widget's endpoint. Which agent is asking travels up; what that
+	agent may do is decided upstream."""
 	from ai_assist.ai.agent import run_agent
 
 	if isinstance(history, str):
@@ -306,9 +308,7 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 	# One Desk question can cost several model roundtrips; a shared correlation id
 	# is what lets the log add them up per turn instead of per call.
 	telemetry.set_context(channel="Desk", user=frappe.session.user, agent=agent)
-	config = _agent_config(agent) or _agent_config("analyst") or {
-		"label": "Analyst", "instructions": "", "allow_reads": 1, "allow_navigation": 1, "allow_drafts": 0}
-	can_draft = bool(config.get("allow_drafts"))
+	can_draft = _agent_allows_drafts(agent)
 	draft = (state or {}).get("draft") if (state or {}).get("phase") == "drafted" else None
 
 	if can_draft and draft and SUBMIT_RE.match(msg):
@@ -341,7 +341,7 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 		# The registry answers a fresh question for free upstream, before any
 		# model is called. Never mid-thread or on a pending draft, where it
 		# would hijack the conversation.
-		out = run_agent(msg, history=history or [], extra_system=extra, config=config,
+		out = run_agent(msg, history=history or [], extra_system=extra,
 			allow_instant=not history and not draft)
 	except Exception as e:
 		return {"success": True, "reply": _friendly_ai_error(e),

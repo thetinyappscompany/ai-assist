@@ -20,8 +20,8 @@ import frappe
 from ai_assist.ai import brain
 
 
-def run_agent(message, history=None, mode="cowork", extra_system=None, config=None,
-              allow_instant=False):
+def run_agent(message, history=None, mode="cowork", extra_system=None,
+              allow_instant=False, deny_drafts=False):
 	"""One conversational turn, reasoned upstream.
 
 	Returns {reply, history, last_draft?, actions?}."""
@@ -32,8 +32,8 @@ def run_agent(message, history=None, mode="cowork", extra_system=None, config=No
 		message,
 		history=history or [],
 		mode=mode,
-		config=config,
 		extra_system=extra_system,
+		deny_drafts=deny_drafts,
 		channel=ctx.get("channel") or "Desk",
 		agent=ctx.get("agent"),
 		user=ctx.get("user") or frappe.session.user,

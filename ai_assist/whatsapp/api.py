@@ -462,22 +462,17 @@ def _compose_reply(msg, agent_id):
 	used. Unlike the Desk this asks for the free answer on every message, not
 	only the first, because a WhatsApp thread is mostly one-off questions.
 	"""
-	from ai_assist.api import _agent_config
-
 	text = (msg.body or "").strip()
 
 	try:
 		from ai_assist.ai.agent import run_agent
-		cfg = _agent_config(agent_id) or _agent_config("analyst")
-		# Never navigate: there is no Desk on the other end to open anything in.
-		cfg = dict(cfg or {}, allow_navigation=0)
-		# Creating is off unless this specific contact is trusted with it. WHAT may
-		# be created is the agent's business (write_doctypes); WHETHER this number
-		# may create at all is the contact's.
-		if not frappe.db.get_value("WhatsApp Contact", msg.contact, "allow_create"):
-			cfg["allow_drafts"] = 0
-		out = run_agent(text, _chat_history(msg), mode="desk", config=cfg,
-			allow_instant=True)
+		# What the agent may do is settled upstream, including the fact that a
+		# WhatsApp thread has no Desk to navigate. The one thing only this side
+		# knows is whether this particular number is trusted to create at all,
+		# and that can only ever take the right away.
+		deny = not frappe.db.get_value("WhatsApp Contact", msg.contact, "allow_create")
+		out = run_agent(text, _chat_history(msg), mode="desk",
+			allow_instant=True, deny_drafts=bool(deny))
 		reply = (out.get("reply") or "").strip()
 		if out.get("instant"):
 			# WhatsApp bolds with one asterisk; markdown's two render literally.

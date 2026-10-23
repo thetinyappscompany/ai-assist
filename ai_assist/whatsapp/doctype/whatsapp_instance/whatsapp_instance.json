@@ -41,9 +41,9 @@
    "fieldname": "instance_id",
    "fieldtype": "Data",
    "label": "Instance ID",
+   "read_only": 1,
    "reqd": 0,
-   "unique": 1,
-   "read_only": 1
+   "unique": 1
   },
   {
    "fieldname": "label",
@@ -167,11 +167,11 @@
    "label": "Billing Starts On"
   },
   {
+   "description": "Set when WhatsApp refuses messages to new contacts (error 463).",
    "fieldname": "restricted",
    "fieldtype": "Check",
    "label": "Restricted by WhatsApp",
-   "read_only": 1,
-   "description": "Set when WhatsApp refuses messages to new contacts (error 463)."
+   "read_only": 1
   },
   {
    "fieldname": "restricted_detail",
@@ -185,30 +185,31 @@
    "label": "AI Auto-Reply"
   },
   {
+   "default": "0",
+   "description": "Answer incoming messages automatically. Only contacts with AI Replies enabled are answered.",
    "fieldname": "auto_reply",
    "fieldtype": "Check",
-   "label": "Reply with AI",
-   "default": "0",
-   "description": "Answer incoming messages automatically. Only contacts with AI Replies enabled are answered."
+   "label": "Reply with AI"
   },
   {
-   "fieldname": "auto_reply_agent",
-   "fieldtype": "Link",
-   "options": "AI Assist Agent",
-   "label": "Agent",
+   "default": "analyst",
    "depends_on": "auto_reply",
-   "description": "Use a read-only agent (Analyst) unless you really intend WhatsApp to create documents."
+   "description": "Which assistant answers this number. Defined by AI Assist, not here.",
+   "fieldname": "auto_reply_agent",
+   "fieldtype": "Select",
+   "label": "Agent",
+   "options": "analyst\noperator"
   },
   {
    "fieldname": "column_break_ai",
    "fieldtype": "Column Break"
   },
   {
+   "depends_on": "auto_reply",
+   "description": "Sent to contacts who are not AI-enabled. Leave blank to stay silent.",
    "fieldname": "auto_reply_fallback",
    "fieldtype": "Small Text",
-   "label": "Reply to everyone else",
-   "depends_on": "auto_reply",
-   "description": "Sent to contacts who are not AI-enabled. Leave blank to stay silent."
+   "label": "Reply to everyone else"
   }
  ],
  "index_web_pages_for_search": 0,

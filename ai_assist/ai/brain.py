@@ -200,22 +200,47 @@ def hear(audio_b64, filename="voice.ogg", mime="audio/ogg"):
 
 # ─── Asking ───────────────────────────────────────────────────────────────────
 
-def ask(message, history=None, mode="desk", config=None, extra_system=None,
-        channel="Desk", agent=None, user=None, allow_instant=False):
-	"""One turn. The question goes up; the answer, and what it cost, come down."""
+def ask(message, history=None, mode="desk", extra_system=None,
+        channel="Desk", agent=None, user=None, allow_instant=False,
+        deny_drafts=False):
+	"""One turn. The question goes up; the answer, and what it cost, come down.
+
+	We send which agent is asking, not what that agent is allowed to do. The
+	one thing we can say about permissions is `deny_drafts`, and it can only
+	take the right away, never grant it.
+	"""
 	user = user or frappe.session.user
 	register_user(user)
 	payload = {
 		"message": message,
 		"history": json.dumps(history or []),
 		"mode": mode,
-		"config": json.dumps(config) if config else None,
 		"allow_instant": 1 if allow_instant else 0,
 		"context": json.dumps({
 			"user": user,
 			"channel": channel,
 			"agent": agent,
+			"deny_drafts": 1 if deny_drafts else 0,
 			"extra_system": extra_system,
 		}),
 	}
 	return _call(method="erpera_admin.api.ask", payload=payload)
+
+
+AGENT_TTL = 600
+
+
+def agents():
+	"""The agents this site may choose from, as the control plane defines them.
+
+	Cached briefly so drawing a picker does not cost a round trip every time,
+	and so the widget still opens if we are unreachable for a moment.
+	"""
+	key = "ai_assist:agents"
+	cached = frappe.cache().get_value(key)
+	if cached:
+		return cached
+	out = (_call("erpera_admin.api.agents", {}, timeout=20) or {}).get("agents") or []
+	if out:
+		frappe.cache().set_value(key, out, expires_in_sec=AGENT_TTL)
+	return out
