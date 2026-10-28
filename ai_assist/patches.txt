@@ -6,3 +6,4 @@
 # Patches added in this section will be executed after doctypes are migrated
 ai_assist.patches.v1_0.drop_ai_assist_agent
 ai_assist.patches.v1_0.rename_operator_role
+ai_assist.patches.v1_0.set_connector_rate_limit

@@ -82,6 +82,18 @@ class AIAssistSetup {
 				args: { recheck: recheck ? 1 : 0 },
 			});
 			this.state = message;
+			// A separate call because it answers to a different permission and
+			// fails for different reasons. A site whose connector cannot be read
+			// is still a site whose licence we want to show.
+			this.connector = null;
+			if (message.connected && message.can_connect) {
+				try {
+					const res = await frappe.call({ method: "ai_assist.mcp.admin.state" });
+					this.connector = res.message;
+				} catch (err) {
+					/* the card simply does not draw */
+				}
+			}
 			this.render();
 		} catch (e) {
 			this.$body.html(
@@ -121,6 +133,7 @@ class AIAssistSetup {
 				${this.banner_html(meta, note)}
 				${this.steps_html()}
 				${s.connected ? this.access_html() : ""}
+				${this.connector ? this.connector_html() : ""}
 				${s.connected ? this.facts_html() : this.form_html()}
 			</div>
 		`);
@@ -315,6 +328,130 @@ class AIAssistSetup {
 		`;
 	}
 
+	// Claude and ChatGPT can be pointed at this site directly. This is the only
+	// place that says so, and it says the two things an admin has to weigh: a
+	// connector sees whatever its owner sees, and it cannot submit anything.
+	connector_html() {
+		const c = this.connector;
+		if (!c.enabled) {
+			return `
+				<div class="ai-s-card">
+					<div class="ai-s-h2">${__("Connect Claude or ChatGPT")}</div>
+					<p class="ai-s-lede">${__(
+						"Let someone use this site from Claude or ChatGPT: they ask in their own chat, and the answers come from these records. Their subscription does the thinking, so this costs no credits."
+					)}</p>
+					<div class="ai-s-help">${__(
+						"Whoever connects signs in here first, and then sees exactly what they can see in the Desk and nothing more. Drafts can be created. Nothing can be submitted."
+					)}</div>
+					<div class="ai-s-buttons">
+						<button class="btn btn-primary ai-s-mcp-on">${__("Turn On The Connector")}</button>
+					</div>
+				</div>
+			`;
+		}
+
+		return `
+			<div class="ai-s-card">
+				<div class="ai-s-h2">${__("Connect Claude or ChatGPT")}</div>
+				<p class="ai-s-lede">${__(
+					"Add this address as a connector in Claude or ChatGPT. Each person signs in here with their own account."
+				)}</p>
+				<div class="ai-s-field">
+					<label>${__("Connector address")}</label>
+					<div class="ai-s-fixed ai-s-mcp-url">${frappe.utils.escape_html(c.url)}</div>
+				</div>
+				${
+					c.oauth_ready
+						? ""
+						: `<div class="ai-s-note danger">${__(
+								"Sign-in discovery is switched off in OAuth Settings, so a connector cannot complete sign-in. Turn the connector off and on again to restore it."
+						  )}</div>`
+				}
+				<table class="table ai-s-table"><tbody>
+					<tr><td class="ai-s-k">${__("Tools offered")}</td><td>${
+						c.tools === null || c.tools === undefined
+							? __("Could not be read")
+							: frappe.utils.escape_html(String(c.tools))
+					}</td></tr>
+					<tr><td class="ai-s-k">${__("Limits")}</td><td>${(c.limits || [])
+						.map((l) => frappe.utils.escape_html(l))
+						.join("<br>")}</td></tr>
+					<tr><td class="ai-s-k">${__("Calls today")}</td><td>${frappe.utils.escape_html(
+						String(c.calls_today === null || c.calls_today === undefined ? "-" : c.calls_today)
+					)}</td></tr>
+				</tbody></table>
+				<div class="ai-s-help">${__(
+					"A connector sees what the person who added it can see, so give it a user with the roles it needs rather than your own. It can create drafts and it has no way to submit one."
+				)}</div>
+				<div class="ai-s-buttons">
+					<button class="btn btn-default ai-s-mcp-copy">${__("Copy Address")}</button>
+					<button class="btn btn-default ai-s-mcp-test">${__("Test It")}</button>
+					<button class="btn btn-default ai-s-mcp-log">${__("What It Did")}</button>
+					<button class="btn btn-default ai-s-mcp-limits">${__("Limits")}</button>
+					<button class="btn btn-default ai-s-mcp-off">${__("Turn Off")}</button>
+				</div>
+			</div>
+		`;
+	}
+
+	// Walks every tool against this site and shows what each one answered. The
+	// failures it finds are almost never the connector: no default company, a
+	// mode of payment with no account, a user without the roles they thought
+	// they had. Better found here than in somebody's chat window.
+	async test_connector() {
+		const $btn = this.$body.find(".ai-s-mcp-test");
+		$btn.prop("disabled", true).text(__("Testing") + "...");
+		try {
+			const { message } = await frappe.call({
+				method: "ai_assist.mcp.probe.run",
+				args: { write: 0 },
+			});
+			const rows = (message.results || [])
+				.map((r) => {
+					const mark =
+						r.ok === true
+							? '<span style="color:var(--green-500)">&#10003;</span>'
+							: r.ok === false
+							? '<span style="color:var(--red-500)">&#10007;</span>'
+							: '<span style="color:var(--text-muted)">&#8226;</span>';
+					return `<tr><td style="width:1.5rem">${mark}</td>
+						<td>${frappe.utils.escape_html(r.step)}</td>
+						<td style="color:var(--text-muted);font-size:var(--text-sm)">${frappe.utils.escape_html(
+							String(r.detail || "")
+						)}</td></tr>`;
+				})
+				.join("");
+			new frappe.ui.Dialog({
+				title: __("Connector test"),
+				size: "large",
+				fields: [
+					{
+						fieldtype: "HTML",
+						options: `
+							<p>${__("Walked as {0}. {1} worked, {2} did not, {3} not tested.", [
+								frappe.utils.escape_html(message.user),
+								message.passed,
+								message.failed,
+								message.skipped,
+							])}</p>
+							<table class="table table-sm"><tbody>${rows}</tbody></table>
+							<p class="text-muted">${__(
+								"Writes are not tested here. Nothing on this site was changed."
+							)}</p>`,
+					},
+				],
+			}).show();
+		} catch (e) {
+			frappe.msgprint({
+				title: __("Could not test the connector"),
+				message: frappe.utils.escape_html(this.clean(e)),
+				indicator: "red",
+			});
+		} finally {
+			$btn.prop("disabled", false).text(__("Test It"));
+		}
+	}
+
 	facts_html() {
 		const s = this.state;
 		const l = s.licence;
@@ -372,6 +509,18 @@ class AIAssistSetup {
 			.on("click", () => frappe.set_route("ai-assist-account", "purchase-credits"));
 		this.$body
 			.find(".ai-s-settings")
+			.on("click", () => frappe.set_route("Form", "AI Assist Settings"));
+		this.$body.find(".ai-s-mcp-on").on("click", () => this.set_connector(1));
+		this.$body.find(".ai-s-mcp-off").on("click", () => this.set_connector(0));
+		this.$body.find(".ai-s-mcp-copy").on("click", () => {
+			frappe.utils.copy_to_clipboard(this.connector.url);
+		});
+		this.$body.find(".ai-s-mcp-test").on("click", () => this.test_connector());
+		this.$body.find(".ai-s-mcp-log").on("click", () =>
+			frappe.set_route("List", "AI Call Log", { channel: "MCP" })
+		);
+		this.$body
+			.find(".ai-s-mcp-limits")
 			.on("click", () => frappe.set_route("Form", "AI Assist Settings"));
 	}
 
@@ -432,6 +581,44 @@ class AIAssistSetup {
 			$btn.prop("disabled", false).text(__("Connect This Site"));
 			frappe.msgprint({
 				title: __("Could not connect"),
+				message: frappe.utils.escape_html(this.clean(e)),
+				indicator: "red",
+			});
+		}
+	}
+
+	async set_connector(on) {
+		const $btn = this.$body.find(on ? ".ai-s-mcp-on" : ".ai-s-mcp-off");
+		$btn.prop("disabled", true);
+		try {
+			const { message } = await frappe.call({
+				method: "ai_assist.mcp.admin.set_enabled",
+				args: { enabled: on ? 1 : 0 },
+			});
+			if (message && message.warning) {
+				// The door is open but we could not fetch the tool list, so the
+				// first connector to arrive would see nothing. Say so now.
+				frappe.msgprint({
+					title: __("Turned on, with one problem"),
+					message: frappe.utils.escape_html(message.warning),
+					indicator: "orange",
+				});
+			} else {
+				frappe.show_alert(
+					{
+						message: on
+							? __("The connector is on.")
+							: __("The connector is off."),
+						indicator: "green",
+					},
+					5
+				);
+			}
+			await this.load();
+		} catch (e) {
+			$btn.prop("disabled", false);
+			frappe.msgprint({
+				title: __("Could not change the connector"),
 				message: frappe.utils.escape_html(this.clean(e)),
 				indicator: "red",
 			});

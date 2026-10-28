@@ -29,36 +29,45 @@
   "column_break_control",
   "control_site",
   "control_token",
-  "licence_ok_at"
+  "licence_ok_at",
+  "section_connector",
+  "mcp_enabled",
+  "mcp_catalogue",
+  "mcp_catalogue_on",
+  "mcp_read_only",
+  "mcp_role",
+  "column_break_connector",
+  "mcp_rate_limit",
+  "mcp_doctypes"
  ],
  "fields": [
   {
    "default": "groq",
+   "description": "No longer used. The model is chosen by AI Assist, not on this site.",
    "fieldname": "provider",
    "fieldtype": "Select",
+   "hidden": 1,
    "label": "AI Provider",
    "options": "groq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous",
    "permlevel": 1,
-   "hidden": 1,
-   "read_only": 1,
-   "description": "No longer used. The model is chosen by AI Assist, not on this site."
+   "read_only": 1
   },
   {
+   "description": "No longer used. The model is chosen by AI Assist, not on this site.",
    "fieldname": "api_key",
    "fieldtype": "Password",
+   "hidden": 1,
    "label": "API Key",
    "permlevel": 1,
-   "hidden": 1,
-   "read_only": 1,
-   "description": "No longer used. The model is chosen by AI Assist, not on this site."
+   "read_only": 1
   },
   {
    "description": "No longer used. The model is chosen by AI Assist, not on this site.",
    "fieldname": "model",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Model",
    "permlevel": 1,
-   "hidden": 1,
    "read_only": 1
   },
   {
@@ -213,6 +222,67 @@
    "label": "Model Supplied With Plan",
    "permlevel": 0,
    "read_only": 1
+  },
+  {
+   "fieldname": "section_connector",
+   "fieldtype": "Section Break",
+   "label": "Connector (MCP)"
+  },
+  {
+   "default": "0",
+   "description": "Off until someone turns it on. A connector reads and writes this site as the person who authorises it, and can never submit a document.",
+   "fieldname": "mcp_enabled",
+   "fieldtype": "Check",
+   "label": "Allow Claude and ChatGPT to connect"
+  },
+  {
+   "fieldname": "mcp_catalogue",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Connector Tools",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mcp_catalogue_on",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Connector Tools Fetched On",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "depends_on": "mcp_enabled",
+   "description": "Drafts and comments are not offered at all. The connector can only read, whatever roles the person holds.",
+   "fieldname": "mcp_read_only",
+   "fieldtype": "Check",
+   "label": "Read only"
+  },
+  {
+   "depends_on": "mcp_enabled",
+   "description": "Leave empty to let anyone with a login connect. Set a role and only its holders may.",
+   "fieldname": "mcp_role",
+   "fieldtype": "Link",
+   "label": "Restrict to role",
+   "options": "Role"
+  },
+  {
+   "fieldname": "column_break_connector",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "240",
+   "depends_on": "mcp_enabled",
+   "description": "0 for no limit. Stops a runaway assistant from spending the afternoon querying this site.",
+   "fieldname": "mcp_rate_limit",
+   "fieldtype": "Int",
+   "label": "Calls per person per hour"
+  },
+  {
+   "depends_on": "mcp_enabled",
+   "description": "One per line, e.g. Sales Invoice. Empty means everything the person can already see.",
+   "fieldname": "mcp_doctypes",
+   "fieldtype": "Small Text",
+   "label": "Limit to these document types"
   }
  ],
  "index_web_pages_for_search": 0,

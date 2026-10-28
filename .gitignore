@@ -58,3 +58,7 @@ whatsapp_worker/venv/
 # Build artefacts and vendored environments (too large for git)
 gateway/wa-gateway
 whatsapp_worker/venv/
+
+# Launch-video renders (large, regenerated on demand)
+brag-output/
+brag-output-*/

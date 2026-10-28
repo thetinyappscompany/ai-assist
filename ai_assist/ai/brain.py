@@ -227,6 +227,17 @@ def ask(message, history=None, mode="desk", extra_system=None,
 	return _call(method="erpera_admin.api.ask", payload=payload)
 
 
+def mcp_catalogue():
+	"""The connector's tools and prompts, as the control plane defines them.
+
+	Not cached here: the caller keeps it on the site for a day, because a
+	connector someone wired into Claude last week should not stop listing tools
+	the first time we are slow to answer.
+	"""
+	out = _call("erpera_admin.api.mcp_tools", {}, timeout=20) or {}
+	return {"tools": out.get("tools") or [], "prompts": out.get("prompts") or []}
+
+
 AGENT_TTL = 600
 
 
