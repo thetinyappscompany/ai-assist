@@ -36,7 +36,13 @@ frappe.query_reports["AI Usage Summary"] = {
 			fieldtype: "Select",
 			options: ["", "Desk", "WhatsApp", "API", "Background"],
 		},
-		{ fieldname: "model", label: __("Model"), fieldtype: "Data" },
+		{
+			fieldname: "model",
+			label: __("Model"),
+			fieldtype: "Data",
+			// Which model answered is ours to know, not the customer's.
+			hidden: !frappe.user_roles.includes("TTAC Operator"),
+		},
 	],
 
 	formatter(value, row, column, data, default_formatter) {

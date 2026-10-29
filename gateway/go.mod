@@ -1,4 +1,4 @@
-module github.com/erpera/wa-gateway
+module github.com/thetinyappscompany/ai-assist/gateway
 
 go 1.26.0
 

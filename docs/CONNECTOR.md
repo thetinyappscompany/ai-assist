@@ -189,5 +189,5 @@ beside *Calls today* is for watching usage, not spend.
 | *The AI Assist connector is switched off on this site* | It is off. Setup page, **Turn On The Connector**. |
 | *Your account is not allowed to use the AI Assist connector* | **Restrict to role** is set and this user does not hold it. The message names the role. |
 | *That is N connector calls in the last hour* | The rate limit. It clears as the hour rolls on. |
-| *Tools offered: Could not be read* | The site could not reach the control plane for the tool list. It keeps serving the last list it had; see `erpera_admin/docs/FRAPPE-CLOUD-SETUP.md`. |
+| *Tools offered: Could not be read* | The site could not reach the control plane for the tool list. It keeps serving the last list it had; see `docs/FRAPPE-CLOUD-SETUP.md` in the ai-assist-control repository. |
 | A tool answers with an ERPNext complaint | Usually the right answer. The connector passes the site's own message through rather than dressing it up. |

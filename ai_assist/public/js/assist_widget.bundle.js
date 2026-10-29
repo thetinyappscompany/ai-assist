@@ -9,10 +9,10 @@
  * Backend: ai_assist.api.desk_chat (Frappe session auth; frappe.call handles CSRF). */
 (function () {
 	"use strict";
-	if (window.__erpera_widget) return;
-	window.__erpera_widget = true;
+	if (window.__ai_assist_widget) return;
+	window.__ai_assist_widget = true;
 
-	var LS_KEY = "erpera_widget_state";
+	var LS_KEY = "ai_assist_widget_state";
 
 	var AI_ICON =
 		'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7L12 3z"/><path d="M18.5 14.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z"/></svg>';
@@ -20,44 +20,44 @@
 	/* ── styles ─────────────────────────────────────────────────────────── */
 	var css = document.createElement("style");
 	css.textContent = [
-		".erpera-fab{display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-muted,#6b7280)}",
-		".erpera-fab:hover{color:var(--text-color,#111)}",
-		".erpera-navbar-btn{background:none;border:none;padding:4px;margin-right:2px}",
-		".erpera-panel{position:fixed;z-index:1050;width:380px;height:560px;max-height:85vh;display:flex;flex-direction:column;" +
+		".aiassist-fab{display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-muted,#6b7280)}",
+		".aiassist-fab:hover{color:var(--text-color,#111)}",
+		".aiassist-navbar-btn{background:none;border:none;padding:4px;margin-right:2px}",
+		".aiassist-panel{position:fixed;z-index:1050;width:380px;height:560px;max-height:85vh;display:flex;flex-direction:column;" +
 			"background:var(--card-bg,var(--bg-color,#fff));color:var(--text-color,#111);border:1px solid var(--border-color,#e5e7eb);" +
 			"border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.18);overflow:hidden;font-size:13px}",
-		".erpera-panel.erpera-dock-right{top:0;right:0;bottom:0;left:auto;height:100vh;max-height:100vh;border-radius:0;border-top:none;border-bottom:none;border-right:none}",
-		".erpera-panel.erpera-dock-left{top:0;left:0;bottom:0;right:auto;height:100vh;max-height:100vh;border-radius:0;border-top:none;border-bottom:none;border-left:none}",
-		".erpera-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border-color,#e5e7eb);cursor:grab;user-select:none}",
-		".erpera-head:active{cursor:grabbing}",
-		".erpera-head .erpera-title{font-weight:600;font-size:13px;flex:1}",
-		".erpera-head select.erpera-agent{font-size:11.5px;color:var(--text-color,#111);background:var(--control-bg,#f3f4f6);padding:3px 6px;border-radius:8px;border:1px solid var(--border-color,#e5e7eb);cursor:pointer;max-width:130px;outline:none}",
-		".erpera-attach{border:none;background:none;color:var(--text-muted,#6b7280);cursor:pointer;display:flex;align-items:center;padding:0 2px}",
-		".erpera-attach:hover{color:var(--text-color,#111)}",
-		".erpera-head button{background:none;border:none;color:var(--text-muted,#6b7280);cursor:pointer;padding:4px;border-radius:6px}",
-		".erpera-head button:hover{background:var(--control-bg,#f3f4f6);color:var(--text-color,#111)}",
-		".erpera-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}",
-		".erpera-msg{max-width:88%;padding:8px 11px;border-radius:10px;line-height:1.45;word-wrap:break-word;white-space:pre-wrap}",
-		".erpera-msg.u{align-self:flex-end;background:var(--primary,#171717);color:#fff;border-bottom-right-radius:4px}",
-		".erpera-msg.b{align-self:flex-start;background:var(--control-bg,#f3f4f6);border-bottom-left-radius:4px}",
-		".erpera-msg.b a{color:var(--primary,#2490ef);text-decoration:none}",
-		".erpera-msg.b code{background:rgba(127,127,127,.15);padding:1px 4px;border-radius:4px;font-size:12px}",
-		".erpera-nav-chip{align-self:flex-start;font-size:11.5px;color:var(--text-muted,#6b7280);display:flex;gap:6px;align-items:center}",
-		".erpera-typing{align-self:flex-start;display:flex;gap:4px;padding:10px 12px}",
-		".erpera-typing span{width:6px;height:6px;border-radius:50%;background:var(--text-muted,#9ca3af);animation:erpera-b 1.2s infinite}",
-		".erpera-typing span:nth-child(2){animation-delay:.15s}.erpera-typing span:nth-child(3){animation-delay:.3s}",
-		"@keyframes erpera-b{0%,60%,100%{opacity:.3}30%{opacity:1}}",
-		".erpera-draft{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--border-color,#e5e7eb);background:var(--control-bg,#f9fafb);font-size:12px}",
-		".erpera-draft b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-		".erpera-draft button{font-size:12px;border-radius:6px;padding:4px 12px;cursor:pointer;border:1px solid var(--border-color,#d1d5db);background:transparent;color:var(--text-color,#111)}",
-		".erpera-draft button.primary{background:var(--primary,#171717);border-color:var(--primary,#171717);color:#fff}",
-		".erpera-foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border-color,#e5e7eb)}",
-		".erpera-foot textarea{flex:1;resize:none;border:1px solid var(--border-color,#d1d5db);background:var(--control-bg,#fff);color:var(--text-color,#111);" +
+		".aiassist-panel.aiassist-dock-right{top:0;right:0;bottom:0;left:auto;height:100vh;max-height:100vh;border-radius:0;border-top:none;border-bottom:none;border-right:none}",
+		".aiassist-panel.aiassist-dock-left{top:0;left:0;bottom:0;right:auto;height:100vh;max-height:100vh;border-radius:0;border-top:none;border-bottom:none;border-left:none}",
+		".aiassist-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border-color,#e5e7eb);cursor:grab;user-select:none}",
+		".aiassist-head:active{cursor:grabbing}",
+		".aiassist-head .aiassist-title{font-weight:600;font-size:13px;flex:1}",
+		".aiassist-head select.aiassist-agent{font-size:11.5px;color:var(--text-color,#111);background:var(--control-bg,#f3f4f6);padding:3px 6px;border-radius:8px;border:1px solid var(--border-color,#e5e7eb);cursor:pointer;max-width:130px;outline:none}",
+		".aiassist-attach{border:none;background:none;color:var(--text-muted,#6b7280);cursor:pointer;display:flex;align-items:center;padding:0 2px}",
+		".aiassist-attach:hover{color:var(--text-color,#111)}",
+		".aiassist-head button{background:none;border:none;color:var(--text-muted,#6b7280);cursor:pointer;padding:4px;border-radius:6px}",
+		".aiassist-head button:hover{background:var(--control-bg,#f3f4f6);color:var(--text-color,#111)}",
+		".aiassist-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}",
+		".aiassist-msg{max-width:88%;padding:8px 11px;border-radius:10px;line-height:1.45;word-wrap:break-word;white-space:pre-wrap}",
+		".aiassist-msg.u{align-self:flex-end;background:var(--primary,#171717);color:#fff;border-bottom-right-radius:4px}",
+		".aiassist-msg.b{align-self:flex-start;background:var(--control-bg,#f3f4f6);border-bottom-left-radius:4px}",
+		".aiassist-msg.b a{color:var(--primary,#2490ef);text-decoration:none}",
+		".aiassist-msg.b code{background:rgba(127,127,127,.15);padding:1px 4px;border-radius:4px;font-size:12px}",
+		".aiassist-nav-chip{align-self:flex-start;font-size:11.5px;color:var(--text-muted,#6b7280);display:flex;gap:6px;align-items:center}",
+		".aiassist-typing{align-self:flex-start;display:flex;gap:4px;padding:10px 12px}",
+		".aiassist-typing span{width:6px;height:6px;border-radius:50%;background:var(--text-muted,#9ca3af);animation:aiassist-b 1.2s infinite}",
+		".aiassist-typing span:nth-child(2){animation-delay:.15s}.aiassist-typing span:nth-child(3){animation-delay:.3s}",
+		"@keyframes aiassist-b{0%,60%,100%{opacity:.3}30%{opacity:1}}",
+		".aiassist-draft{display:flex;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--border-color,#e5e7eb);background:var(--control-bg,#f9fafb);font-size:12px}",
+		".aiassist-draft b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+		".aiassist-draft button{font-size:12px;border-radius:6px;padding:4px 12px;cursor:pointer;border:1px solid var(--border-color,#d1d5db);background:transparent;color:var(--text-color,#111)}",
+		".aiassist-draft button.primary{background:var(--primary,#171717);border-color:var(--primary,#171717);color:#fff}",
+		".aiassist-foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border-color,#e5e7eb)}",
+		".aiassist-foot textarea{flex:1;resize:none;border:1px solid var(--border-color,#d1d5db);background:var(--control-bg,#fff);color:var(--text-color,#111);" +
 			"border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;max-height:96px;outline:none}",
-		".erpera-foot textarea:focus{border-color:var(--primary,#2490ef)}",
-		".erpera-send{border:none;background:var(--primary,#171717);color:#fff;border-radius:8px;width:36px;display:flex;align-items:center;justify-content:center;cursor:pointer}",
-		".erpera-send:disabled{opacity:.4;cursor:default}",
-		".erpera-hint{font-size:11px;color:var(--text-muted,#9ca3af);text-align:center;padding:0 12px 8px}",
+		".aiassist-foot textarea:focus{border-color:var(--primary,#2490ef)}",
+		".aiassist-send{border:none;background:var(--primary,#171717);color:#fff;border-radius:8px;width:36px;display:flex;align-items:center;justify-content:center;cursor:pointer}",
+		".aiassist-send:disabled{opacity:.4;cursor:default}",
+		".aiassist-hint{font-size:11px;color:var(--text-muted,#9ca3af);text-align:center;padding:0 12px 8px}",
 	].join("\n");
 	document.head.appendChild(css);
 
@@ -70,7 +70,7 @@
 		s = s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 		s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
 		s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, function (m, txt, url) {
-			if (/^\/(app|desk)\//.test(url)) return '<a href="' + url + '" data-erpera-route="1">' + txt + "</a>";
+			if (/^\/(app|desk)\//.test(url)) return '<a href="' + url + '" data-aiassist-route="1">' + txt + "</a>";
 			if (/^https?:\/\//.test(url)) return '<a href="' + url + '" target="_blank" rel="noopener">' + txt + "</a>";
 			return txt;
 		});
@@ -128,38 +128,38 @@
 		var isPrimary = !!opts.primary;
 		var chat = { history: [], state: null, busy: false, agent: opts.agent || "analyst" };
 		var panel = document.createElement("div");
-		panel.className = "erpera-panel";
+		panel.className = "aiassist-panel";
 		panel.style.display = "none";
 		panel.innerHTML =
-			'<div class="erpera-head">' +
+			'<div class="aiassist-head">' +
 			'<span style="display:flex;color:var(--primary,#2490ef)">' + AI_ICON + "</span>" +
-			'<span class="erpera-title">AI Assist</span>' +
-			'<select class="erpera-agent" title="Choose agent"></select>' +
-			'<button class="erpera-clear" title="New chat window"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>' +
-			'<button class="erpera-close" title="Close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+			'<span class="aiassist-title">AI Assist</span>' +
+			'<select class="aiassist-agent" title="Choose agent"></select>' +
+			'<button class="aiassist-clear" title="New chat window"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>' +
+			'<button class="aiassist-close" title="Close"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
 			"</div>" +
-			'<div class="erpera-body"></div>' +
-			'<div class="erpera-draft" style="display:none"></div>' +
-			'<div class="erpera-foot">' +
-			'<input type="file" class="erpera-file" accept="image/*,application/pdf" style="display:none">' +
-			'<button class="erpera-attach" title="Upload an invoice or receipt">' +
+			'<div class="aiassist-body"></div>' +
+			'<div class="aiassist-draft" style="display:none"></div>' +
+			'<div class="aiassist-foot">' +
+			'<input type="file" class="aiassist-file" accept="image/*,application/pdf" style="display:none">' +
+			'<button class="aiassist-attach" title="Upload an invoice or receipt">' +
 			'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.8-8.8a3.7 3.7 0 0 1 5.2 5.2l-8.8 8.8a1.8 1.8 0 0 1-2.6-2.6l8.1-8.1"/></svg>' +
 			'</button>' +
 			'<textarea rows="1" placeholder="Ask, or say “show outstanding invoices”…"></textarea>' +
-			'<button class="erpera-send">' +
+			'<button class="aiassist-send">' +
 			'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h13M12 6l6 6-6 6"/></svg>' +
 			"</button></div>" +
-			'<div class="erpera-hint">Reads &amp; navigation only. Nothing is changed without you.</div>';
+			'<div class="aiassist-hint">Reads &amp; navigation only. Nothing is changed without you.</div>';
 		document.body.appendChild(panel);
 
-		var head = panel.querySelector(".erpera-head");
+		var head = panel.querySelector(".aiassist-head");
 		var ta = panel.querySelector("textarea");
-		var sel = panel.querySelector("select.erpera-agent");
+		var sel = panel.querySelector("select.aiassist-agent");
 
 		function addMsg(role, text) {
-			var body = panel.querySelector(".erpera-body");
+			var body = panel.querySelector(".aiassist-body");
 			var el = document.createElement("div");
-			el.className = "erpera-msg " + (role === "u" ? "u" : "b");
+			el.className = "aiassist-msg " + (role === "u" ? "u" : "b");
 			el.innerHTML = role === "u" ? md(text).replace(/<[^>]+>/g, "") : md(text);
 			body.appendChild(el);
 			body.scrollTop = body.scrollHeight;
@@ -167,18 +167,18 @@
 		}
 
 		function addTyping() {
-			var body = panel.querySelector(".erpera-body");
+			var body = panel.querySelector(".aiassist-body");
 			var el = document.createElement("div");
-			el.className = "erpera-typing";
+			el.className = "aiassist-typing";
 			el.innerHTML = "<span></span><span></span><span></span>";
 			body.appendChild(el); body.scrollTop = body.scrollHeight;
 			return el;
 		}
 
 		function addNavChip(label) {
-			var body = panel.querySelector(".erpera-body");
+			var body = panel.querySelector(".aiassist-body");
 			var el = document.createElement("div");
-			el.className = "erpera-nav-chip";
+			el.className = "aiassist-nav-chip";
 			el.innerHTML =
 				'<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h13M12 6l6 6-6 6"/></svg> Opened ' +
 				md(label).replace(/<[^>]+>/g, "");
@@ -210,7 +210,7 @@
 		}
 
 		function renderDraftBar() {
-			var bar = panel.querySelector(".erpera-draft");
+			var bar = panel.querySelector(".aiassist-draft");
 			var d = chat.state && chat.state.phase === "drafted" && chat.state.draft;
 			if (!d) { bar.style.display = "none"; bar.innerHTML = ""; return; }
 			bar.style.display = "flex";
@@ -229,7 +229,7 @@
 			if (agentsNotice) hint = agentsNotice;
 			else if (a && a.allow_drafts) hint = "Creates drafts only. You approve every submission.";
 			else hint = "Reads & navigation only. Nothing is changed without you.";
-			panel.querySelector(".erpera-hint").textContent = hint;
+			panel.querySelector(".aiassist-hint").textContent = hint;
 		}
 
 		function greet() {
@@ -257,7 +257,7 @@
 		function sendText(txt) {
 			if (chat.busy) return;
 			chat.busy = true;
-			panel.querySelector(".erpera-send").disabled = true;
+			panel.querySelector(".aiassist-send").disabled = true;
 			addMsg("u", txt);
 			var typing = addTyping();
 			frappe.call({
@@ -278,30 +278,30 @@
 				},
 				always: function () {
 					chat.busy = false;
-					panel.querySelector(".erpera-send").disabled = false;
+					panel.querySelector(".aiassist-send").disabled = false;
 				},
 			});
 		}
 
-		panel.querySelector(".erpera-close").addEventListener("click", function () {
+		panel.querySelector(".aiassist-close").addEventListener("click", function () {
 			if (isPrimary) togglePanel(false);
 			else w.destroy();
 		});
-		panel.querySelector(".erpera-clear").addEventListener("click", function () {
+		panel.querySelector(".aiassist-clear").addEventListener("click", function () {
 			// "+" spawns a NEW independent window (same agent), cascaded beside this one.
 			spawnWindow(chat.agent, panel);
 		});
-		panel.querySelector(".erpera-send").addEventListener("click", send);
+		panel.querySelector(".aiassist-send").addEventListener("click", send);
 		sel.addEventListener("change", function () {
 			chat.agent = sel.value;
 			chat.history = []; chat.state = null;
 			if (isPrimary) { var st = loadState(); st.agent = chat.agent; saveState(st); }
-			panel.querySelector(".erpera-body").innerHTML = "";
+			panel.querySelector(".aiassist-body").innerHTML = "";
 			renderDraftBar(); renderHint();
 			greet();
 		});
-		var fileInp = panel.querySelector(".erpera-file");
-		panel.querySelector(".erpera-attach").addEventListener("click", function () { fileInp.click(); });
+		var fileInp = panel.querySelector(".aiassist-file");
+		panel.querySelector(".aiassist-attach").addEventListener("click", function () { fileInp.click(); });
 		fileInp.addEventListener("change", function () {
 			var f = fileInp.files && fileInp.files[0];
 			fileInp.value = "";
@@ -330,7 +330,7 @@
 			if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
 		});
 		panel.addEventListener("click", function (e) {
-			var a = e.target.closest && e.target.closest("a[data-erpera-route]");
+			var a = e.target.closest && e.target.closest("a[data-aiassist-route]");
 			if (a) { e.preventDefault(); routeTo(a.getAttribute("href")); }
 		});
 		// Clicking any window raises it above its siblings.
@@ -342,7 +342,7 @@
 			if (e.target.closest("button") || e.target.closest("select")) return;
 			var r = panel.getBoundingClientRect();
 			drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
-			panel.classList.remove("erpera-dock-left", "erpera-dock-right");
+			panel.classList.remove("aiassist-dock-left", "aiassist-dock-right");
 			panel.style.width = "380px"; panel.style.height = "560px";
 			head.setPointerCapture(e.pointerId);
 		});
@@ -362,10 +362,10 @@
 		});
 
 		function applyDock(dock, left, top) {
-			panel.classList.remove("erpera-dock-left", "erpera-dock-right");
+			panel.classList.remove("aiassist-dock-left", "aiassist-dock-right");
 			panel.style.left = panel.style.top = panel.style.right = panel.style.bottom = "";
-			if (dock === "left") panel.classList.add("erpera-dock-left");
-			else if (dock === "right") panel.classList.add("erpera-dock-right");
+			if (dock === "left") panel.classList.add("aiassist-dock-left");
+			else if (dock === "right") panel.classList.add("aiassist-dock-right");
 			else if (left && top) { panel.style.left = left; panel.style.top = top; }
 			else { panel.style.right = "24px"; panel.style.bottom = "24px"; }
 		}
@@ -379,7 +379,7 @@
 			show: function () {
 				panel.style.display = "flex";
 				panel.style.zIndex = ++zTop;
-				if (!panel.querySelector(".erpera-body").children.length) greet();
+				if (!panel.querySelector(".aiassist-body").children.length) greet();
 				ta.focus();
 			},
 			hide: function () { panel.style.display = "none"; },
@@ -430,7 +430,7 @@
 	/* ── launchers ──────────────────────────────────────────────────────── */
 	function makeLauncher(cls, title) {
 		var b = document.createElement("button");
-		b.className = "erpera-fab " + cls;
+		b.className = "aiassist-fab " + cls;
 		b.title = title || "AI Assist";
 		b.innerHTML = AI_ICON;
 		b.addEventListener("click", function (e) { e.preventDefault(); togglePanel(); });
@@ -439,18 +439,18 @@
 
 	function injectDesktopNavbar() {
 		var bell = document.querySelector(".desktop-navbar .desktop-notifications");
-		if (!bell || document.getElementById("erpera-navbar-launcher")) return;
-		var b = makeLauncher("erpera-navbar-btn", "AI Assist");
-		b.id = "erpera-navbar-launcher";
+		if (!bell || document.getElementById("aiassist-navbar-launcher")) return;
+		var b = makeLauncher("aiassist-navbar-btn", "AI Assist");
+		b.id = "aiassist-navbar-launcher";
 		bell.parentElement.insertBefore(b, bell);
 	}
 
 	function injectSidebar() {
 		var sections = document.querySelector(".standard-items-sections");
-		if (!sections || document.getElementById("erpera-sidebar-launcher")) return;
+		if (!sections || document.getElementById("aiassist-sidebar-launcher")) return;
 		var item = document.createElement("div");
 		item.className = "sidebar-item-container";
-		item.id = "erpera-sidebar-launcher";
+		item.id = "aiassist-sidebar-launcher";
 		item.setAttribute("title", "AI Assist");
 		item.innerHTML =
 			'<div class="standard-sidebar-item">' +

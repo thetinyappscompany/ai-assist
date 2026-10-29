@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ERPERA WhatsApp worker — the Python replacement for the Go node.
+"""AI Assist WhatsApp worker — the Python replacement for the Go node.
 
 Same contract as before, so nothing in Frappe changes:
 

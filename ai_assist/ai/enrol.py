@@ -184,7 +184,7 @@ def connect(email=None, company_name=None):
 		"company_name": company_name or frappe.defaults.get_user_default("Company"),
 	}
 	try:
-		r = requests.post(f"{url}/api/method/erpera_admin.api.enrol",
+		r = requests.post(f"{url}/api/method/ai_assist_control.api.enrol",
 		                  json=payload, timeout=TIMEOUT)
 	except Exception:
 		frappe.throw(_("Could not reach the licence server at {0}.").format(url))

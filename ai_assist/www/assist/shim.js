@@ -1,8 +1,8 @@
-/* ERPERA app-mode adapter.
+/* AI Assist app-mode adapter.
  * Injected before the app's own scripts. Routes the UI's legacy /api/* calls onto
  * Frappe whitelisted methods (ai_assist.api.*). Auth = the Frappe session.
  * The UI itself is untouched — same file, same look, same flows. */
-window.ERPERA_APP_MODE = true;
+window.AI_ASSIST_APP_MODE = true;
 (function () {
   var origFetch = window.fetch.bind(window);
   var csrf = null, bootUser = null, bootConn = null, bootCompany = "";
@@ -84,7 +84,7 @@ window.ERPERA_APP_MODE = true;
       return sse([
         { type: "status", text: "Thinking…" },
         { type: "token", text: d.answer || "" },
-        { type: "done", session_id: null, conversation_history: d.conversation_history || [], suggestions: [], deskLinks: [], usage: d.usage || {} },
+        { type: "done", session_id: null, conversation_history: d.conversation_history || [], suggestions: [], deskLinks: [], usage: d.usage || {}, credits_used: d.credits_used },
       ]);
     }
     if (path === "/api/max/improvement-analysis") return stub({ success: true, answer: "Noted — thank you." });

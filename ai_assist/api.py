@@ -1,5 +1,5 @@
 # ai_assist/api.py
-# Whitelisted endpoints for the ERPERA UI (served at /erpera). The frontend keeps its
+# Whitelisted endpoints for the AI Assist chat page (served at /assist). The frontend keeps its
 # legacy request/response shapes; a small fetch adapter in the page maps old REST
 # paths onto these methods. Auth = the Frappe session; permissions = the Frappe user's.
 
@@ -98,6 +98,7 @@ def basic_query(query_id, company=None):
 		"suggestions": out.get("suggestions") or [],
 		"query_id": query_id,
 		"usage": {"input_tokens": 0, "output_tokens": 0},
+		"credits_used": out.get("credits_spent") or 0,
 	}
 
 
@@ -113,6 +114,7 @@ def basic(message, company=None):
 
 	out = brain.quick_ask(message, company=_company(company))
 	out.pop("ok", None)
+	out["credits_used"] = out.pop("credits_spent", 0) or 0
 	return {"success": True, "usage": {"input_tokens": 0, "output_tokens": 0}, **out}
 
 
@@ -134,7 +136,8 @@ def basic_filtered(query_id, applied_filters=None, sort_by=None, company=None):
 	out = brain.quick_run(query_id, company=_company(company), extra_filters=extra,
 	                      order_by=order_by)
 	return {"success": True, "mode": "pro", "result": out.get("result") or {},
-		"query_id": query_id, "usage": {"input_tokens": 0, "output_tokens": 0}}
+		"query_id": query_id, "usage": {"input_tokens": 0, "output_tokens": 0},
+		"credits_used": out.get("credits_spent") or 0}
 
 
 # ─── Max (read-only agent) ────────────────────────────────────────────────────
@@ -157,6 +160,7 @@ def max_chat(message, conversation_history=None):
 		"suggestions": [],
 		"deskLinks": [],
 		"usage": {"input_tokens": 0, "output_tokens": 0},
+		"credits_used": out.get("credits_spent") or 0,
 	}
 
 

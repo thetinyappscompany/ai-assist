@@ -50,7 +50,7 @@ from ai_assist.mcp import catalogue, execute
 # newest if we have never heard of theirs.
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
-SERVER_NAME = "erpera-ai-assist"
+SERVER_NAME = "ai-assist"
 SETTINGS = "AI Assist Settings"
 
 # Two things worth being able to pin into a conversation rather than ask for:
@@ -231,7 +231,7 @@ def serve():
 			},
 			"serverInfo": {
 				"name": SERVER_NAME,
-				"title": "ERPERA AI Assist",
+				"title": "AI Assist",
 				"version": __version__,
 			},
 			"instructions": INSTRUCTIONS,
