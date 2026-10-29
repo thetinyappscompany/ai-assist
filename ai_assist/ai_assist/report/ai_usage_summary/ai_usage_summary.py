@@ -77,7 +77,8 @@ def get_data(filters):
 	if filters.get("to_date"):
 		where.append("occurred_on < date_add(%(to_date)s, interval 1 day)")
 		values["to_date"] = filters.to_date
-	for f in ("user", "channel", "model", "provider"):
+	# Filtering by model or provider would name the vendor by elimination.
+	for f in ("user", "channel") + (("model", "provider") if _is_operator() else ()):
 		if filters.get(f):
 			where.append(f"`{f}` = %({f})s")
 			values[f] = filters.get(f)

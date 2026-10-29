@@ -140,7 +140,7 @@
   },
   {
    "default": "1",
-   "description": "Records provider, model, tokens, time taken and cost for every model call in AI Call Log. Off means no metering and no billing data.",
+   "description": "Keeps a record of every AI answer in AI Call Log: who asked, from where, how long it took and the credits it used. Off means no usage record on this site.",
    "fieldname": "log_calls",
    "fieldtype": "Check",
    "label": "Log Every Call"
@@ -160,7 +160,7 @@
   {
    "default": "30",
    "depends_on": "log_content",
-   "description": "Prompts and responses are blanked after this many days; tokens, cost and timing are kept for good. 0 keeps content indefinitely.",
+   "description": "Questions and answers are blanked after this many days; who, when and credits used are kept. 0 keeps them indefinitely.",
    "fieldname": "content_retention_days",
    "fieldtype": "Int",
    "label": "Delete Content After (days)"
@@ -288,7 +288,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-08-09 00:00:00.000000",
+ "modified": "2026-10-29 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Ai Assist",
  "name": "AI Assist Settings",

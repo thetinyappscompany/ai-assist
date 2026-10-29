@@ -288,7 +288,7 @@ class AIAssistAccount {
 					<div class="ai-h2">${__("Simple, predictable pricing")}</div>
 					<div class="ai-mid">${__("{0} = {1} credits", [money(1000, 0), num(1000 * (p.credits_per_rupee || 100))])}</div>
 					<p class="ai-muted ai-note">${__(
-						"Credits are spent as you use AI Assist. A short question costs less than a long one, and a heavier model costs more than a lighter one, so you only pay for the work you actually ask for."
+						"Credits are spent as you use AI Assist. A short question costs less than a long one, so you only pay for the work you actually ask for."
 					)}${
 						p.quick_answer_credits
 							? " " + __("A ready-made report answer costs {0} credits.", [num(p.quick_answer_credits)])
@@ -313,26 +313,12 @@ class AIAssistAccount {
 	}
 
 	estimates_html(q) {
-		// Questions per model, as the control site names them. Never tokens:
-		// what a question costs us is not the customer's business.
-		const rows = (q.estimates || [])
-			.map(
-				(e) => `<tr><td>${frappe.utils.escape_html(e.label)}</td>
-					<td class="text-right">${__("about {0}", [num(e.questions)])}</td></tr>`
-			)
-			.join("");
-		if (!rows) {
-			return q.estimated_calls
-				? __("Roughly {0} questions. An estimate, not a promise.", [num(q.estimated_calls)])
-				: __("Depends on how long your questions are.");
-		}
-		return `<table class="table ai-table">
-			<thead><tr>
-				<th>${__("Answered by")}</th>
-				<th class="text-right">${__("Questions for {0} credits", [num(q.credits)])}</th>
-			</tr></thead><tbody>${rows}</tbody></table>
+		// One number. Never which AI answers, tokens, or what a question costs us.
+		if (!q.estimated_calls) return __("Depends on how long your questions are.");
+		return `<div class="ai-mid">${__("About {0} questions", [num(q.estimated_calls)])}</div>
 			<div class="ai-note">${__(
-				"Based on a typical question and answer. Long reports use more, short questions less."
+				"For {0} credits, based on a typical question and answer. Long reports use more, short questions less.",
+				[num(q.credits)]
 			)}</div>`;
 	}
 
