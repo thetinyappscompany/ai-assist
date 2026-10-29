@@ -18,7 +18,7 @@ import frappe
 #
 # https, not http: the site token travels on every call, and a customer's
 # bench may sit on any network between here and there.
-DEFAULT_URL = "https://control.nbg.frappe.cloud"
+DEFAULT_URL = "https://aiassistcontrol.thetinyappscompany.com"
 
 
 def server_url():
