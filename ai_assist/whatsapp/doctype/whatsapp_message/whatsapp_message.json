@@ -1,0 +1,185 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-09-29 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "instance",
+  "chat",
+  "contact",
+  "direction",
+  "status",
+  "column_break_1",
+  "from_number",
+  "to_number",
+  "wa_message_id",
+  "section_body",
+  "message_type",
+  "body",
+  "media_url",
+  "media_mime",
+  "file_name",
+  "section_meta",
+  "error",
+  "delivered_to_webhook",
+  "raw"
+ ],
+ "fields": [
+  {
+   "fieldname": "instance",
+   "fieldtype": "Link",
+   "options": "WhatsApp Instance",
+   "label": "Instance",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "direction",
+   "fieldtype": "Select",
+   "options": "Incoming\nOutgoing",
+   "label": "Direction",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "options": "Queued\nSent\nDelivered\nRead\nFailed\nReceived",
+   "label": "Status",
+   "default": "Queued",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "from_number",
+   "fieldtype": "Data",
+   "label": "From"
+  },
+  {
+   "fieldname": "to_number",
+   "fieldtype": "Data",
+   "label": "To",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "wa_message_id",
+   "fieldtype": "Data",
+   "label": "WhatsApp Message ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_body",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "message_type",
+   "fieldtype": "Select",
+   "options": "text\nimage\ndocument\naudio\nvideo\nother",
+   "label": "Type",
+   "default": "text"
+  },
+  {
+   "fieldname": "body",
+   "fieldtype": "Small Text",
+   "label": "Body"
+  },
+  {
+   "fieldname": "media_url",
+   "fieldtype": "Data",
+   "label": "Media URL"
+  },
+  {
+   "fieldname": "media_mime",
+   "fieldtype": "Data",
+   "label": "Media MIME"
+  },
+  {
+   "fieldname": "file_name",
+   "fieldtype": "Data",
+   "label": "File Name"
+  },
+  {
+   "fieldname": "duration_seconds",
+   "fieldtype": "Int",
+   "label": "Duration (s)",
+   "read_only": 1,
+   "depends_on": "eval:doc.message_type=='audio'"
+  },
+  {
+   "fieldname": "transcript",
+   "fieldtype": "Small Text",
+   "label": "Transcript",
+   "read_only": 1,
+   "depends_on": "eval:doc.message_type=='audio'",
+   "description": "What the voice note was heard to say. The reply is built from this text, so it is kept for audit."
+  },
+  {
+   "fieldname": "section_meta",
+   "fieldtype": "Section Break",
+   "label": "Delivery"
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Error",
+   "read_only": 1
+  },
+  {
+   "fieldname": "delivered_to_webhook",
+   "fieldtype": "Check",
+   "label": "Forwarded to client webhook",
+   "read_only": 1
+  },
+  {
+   "fieldname": "raw",
+   "fieldtype": "Code",
+   "options": "JSON",
+   "label": "Raw Payload",
+   "read_only": 1
+  },
+  {
+   "fieldname": "chat",
+   "fieldtype": "Link",
+   "options": "WhatsApp Chat",
+   "label": "Chat",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "contact",
+   "fieldtype": "Link",
+   "options": "WhatsApp Contact",
+   "label": "Contact",
+   "in_standard_filter": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-09-29 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "WhatsApp",
+ "name": "WhatsApp Message",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

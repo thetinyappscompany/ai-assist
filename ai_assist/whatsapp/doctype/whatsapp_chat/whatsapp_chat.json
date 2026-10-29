@@ -1,0 +1,138 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-10-06 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "contact",
+  "instance",
+  "column_break_1",
+  "status",
+  "priority",
+  "assigned_to",
+  "section_last",
+  "last_message",
+  "last_message_on",
+  "unread_count",
+  "section_meta",
+  "labels",
+  "is_group",
+  "group_subject"
+ ],
+ "fields": [
+  {
+   "fieldname": "contact",
+   "fieldtype": "Link",
+   "options": "WhatsApp Contact",
+   "label": "Contact",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "instance",
+   "fieldtype": "Link",
+   "options": "WhatsApp Instance",
+   "label": "Instance",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "options": "Open\nPending\nResolved",
+   "label": "Status",
+   "default": "Open",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "priority",
+   "fieldtype": "Select",
+   "options": "Normal\nHigh\nUrgent",
+   "label": "Priority",
+   "default": "Normal",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "assigned_to",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Assigned To",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "section_last",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "last_message",
+   "fieldtype": "Small Text",
+   "label": "Last Message",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "last_message_on",
+   "fieldtype": "Datetime",
+   "label": "Last Activity",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "unread_count",
+   "fieldtype": "Int",
+   "label": "Unread",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_meta",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "labels",
+   "fieldtype": "Data",
+   "label": "Labels"
+  },
+  {
+   "fieldname": "is_group",
+   "fieldtype": "Check",
+   "label": "Group Chat",
+   "default": "0"
+  },
+  {
+   "fieldname": "group_subject",
+   "fieldtype": "Data",
+   "label": "Group Subject",
+   "depends_on": "is_group"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-06 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "WhatsApp",
+ "name": "WhatsApp Chat",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "last_message_on",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

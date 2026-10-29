@@ -1,0 +1,646 @@
+# wa_gateway/api.py
+# Two separate trust boundaries live in this file, and they must not be confused:
+#
+#   * CLIENT endpoints (send, status) are called by tenant ERPNext sites over the
+#     public internet. They are guest endpoints authenticated ONLY by an instance's
+#     api_key + api_secret. The key decides which instance you are; a client can
+#     never name another tenant's instance.
+#   * NODE endpoints (incoming, session_event) are called by the local whatsmeow
+#     service. They are authenticated by a shared node secret and should never be
+#     reachable from outside the box.
+
+import hashlib
+import hmac
+import json
+
+import frappe
+import requests
+from frappe import _
+from frappe.utils import now_datetime
+
+DEFAULT_NODE_URL = "http://127.0.0.1:8088"
+NODE_TIMEOUT = 30
+
+
+# ── helpers ──────────────────────────────────────────────────────────────────
+def _node_url():
+	return (frappe.conf.get("wa_gateway_node_url") or DEFAULT_NODE_URL).rstrip("/")
+
+
+def _node_secret():
+	return frappe.conf.get("wa_gateway_node_secret") or ""
+
+
+def _headers():
+	h = frappe.request.headers if frappe.request else {}
+	return {k.lower(): v for k, v in dict(h).items()}
+
+
+def _client_instance():
+	"""Resolve + authenticate the calling tenant from its API credentials.
+
+	Returns the instance doc. Raises AuthenticationError on any mismatch — the
+	same error for unknown key and wrong secret, so the endpoint can't be used
+	to enumerate which instances exist.
+	"""
+	h = _headers()
+	key = h.get("x-wa-key") or frappe.form_dict.pop("api_key", None)
+	secret = h.get("x-wa-secret") or frappe.form_dict.pop("api_secret", None)
+	if not key or not secret:
+		frappe.throw(_("Missing API credentials."), frappe.AuthenticationError)
+
+	name = frappe.db.get_value("WhatsApp Instance", {"api_key": key}, "name")
+	if not name:
+		frappe.throw(_("Invalid API credentials."), frappe.AuthenticationError)
+	doc = frappe.get_doc("WhatsApp Instance", name)
+	expected = doc.get_password("api_secret", raise_exception=False) or ""
+	if not hmac.compare_digest(str(secret), str(expected)):
+		frappe.throw(_("Invalid API credentials."), frappe.AuthenticationError)
+	if not doc.enabled:
+		frappe.throw(_("This instance is disabled."), frappe.PermissionError)
+	return doc
+
+
+def _require_node():
+	"""Authenticate the local whatsmeow service."""
+	secret = _node_secret()
+	if not secret:
+		# Fail closed: an unset secret must not mean "let anyone post messages".
+		frappe.throw(_("Gateway node secret is not configured."), frappe.AuthenticationError)
+	got = _headers().get("x-node-secret") or ""
+	if not hmac.compare_digest(str(got), str(secret)):
+		frappe.throw(_("Invalid node credentials."), frappe.AuthenticationError)
+
+
+def _rate_limit(instance):
+	"""Per-instance outbound cap — the single best protection against getting a
+	client's number banned for looking like a bulk sender."""
+	limit = int(instance.rate_limit_per_minute or 0)
+	if limit <= 0:
+		return
+	key = f"wa_rate:{instance.name}:{now_datetime().strftime('%Y%m%d%H%M')}"
+	cache = frappe.cache()
+	used = int(cache.get_value(key) or 0)
+	if used >= limit:
+		frappe.throw(
+			_("Rate limit reached ({0}/min) for this instance.").format(limit),
+			frappe.ValidationError,
+		)
+	cache.set_value(key, used + 1, expires_in_sec=120)
+
+
+def _call_node(path, payload=None, method="POST"):
+	url = f"{_node_url()}{path}"
+	headers = {"X-Node-Secret": _node_secret(), "Content-Type": "application/json"}
+	try:
+		if method == "GET":
+			r = requests.get(url, headers=headers, timeout=NODE_TIMEOUT)
+		else:
+			r = requests.post(url, headers=headers, json=payload or {}, timeout=NODE_TIMEOUT)
+	except requests.RequestException as e:
+		frappe.log_error(title="wa_gateway node unreachable", message=str(e))
+		frappe.throw(_("WhatsApp gateway service is not reachable."))
+	if r.status_code >= 400:
+		frappe.throw(_("Gateway error: {0}").format(r.text[:300]))
+	try:
+		return r.json()
+	except ValueError:
+		return {}
+
+
+# ── client-facing API (tenant ERPNext sites) ─────────────────────────────────
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def send(to=None, text=None, message_type="text", media_url=None, file_name=None):
+	"""Send a WhatsApp message from the caller's own instance."""
+	instance = _client_instance()
+	if not to:
+		frappe.throw(_("'to' is required."))
+	if message_type == "text" and not text:
+		frappe.throw(_("'text' is required for a text message."))
+	_rate_limit(instance)
+
+	msg = frappe.get_doc(
+		{
+			"doctype": "WhatsApp Message",
+			"instance": instance.name,
+			"direction": "Outgoing",
+			"status": "Queued",
+			"to_number": str(to),
+			"message_type": message_type,
+			"body": text,
+			"media_url": media_url,
+			"file_name": file_name,
+		}
+	).insert(ignore_permissions=True)
+	frappe.db.commit()
+
+	try:
+		res = _call_node(
+			f"/session/{instance.name}/send",
+			{"to": str(to), "type": message_type, "text": text,
+			 "media_url": media_url, "file_name": file_name},
+		)
+	except Exception as e:
+		msg.db_set({"status": "Failed", "error": str(e)[:500]})
+		frappe.db.commit()
+		raise
+
+	msg.db_set({"status": "Sent", "wa_message_id": res.get("id")})
+	frappe.db.commit()
+	return {"ok": True, "message": msg.name, "wa_message_id": res.get("id")}
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+def status():
+	"""Connection state of the caller's own instance."""
+	instance = _client_instance()
+	return {
+		"instance": instance.name,
+		"status": instance.status,
+		"phone_number": instance.phone_number,
+		"last_seen": str(instance.last_seen or ""),
+	}
+
+
+# ── node-facing API (the local whatsmeow service) ────────────────────────────
+def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None):
+	"""Find or create the contact and the chat an inbound message belongs to.
+
+	WaveDesk models an inbox as contact -> chat -> messages, and that shape is
+	what makes assignment, resolution and reporting possible at all; a flat
+	message log cannot express "who is this" or "is this handled".
+	"""
+	digits = "".join(c for c in str(phone or "") if c.isdigit())
+	if not digits:
+		return None, None
+
+	contact = frappe.db.get_value("WhatsApp Contact", {"phone": digits}, "name")
+	if not contact:
+		contact = frappe.get_doc({
+			"doctype": "WhatsApp Contact", "phone": digits,
+			"push_name": push_name, "full_name": push_name, "instance": instance,
+		}).insert(ignore_permissions=True).name
+	elif push_name and not frappe.db.get_value("WhatsApp Contact", contact, "push_name"):
+		frappe.db.set_value("WhatsApp Contact", contact, {"push_name": push_name, "full_name": push_name})
+
+	chat = frappe.db.get_value("WhatsApp Chat", {"contact": contact, "instance": instance}, "name")
+	if not chat:
+		chat = frappe.get_doc({
+			"doctype": "WhatsApp Chat", "contact": contact, "instance": instance,
+			"status": "Open", "is_group": 1 if is_group else 0, "group_subject": subject,
+		}).insert(ignore_permissions=True).name
+	return contact, chat
+
+
+def _attach_media(msg, data):
+	"""Save an inbound voice note as a File on the message.
+
+	Only the paired device can decrypt WhatsApp media, so the node downloads it
+	and hands us the bytes; keeping the file means a transcript can always be
+	checked against what was actually said.
+	"""
+	import base64
+
+	try:
+		raw = base64.b64decode(data["media_b64"])
+	except Exception:
+		frappe.log_error(title="WhatsApp media decode failed", message=msg.name)
+		return
+	ext = {"audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav"}.get(
+		(data.get("mime") or "").split(";")[0].strip(), "ogg")
+	try:
+		f = frappe.get_doc({
+			"doctype": "File", "file_name": f"{msg.name}.{ext}",
+			"attached_to_doctype": "WhatsApp Message", "attached_to_name": msg.name,
+			"is_private": 1, "content": raw, "decode": False,
+		}).insert(ignore_permissions=True)
+		msg.db_set("media_url", f.file_url)
+	except Exception as e:
+		frappe.log_error(title="WhatsApp media save failed", message=str(e)[:500])
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def incoming():
+	"""A message arrived on some session. Log it, then hand it to the tenant."""
+	_require_node()
+	data = frappe.request.get_json(silent=True) or {}
+	instance = data.get("instance")
+	if not instance or not frappe.db.exists("WhatsApp Instance", instance):
+		frappe.throw(_("Unknown instance."))
+
+	contact, chat = _resolve_inbox(
+		instance, data.get("from"), data.get("push_name"),
+		bool(data.get("is_group")), data.get("group_subject"),
+	)
+
+	msg = frappe.get_doc(
+		{
+			"doctype": "WhatsApp Message",
+			"instance": instance,
+			"contact": contact,
+			"chat": chat,
+			"direction": "Incoming",
+			"status": "Received",
+			"from_number": data.get("from"),
+			"to_number": data.get("to"),
+			"wa_message_id": data.get("id"),
+			"message_type": data.get("type") or "text",
+			"body": data.get("text"),
+			"media_url": data.get("media_url"),
+			"media_mime": data.get("mime"),
+			"file_name": data.get("file_name"),
+			"duration_seconds": int(data.get("seconds") or 0),
+			# raw minus the audio payload: a base64 voice note would bloat every
+			# row and is already saved as a file attachment.
+			"raw": json.dumps({k: v for k, v in data.items() if k != "media_b64"}, indent=1)[:9000],
+		}
+	).insert(ignore_permissions=True)
+
+	if data.get("media_b64"):
+		_attach_media(msg, data)
+	frappe.db.commit()
+
+	if chat:
+		frappe.db.set_value("WhatsApp Chat", chat, {
+			"last_message": (data.get("text") or "")[:140],
+			"last_message_on": now_datetime(),
+			"unread_count": (frappe.db.get_value("WhatsApp Chat", chat, "unread_count") or 0) + 1,
+			"status": "Open",
+		})
+		frappe.db.set_value("WhatsApp Contact", contact, "last_seen", now_datetime())
+
+	# Forwarding happens in the background so a slow tenant site can never stall
+	# the gateway's receive loop.
+	frappe.enqueue(
+		"ai_assist.whatsapp.api.autoreply",
+		queue="short", message_name=msg.name, enqueue_after_commit=True,
+	)
+	frappe.enqueue(
+		"ai_assist.whatsapp.api.forward_to_client",
+		queue="short",
+		message_name=msg.name,
+		enqueue_after_commit=True,
+	)
+	return {"ok": True, "message": msg.name}
+
+
+def autoreply(message_name):
+	"""Answer an incoming WhatsApp message with the assistant.
+
+	Runs in the background: the node must never wait on a model call to finish
+	delivering a message.
+
+	Three gates, deliberately. The instance must have auto_reply on, the contact
+	must be ai_enabled, AND that contact must name the ERP user whose permissions
+	the answer is built with. Answering a stranger's "who owes us money" with real
+	figures would be a data breach wearing a chatbot costume, so unknown numbers
+	get the fallback text or nothing at all.
+	"""
+	msg = frappe.get_doc("WhatsApp Message", message_name)
+	if msg.direction != "Incoming":
+		return
+	# Defence in depth: the node already drops status/channel traffic, but an
+	# auto-reply is an outbound message to a real person, so it does not rely on
+	# one filter. Anything that is not addressed to this instance's own number is
+	# not a conversation with us and gets no reply.
+	if not _is_direct_chat(msg):
+		return
+	inst = frappe.get_doc("WhatsApp Instance", msg.instance)
+	if not inst.get("auto_reply"):
+		return
+
+	# Licence first, before transcription: a voice note costs a model call, so
+	# checking after we had already paid for it would defeat the point. WhatsApp
+	# gets no exemption from the key that every other channel needs.
+	from ai_assist.ai import licence
+
+	lic = licence.check()
+	if not lic.get("ok"):
+		_set_typing(inst, msg.from_number, False)
+		_send_reply(inst, msg, lic.get("message") or licence.NO_KEY_MESSAGE)
+		return
+
+	# A voice note has no text until we make some. Transcribe before the gates so
+	# the body is populated for the agent, the history and the chat log alike.
+	if msg.message_type == "audio" and not (msg.body or "").strip():
+		_set_typing(inst, msg.from_number, True, ttl=90)
+		if not _voice_text(msg):
+			_send_reply(inst, msg,
+				"Sorry, I could not make out that voice note. Could you send it again, "
+				"or type the question?")
+			return
+	if not (msg.body or "").strip():
+		return
+
+	enabled, as_user = frappe.db.get_value(
+		"WhatsApp Contact", msg.contact, ["ai_enabled", "ai_user"]) or (0, None)
+	# A contact with no mapped ERP user gets no data. The node posts as Guest, so
+	# without this the agent would either answer as Guest (every read denied) or,
+	# worse, be handed an admin session by a message from any number on earth.
+	if not (enabled and as_user and frappe.db.exists("User", as_user)):
+		fallback = (inst.get("auto_reply_fallback") or "").strip()
+		if fallback:
+			_send_reply(inst, msg, fallback)
+		else:
+			# Nothing is going out, so stop any indicator we turned on while
+			# transcribing — otherwise the sender watches us "type" for 90s.
+			_set_typing(inst, msg.from_number, False)
+		return
+
+	prev = frappe.session.user
+	_set_typing(inst, msg.from_number, True, ttl=90)
+	try:
+		frappe.set_user(as_user)
+		from ai_assist.ai import telemetry
+
+		telemetry.set_context(channel="WhatsApp", user=as_user,
+			agent=inst.get("auto_reply_agent") or "analyst",
+			reference_doctype="WhatsApp Message", reference_name=msg.name)
+		reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst")
+	finally:
+		frappe.set_user(prev)
+		telemetry.clear_context()
+	if reply:
+		# A transcript is a guess, so show the user what was heard before acting
+		# on it — a misheard amount is far cheaper to catch here than afterwards.
+		if msg.get("transcript"):
+			reply = f"\u201c{msg.transcript}\u201d\n\n{reply}"
+		_send_reply(inst, msg, reply)
+	else:
+		_set_typing(inst, msg.from_number, False)
+
+
+def _is_direct_chat(msg):
+	"""True only for a one-to-one conversation with this instance's number.
+
+	A WhatsApp status post arrives as a message addressed to "status" rather than
+	to us; so do channel and broadcast-list posts. Replying to one messages a
+	contact who never wrote to us. Group chats are excluded too: an assistant
+	that answers every group message is a nuisance, and nobody has asked for it.
+	"""
+	# NOTE: for a one-to-one chat WhatsApp sets the chat to the OTHER party, so
+	# `to_number` holds their number, never ours. Comparing it against this
+	# instance's own number blocks every genuine message — the test is whether the
+	# chat is addressable at all.
+	to = "".join(c for c in str(msg.to_number or "") if c.isdigit())
+	if len(to) < 7:
+		return False  # "status", a channel handle, anything unaddressable
+	if msg.get("chat") and frappe.db.get_value("WhatsApp Chat", msg.chat, "is_group"):
+		return False
+	return True
+
+
+def _set_typing(inst, to_number, on=True, ttl=90):
+	"""Show (or clear) the "typing…" indicator on the recipient's phone.
+
+	Best-effort by design: a presence hint must never cost us the actual reply,
+	so every failure here is swallowed. The node refreshes it on its own — see
+	setTyping in gateway/main.go — because WhatsApp expires it after ~25s and an
+	agent turn can easily outlast that.
+	"""
+	try:
+		_call_node(f"/session/{inst.name}/typing",
+			{"to": to_number, "on": bool(on), "ttl_seconds": int(ttl)})
+	except Exception:
+		pass
+
+
+def _voice_text(msg):
+	"""Transcribe a voice note and store the transcript on the message.
+
+	Returns the text, or "" when nothing could be made out. The transcript is
+	saved to `body` as well so the chat log reads normally and so the next turn's
+	history contains words rather than an empty audio row.
+	"""
+	from ai_assist.ai import transcribe as T
+
+	if not msg.media_url:
+		return ""
+	try:
+		content = frappe.get_doc("File", {"file_url": msg.media_url}).get_content()
+	except Exception as e:
+		frappe.log_error(title="WhatsApp voice file missing", message=str(e)[:300])
+		return ""
+	try:
+		text = T.transcribe(content, filename=f"{msg.name}.ogg", mime=msg.media_mime or "audio/ogg")
+	except T.TranscriptionError as e:
+		frappe.log_error(title="WhatsApp transcription failed", message=str(e)[:500])
+		return ""
+	if text:
+		msg.db_set({"transcript": text, "body": text})
+	return text
+
+
+def _chat_history(msg, limit=12):
+	"""Recent turns of this WhatsApp chat, as agent messages.
+
+	Without history every message is a first message: the agent asks "shall I
+	create it?" and then cannot remember having asked, so the confirmation step
+	that makes creation safe can never complete.
+	"""
+	rows = frappe.get_all(
+		"WhatsApp Message",
+		filters={"chat": msg.chat, "name": ("!=", msg.name), "message_type": "text"},
+		fields=["direction", "body"], order_by="creation desc", limit=limit,
+	)
+	out = []
+	for r in reversed(rows):
+		body = (r.body or "").strip()
+		if body:
+			out.append({
+				"role": "user" if r.direction == "Incoming" else "assistant",
+				"content": body[:1500],
+			})
+	return out
+
+
+def _compose_reply(msg, agent_id):
+	"""Registry first — instant and free — then the agent for anything else.
+
+	Both now happen in one call upstream: the control plane tries the
+	deterministic registry before it reaches for a model, and says which it
+	used. Unlike the Desk this asks for the free answer on every message, not
+	only the first, because a WhatsApp thread is mostly one-off questions.
+	"""
+	text = (msg.body or "").strip()
+
+	try:
+		from ai_assist.ai.agent import run_agent
+		# What the agent may do is settled upstream, including the fact that a
+		# WhatsApp thread has no Desk to navigate. The one thing only this side
+		# knows is whether this particular number is trusted to create at all,
+		# and that can only ever take the right away.
+		deny = not frappe.db.get_value("WhatsApp Contact", msg.contact, "allow_create")
+		out = run_agent(text, _chat_history(msg), mode="desk",
+			allow_instant=True, deny_drafts=bool(deny))
+		reply = (out.get("reply") or "").strip()
+		if out.get("instant"):
+			# WhatsApp bolds with one asterisk; markdown's two render literally.
+			reply = reply.replace("**", "*")
+		return reply[:3000]
+	except Exception as e:
+		frappe.log_error(title="WhatsApp auto-reply failed", message=str(e)[:500])
+		return ""
+
+
+def _send_reply(inst, msg, text):
+	"""Send through the node and log it against the same chat."""
+	out = frappe.get_doc({
+		"doctype": "WhatsApp Message", "instance": inst.name,
+		"contact": msg.contact, "chat": msg.chat,
+		"direction": "Outgoing", "status": "Queued",
+		"to_number": msg.from_number, "message_type": "text", "body": text,
+	}).insert(ignore_permissions=True)
+	try:
+		res = _call_node(f"/session/{inst.name}/send", {"to": msg.from_number, "type": "text", "text": text})
+		out.db_set({"status": "Sent", "wa_message_id": (res or {}).get("id")})
+		if msg.chat:
+			frappe.db.set_value("WhatsApp Chat", msg.chat, {
+				"last_message": text[:140], "last_message_on": now_datetime()})
+	except Exception as e:
+		out.db_set({"status": "Failed", "error": str(e)[:500]})
+	frappe.db.commit()
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def session_event():
+	"""Connection/heartbeat updates from the node (connected, disconnected, QR)."""
+	_require_node()
+	data = frappe.request.get_json(silent=True) or {}
+	instance = data.get("instance")
+	if not instance or not frappe.db.exists("WhatsApp Instance", instance):
+		frappe.throw(_("Unknown instance."))
+	update = {"last_seen": now_datetime()}
+	if data.get("status") in ("Connected", "Disconnected", "Pairing"):
+		update["status"] = data["status"]
+	if data.get("phone_number"):
+		update["phone_number"] = data["phone_number"]
+	if data.get("qr") is not None:
+		update["pair_code"] = data.get("qr")
+	if data.get("restricted") is not None:
+		# A reachout timelock leaves the session "Connected" while silently
+		# refusing new conversations, so it has to be recorded separately.
+		update["restricted"] = 1 if data.get("restricted") else 0
+		update["restricted_detail"] = data.get("detail") or ""
+	frappe.db.set_value("WhatsApp Instance", instance, update)
+	frappe.db.commit()
+
+	# Tell any open dashboard at once. Pairing is the case that matters: the QR
+	# is scanned on a phone, so nothing in the browser knows it worked, and
+	# without this the operator sits watching a dead dialog until they refresh.
+	# after_commit, or a listener can reload and read the pre-commit row.
+	frappe.publish_realtime(
+		"wa_instance_status",
+		{
+			"instance": instance,
+			"status": update.get("status"),
+			"phone_number": update.get("phone_number"),
+		},
+		after_commit=True,
+	)
+	return {"ok": True}
+
+
+def forward_to_client(message_name):
+	"""Deliver an incoming message to the tenant's webhook, HMAC-signed so the
+	receiving site can prove it came from us."""
+	msg = frappe.get_doc("WhatsApp Message", message_name)
+	instance = frappe.get_doc("WhatsApp Instance", msg.instance)
+	if not instance.webhook_url:
+		return
+	payload = {
+		"instance": instance.name,
+		"message": msg.name,
+		"direction": "incoming",
+		"from": msg.from_number,
+		"to": msg.to_number,
+		"type": msg.message_type,
+		"text": msg.body,
+		"media_url": msg.media_url,
+		"file_name": msg.file_name,
+		"wa_message_id": msg.wa_message_id,
+	}
+	body = json.dumps(payload, separators=(",", ":")).encode()
+	secret = (instance.get_password("webhook_secret", raise_exception=False) or "").encode()
+	sig = hmac.new(secret, body, hashlib.sha256).hexdigest()
+	try:
+		r = requests.post(
+			instance.webhook_url,
+			data=body,
+			headers={"Content-Type": "application/json", "X-WA-Signature": sig,
+			         "X-WA-Instance": instance.name},
+			timeout=30,
+		)
+		if r.status_code < 400:
+			msg.db_set("delivered_to_webhook", 1)
+		else:
+			msg.db_set("error", f"webhook HTTP {r.status_code}: {r.text[:200]}")
+	except requests.RequestException as e:
+		msg.db_set("error", f"webhook unreachable: {str(e)[:200]}")
+	frappe.db.commit()
+
+
+# ── admin (gateway operators, normal Frappe auth) ────────────────────────────
+@frappe.whitelist()
+def pair(instance):
+	"""Start pairing: ask the node to connect and return a QR to scan."""
+	frappe.only_for("System Manager")
+	res = _call_node(f"/session/{instance}/connect", {})
+	frappe.db.set_value("WhatsApp Instance", instance, {"status": "Pairing", "pair_code": res.get("qr")})
+	frappe.db.commit()
+	if res.get("qr"):
+		res["qr_image"] = qr_data_url(res["qr"])
+	return res
+
+
+@frappe.whitelist()
+def logout(instance):
+	frappe.only_for("System Manager")
+	res = _call_node(f"/session/{instance}/logout", {})
+	frappe.db.set_value("WhatsApp Instance", instance, {"status": "Disconnected", "phone_number": None})
+	frappe.db.commit()
+	return res
+
+
+@frappe.whitelist()
+def client_credentials(instance):
+	"""Show an instance's credentials to a gateway operator (never to tenants)."""
+	frappe.only_for("System Manager")
+	doc = frappe.get_doc("WhatsApp Instance", instance)
+	return {
+		"api_key": doc.api_key,
+		"api_secret": doc.get_password("api_secret", raise_exception=False),
+		"webhook_secret": doc.get_password("webhook_secret", raise_exception=False),
+	}
+
+
+def qr_data_url(code):
+	"""Pairing string -> inline SVG data URL (pyqrcode ships with Frappe, so the
+	code never leaves this server to be rendered)."""
+	import base64
+	import io
+
+	import pyqrcode
+
+	buf = io.BytesIO()
+	pyqrcode.create(code, error="L").svg(buf, scale=4, quiet_zone=2)
+	return "data:image/svg+xml;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+@frappe.whitelist()
+def regenerate_credentials(instance):
+	"""Rotate a tenant's key+secret. The old pair stops working immediately, so
+	the client site must be updated at the same time."""
+	frappe.only_for("System Manager")
+	doc = frappe.get_doc("WhatsApp Instance", instance)
+	doc.regenerate_credentials()
+	return {
+		"api_key": doc.api_key,
+		"api_secret": doc.get_password("api_secret", raise_exception=False),
+	}
+
+
+@frappe.whitelist()
+def node_health():
+	frappe.only_for("System Manager")
+	return _call_node("/health", method="GET")
