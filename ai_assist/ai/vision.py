@@ -23,7 +23,7 @@ import frappe
 def pdf_first_page_to_data_url(pdf_b64):
 	if not shutil.which("pdftoppm"):
 		frappe.throw("PDF support needs poppler-utils (pdftoppm) installed on the server.")
-	d = tempfile.mkdtemp(prefix="erpera-pdf-")
+	d = tempfile.mkdtemp(prefix="ai-assist-pdf-")
 	try:
 		src = os.path.join(d, "in.pdf")
 		with open(src, "wb") as f:

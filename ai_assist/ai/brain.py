@@ -115,7 +115,7 @@ def register_user(user=None):
 	if frappe.cache().get_value(flag):
 		return True
 	key, secret = _keypair(user)
-	out = _call("erpera_admin.api.register_key",
+	out = _call("ai_assist_control.api.register_key",
 	            {"user": user, "api_key": key, "api_secret": secret}, timeout=30)
 	if out.get("ok"):
 		frappe.cache().set_value(flag, 1, expires_in_sec=KEY_TTL)
@@ -143,7 +143,7 @@ def _who():
 
 def connect(base_url=None, api_key=None, api_secret=None):
 	"""Hand over the site-level key, and let the control plane prove it works."""
-	return _call("erpera_admin.api.connect_erp", {
+	return _call("ai_assist_control.api.connect_erp", {
 		"base_url": (base_url or frappe.utils.get_url()).rstrip("/"),
 		"api_key": api_key,
 		"api_secret": api_secret,
@@ -152,7 +152,7 @@ def connect(base_url=None, api_key=None, api_secret=None):
 
 def state():
 	try:
-		return _call("erpera_admin.api.erp_state", {}, timeout=20)
+		return _call("ai_assist_control.api.erp_state", {}, timeout=20)
 	except BrainError as e:
 		return {"ok": False, "error": str(e)}
 
@@ -161,7 +161,7 @@ def state():
 
 def quick_run(query_id, company=None, extra_filters=None, order_by=None):
 	"""Run one of the registry's queries. What it does is decided upstream."""
-	return _call("erpera_admin.api.quick_run", {
+	return _call("ai_assist_control.api.quick_run", {
 		"query_id": query_id,
 		"company": company,
 		"extra_filters": json.dumps(extra_filters) if extra_filters else None,
@@ -172,27 +172,27 @@ def quick_run(query_id, company=None, extra_filters=None, order_by=None):
 
 def quick_ask(message, company=None):
 	"""Basic mode: the answer, a choice of near misses, or an honest miss."""
-	return _call("erpera_admin.api.quick_ask", {
+	return _call("ai_assist_control.api.quick_ask", {
 		"message": message, "company": company, "context": json.dumps(_who()),
 	}, timeout=90)
 
 
 def dashboard(company=None, days=None):
-	return _call("erpera_admin.api.dashboard", {
+	return _call("ai_assist_control.api.dashboard", {
 		"company": company, "days": days, "context": json.dumps(_who()),
 	}, timeout=120)
 
 
 def read_document(image_data_url):
 	"""Have a bill read. What the model is told to look for is decided upstream."""
-	return _call("erpera_admin.api.read_document", {
+	return _call("ai_assist_control.api.read_document", {
 		"image": image_data_url, "context": json.dumps(_who()),
 	}, timeout=120)
 
 
 def hear(audio_b64, filename="voice.ogg", mime="audio/ogg"):
 	"""Have a voice note transcribed, with their key rather than one of ours."""
-	return _call("erpera_admin.api.hear", {
+	return _call("ai_assist_control.api.hear", {
 		"audio": audio_b64, "filename": filename, "mime": mime,
 		"context": json.dumps(_who()),
 	}, timeout=150)
@@ -224,7 +224,7 @@ def ask(message, history=None, mode="desk", extra_system=None,
 			"extra_system": extra_system,
 		}),
 	}
-	return _call(method="erpera_admin.api.ask", payload=payload)
+	return _call(method="ai_assist_control.api.ask", payload=payload)
 
 
 def mcp_catalogue():
@@ -234,7 +234,7 @@ def mcp_catalogue():
 	connector someone wired into Claude last week should not stop listing tools
 	the first time we are slow to answer.
 	"""
-	out = _call("erpera_admin.api.mcp_tools", {}, timeout=20) or {}
+	out = _call("ai_assist_control.api.mcp_tools", {}, timeout=20) or {}
 	return {"tools": out.get("tools") or [], "prompts": out.get("prompts") or []}
 
 
@@ -251,7 +251,7 @@ def agents():
 	cached = frappe.cache().get_value(key)
 	if cached:
 		return cached
-	out = (_call("erpera_admin.api.agents", {}, timeout=20) or {}).get("agents") or []
+	out = (_call("ai_assist_control.api.agents", {}, timeout=20) or {}).get("agents") or []
 	if out:
 		frappe.cache().set_value(key, out, expires_in_sec=AGENT_TTL)
 	return out

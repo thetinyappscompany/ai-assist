@@ -1,6 +1,9 @@
-### Ai Assist
+### AI Assist
 
-ai assist
+Ask your ERPNext a question in plain language and get the answer with the documents behind it. This is the app a
+customer installs on their own ERPNext site. It talks only to the AI Assist control site
+([ai-assist-control](https://github.com/thetinyappscompany/ai-assist-control)), which answers, meters credits and
+bills through TTAC HQ.
 
 ### Installation
 
@@ -8,7 +11,7 @@ You can install this app using the [bench](https://github.com/frappe/bench) CLI:
 
 ```bash
 cd $PATH_TO_YOUR_BENCH
-bench get-app $URL_OF_THIS_REPO --branch version-16
+bench get-app https://github.com/thetinyappscompany/ai-assist --branch version-16
 bench install-app ai_assist
 ```
 

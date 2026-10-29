@@ -1,5 +1,5 @@
 # ai_assist/api.py
-# Whitelisted endpoints for the ERPERA UI (served at /erpera). The frontend keeps its
+# Whitelisted endpoints for the AI Assist chat page (served at /assist). The frontend keeps its
 # legacy request/response shapes; a small fetch adapter in the page maps old REST
 # paths onto these methods. Auth = the Frappe session; permissions = the Frappe user's.
 

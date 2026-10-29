@@ -104,7 +104,7 @@ def check(force=False):
 		import requests
 
 		r = requests.get(
-			f"{c['url']}/api/method/erpera_admin.api.verify",
+			f"{c['url']}/api/method/ai_assist_control.api.verify",
 			params={"site": c["site"], "token": c["token"]},
 			timeout=TIMEOUT,
 		)

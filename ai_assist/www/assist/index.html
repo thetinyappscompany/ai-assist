@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>/* ERPERA app-mode adapter (inlined) */
-/* ERPERA app-mode adapter.
+<script>/* AI Assist app-mode adapter (inlined) */
+/* AI Assist app-mode adapter.
  * Injected before the app's own scripts. Routes the UI's legacy /api/* calls onto
  * Frappe whitelisted methods (ai_assist.api.*). Auth = the Frappe session.
  * The UI itself is untouched — same file, same look, same flows. */
-window.ERPERA_APP_MODE = true;
+window.AI_ASSIST_APP_MODE = true;
 (function () {
   var origFetch = window.fetch.bind(window);
   var csrf = null, bootUser = null, bootConn = null, bootCompany = "";
@@ -1768,7 +1768,7 @@ html.light .cs-dropdown{background-color:#fff}
   backdrop-filter:blur(var(--glass-blur));
 }
 
-/* ── Super Admin Panel Aesthetics ── */
+/* ── Admin tables and cards (Team page) ── */
 .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-bottom: 30px; }
 .admin-card {
   background: var(--surface-1); border: 1px solid var(--border-1);
@@ -1811,7 +1811,6 @@ html.light .cs-dropdown{background-color:#fff}
 .dd-member { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-1); }
 .dd-member:last-child { border: none; }
 
-.admin-settings-form { max-width: 600px; display: flex; flex-direction: column; gap: 20px; }
 .as-group { display: flex; flex-direction: column; gap: 8px; }
 .as-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .as-input { 
@@ -1912,7 +1911,6 @@ body.light-theme {
 .plan-pill.max { background: var(--accent-dim); color: var(--accent-light); border-color: var(--accent-glow); }
 .plan-pill.active { background: var(--green-dim); color: var(--green); border-color: var(--green-glow); }
 .plan-pill.expired { background: var(--red-dim); color: var(--red); border-color: var(--red); }
-.plan-pill.super_admin { background: var(--orange-dim); color: var(--orange); }
 .plan-pill.admin { background: var(--cyan-dim); color: var(--cyan); }
 .plan-pill.owner { background: var(--purple-dim); color: var(--purple); border-color: var(--purple-glow); }
 .plan-pill.member { background: var(--surface-3); color: var(--text-2); }
@@ -3075,7 +3073,6 @@ body.light-theme {
 
 /* ── Settings page mobile ── */
 @media(max-width:640px){
-  .admin-settings-form{max-width:100%}
   .conn-test-row{flex-wrap:wrap}
 }
 
@@ -3249,9 +3246,9 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
     </div>
     <!-- Step 1: Connect ERPNext -->
     <div class="ob-panel active" id="obStep1">
-      <div class="ob-title">🔗 Connect your ERPERA</div>
+      <div class="ob-title">🔗 Connect your ERPNext</div>
       <div class="ob-sub">Enter your ERPNext site URL and API credentials. These are encrypted and stored securely.</div>
-      <div class="fg"><label>ERPERA URL</label><input class="fi" id="obUrl" placeholder="https://your-site.erpnext.com" oninput="obConnOk=false" required></div>
+      <div class="fg"><label>ERPNext URL</label><input class="fi" id="obUrl" placeholder="https://your-site.erpnext.com" oninput="obConnOk=false" required></div>
       <div class="fg"><label>API Key</label><input class="fi" id="obApiKey" placeholder="API Key from User Settings" oninput="obConnOk=false" required></div>
       <div class="fg"><label>API Secret</label>
         <div class="pw-wrap">
@@ -3415,16 +3412,16 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
       <button class="l-mobile-link" onclick="closeLandingMenu();openRegister()">✨ Create Account</button>
       <button class="l-mobile-link" onclick="closeLandingMenu();openLogin()">🔑 Sign in</button>
       <button class="l-mobile-link" onclick="closeLandingMenu();toggleTheme()">🌙 Toggle Theme</button>
-      <button class="l-mobile-cta" onclick="closeLandingMenu();openLogin()">🔗 Connect with ERPERA</button>
+      <button class="l-mobile-cta" onclick="closeLandingMenu();openLogin()">🔗 Connect your ERPNext</button>
     </div>
   </div>
 
   <section class="l-hero">
     <div class="l-badge"><span class="l-badge-dot"></span> AI-Powered ERP Assistant</div>
-    <h1>Talk to your <span class="grad">ERPERA</span><br>in plain English</h1>
+    <h1>Talk to your <span class="grad">ERPNext</span><br>in plain English</h1>
     <p>Get instant reports, check balances, create documents — just ask. Three intelligent modes from instant queries to full AI conversations.</p>
     <div class="l-cta-row">
-      <button class="l-cta l-cta-primary ripple-wrap" onclick="addRipple(event);openLogin()">🔗 Connect with ERPERA</button>
+      <button class="l-cta l-cta-primary ripple-wrap" onclick="addRipple(event);openLogin()">🔗 Connect your ERPNext</button>
       <button class="l-cta l-cta-secondary" onclick="document.querySelector('.l-features').scrollIntoView({behavior:'smooth'})">Learn More ↓</button>
     </div>
 
@@ -3432,7 +3429,7 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
     <div class="l-demo">
       <div class="l-demo-bar">
         <div class="l-demo-dot"></div><div class="l-demo-dot"></div><div class="l-demo-dot"></div>
-        <div class="l-demo-url">assist.erpera.io</div>
+        <div class="l-demo-url">your-site.com/assist</div>
       </div>
       <div class="l-demo-body">
         <div class="l-demo-line">
@@ -3481,10 +3478,10 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
   <section class="l-section reveal">
     <div class="l-section-title heading">How It Works</div>
     <div class="l-steps">
-      <div class="l-step"><div class="l-step-num">1</div><h4>Connect</h4><p>Enter your ERPERA URL and API key. Credentials never leave your device.</p></div>
+      <div class="l-step"><div class="l-step-num">1</div><h4>Connect</h4><p>Enter your ERPNext URL and API key. Credentials never leave your device.</p></div>
       <div class="l-step"><div class="l-step-num">2</div><h4>Choose Mode</h4><p>Basic for instant data, Pro for filters & drill-down, Max for full AI power.</p></div>
       <div class="l-step"><div class="l-step-num">3</div><h4>Ask Anything</h4><p>"Show receivables", "Create a quotation", "Compare sales trends"</p></div>
-      <div class="l-step"><div class="l-step-num">4</div><h4>Get Answers</h4><p>KPI cards, data tables, formatted reports — with links back to ERPERA.</p></div>
+      <div class="l-step"><div class="l-step-num">4</div><h4>Get Answers</h4><p>KPI cards, data tables, formatted reports — with links back to ERPNext.</p></div>
     </div>
   </section>
 
@@ -3526,7 +3523,7 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
   </section>
 
   <footer class="l-footer">
-    Built with ❤️ — Your data stays between you and your ERPERA server.
+    Built with ❤️ — Your data stays between you and your ERPNext server.
   </footer>
 </div>
 
@@ -3537,12 +3534,12 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
   <div class="modal">
     <div class="modal-header">
       <div>
-        <h3>🔗 Connect to ERPERA</h3>
+        <h3>🔗 Connect to ERPNext</h3>
         <p class="modal-sub">Enter your API credentials to get started</p>
       </div>
       <button class="modal-close" onclick="closeLogin()">✕</button>
     </div>
-    <div class="fg"><label>ERPERA URL</label><input class="fi" id="lUrl" placeholder="https://your-site.erpera.io"></div>
+    <div class="fg"><label>ERPNext URL</label><input class="fi" id="lUrl" placeholder="https://your-site.erpnext.com"></div>
     <div class="fg"><label>API Key</label><input class="fi" id="lKey" placeholder="Your API Key"></div>
     <div class="fg"><label>API Secret</label><input class="fi" id="lSecret" type="password" placeholder="Your API Secret"></div>
     <input type="hidden" id="llmProvider" value="">
@@ -3555,12 +3552,12 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
         <span style="transition:transform .2s;display:inline-block">▶</span> How to get your API Key
       </summary>
       <div style="margin-top:12px">
-        <div class="guide-step"><div class="gs-num">1</div><div class="gs-body"><strong>Log into ERPERA</strong><p>Open your ERPERA site and sign in.</p></div></div>
+        <div class="guide-step"><div class="gs-num">1</div><div class="gs-body"><strong>Log into ERPNext</strong><p>Open your ERPNext site and sign in.</p></div></div>
         <div class="guide-step"><div class="gs-num">2</div><div class="gs-body"><strong>Go to User Settings</strong><p>Click avatar → Settings, or go to <code>/app/user</code></p></div></div>
         <div class="guide-step"><div class="gs-num">3</div><div class="gs-body"><strong>Scroll to API Access</strong><p>Find the <strong>API Access</strong> section at the bottom.</p></div></div>
         <div class="guide-step"><div class="gs-num">4</div><div class="gs-body"><strong>Click Generate Keys</strong><p>Copy the <strong>API Secret</strong> immediately — shown only once!</p></div></div>
         <div class="guide-step"><div class="gs-num">5</div><div class="gs-body"><strong>Paste above</strong><p>Enter URL, Key, and Secret, then click Connect.</p></div></div>
-        <div class="guide-note">Your keys stay on your device and are sent directly to your ERPERA server.</div>
+        <div class="guide-note">Your keys stay on your device and are sent directly to your ERPNext server.</div>
       </div>
     </details>
   </div>
@@ -3700,7 +3697,7 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
   <div class="modal modal-confirm">
     <div class="confirm-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 12H3"/><path d="m6 8-4 4 4 4"/></svg></div>
     <h3>Confirm Logout</h3>
-    <p>Are you sure you want to disconnect from ERPERA? Your session will be ended and you will be returned to the landing page.</p>
+    <p>Are you sure you want to disconnect from ERPNext? Your session will be ended and you will be returned to the landing page.</p>
     <div class="confirm-actions">
       <button class="btn btn-secondary" onclick="closeLogoutConfirm()">Cancel</button>
       <button class="btn btn-danger" onclick="confirmLogout()">Yes, Logout</button>
@@ -3816,7 +3813,7 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
 <div id="app">
   <nav class="sidebar" id="sidebar-user">
     <div class="s-brand" onclick="go('chat')" title="Home">
-      <span class="s-badge">E</span><span class="s-word">ERPERA</span>
+      <span class="s-badge">A</span><span class="s-word">AI Assist</span>
       <span class="conn-dot" id="connDot" title="Connected"></span>
     </div>
     <button class="nav-btn active" onclick="go('chat')" id="nav-chat"><span class="nb-ic"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 3.5V5Z"/></svg></span>Assistant</button>
@@ -3830,21 +3827,6 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
     <button class="logout-btn" onclick="doLogout()"><span class="nb-ic"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 12H3"/><path d="m6 8-4 4 4 4"/></svg></span>Log out</button>
   </nav>
 
-  <!-- ═══ SUPER ADMIN SIDEBAR (Isolated) ═══ -->
-  <nav class="sidebar" id="sidebar-admin" style="display:none">
-    <div class="s-brand" onclick="go('admin-dash')" title="Admin Panel">
-      <span class="s-badge">A</span><span class="s-word">Admin</span>
-      <span class="conn-dot" style="background:#17c964"></span>
-    </div>
-    <button class="nav-btn active" onclick="go('admin-dash')" id="nad-dash"><span class="nb-ic"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></span>Dashboard</button>
-    <button class="nav-btn" onclick="go('admin-customers')" id="nad-cust"><span class="nb-ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M2.5 19a6.5 6.5 0 0 1 13 0"/><path d="M16 5.5a3 3 0 0 1 0 5.5M22 19a6 6 0 0 0-4-5.7"/></svg></span>Customers</button>
-    <button class="nav-btn" onclick="go('admin-subs')" id="nad-subs"><span class="nb-ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></span>Subscriptions</button>
-    <button class="nav-btn" onclick="go('admin-audit')" id="nad-audit"><span class="nb-ic"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h4"/></svg></span>Audit logs</button>
-    <button class="nav-btn" onclick="go('admin-settings')" id="nad-sett"><span class="nb-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></span>Settings</button>
-    <div class="s-spacer"></div>
-    <button class="nav-btn theme-btn" onclick="toggleTheme()"><span class="nb-ic"><span class="t-icon">🌙</span></span>Theme</button>
-    <button class="logout-btn" onclick="doLogout()"><span class="nb-ic"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 12H3"/><path d="m6 8-4 4 4 4"/></svg></span>Log out</button>
-  </nav>
 
 
   <div class="main">
@@ -3960,158 +3942,6 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
       </div>
     </div>
 
-    <!-- ═══ SUPER ADMIN: DASHBOARD ═══ -->
-    <div class="page" id="pg-admin-dash">
-      <div class="pg-header">
-        <button class="back-btn" onclick="goBack()">←</button>
-        <h2>🛠️ Super Admin Dashboard</h2>
-        <div class="hdr-right">
-          <button class="btn btn-secondary" onclick="loadAdminDash()">🔄 Refresh Stats</button>
-        </div>
-      </div>
-      <div class="scroll-page" style="padding:24px">
-        <div class="admin-grid" id="admin-stats-summary">
-          <div class="admin-card"><div class="ac-label">Total API Cost</div><div class="ac-val" id="stat-total-cost">$0.00</div><div class="ac-sub">Last 30 days</div></div>
-          <div class="admin-card"><div class="ac-label">Active Users</div><div class="ac-val" id="stat-active-users">0</div><div class="ac-sub">Business Admins & Teams</div></div>
-          <div class="admin-card"><div class="ac-label">LLM Requests</div><div class="ac-val" id="stat-total-reqs">0</div><div class="ac-sub">All providers total</div></div>
-        </div>
-        <div class="chart-container"><canvas id="admin-usage-chart"></canvas></div>
-
-        <!-- Platform metrics: real user / team / signup counts -->
-        <div class="admin-grid" id="admin-platform-summary" style="margin-top:24px">
-          <div class="admin-card"><div class="ac-label">Total Users</div><div class="ac-val" id="pstat-total-users">0</div><div class="ac-sub">All registered accounts</div></div>
-          <div class="admin-card"><div class="ac-label">Paid</div><div class="ac-val" id="pstat-paid">0</div><div class="ac-sub">Active subscriptions</div></div>
-          <div class="admin-card"><div class="ac-label">On Trial</div><div class="ac-val" id="pstat-trial">0</div><div class="ac-sub">In trial window</div></div>
-          <div class="admin-card"><div class="ac-label">Teams</div><div class="ac-val" id="pstat-teams">0</div><div class="ac-sub">Companies onboarded</div></div>
-          <div class="admin-card"><div class="ac-label">New (30d)</div><div class="ac-val" id="pstat-new30">0</div><div class="ac-sub" id="pstat-new7">0 in last 7d</div></div>
-        </div>
-        <div class="chart-container" style="margin-top:16px"><canvas id="admin-signups-chart"></canvas></div>
-
-        <div class="admin-table-wrap" style="margin-top:24px">
-          <h3 style="margin:0 0 12px;font-size:14px;color:var(--text-2)">🧑‍💼 Recent Users</h3>
-          <table class="admin-table">
-            <thead><tr><th>Name / Email</th><th>Role</th><th>Plan</th><th>Status</th><th>Joined</th></tr></thead>
-            <tbody id="admin-users-body"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- ═══ SUPER ADMIN: CUSTOMERS ═══ -->
-    <div class="page" id="pg-admin-customers">
-      <div class="pg-header">
-        <button class="back-btn" onclick="goBack()">←</button>
-        <h2>👥 Business Customers</h2>
-        <div class="hdr-right">
-          <button class="btn btn-primary" onclick="openCreateCompanyModal()" style="font-size:12px;padding:6px 14px">＋ Create Customer</button>
-        </div>
-      </div>
-      <div class="scroll-page" style="padding:24px">
-        <div class="admin-table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr><th>Admin / Company</th><th>Plan</th><th>Team Members</th><th>Action</th></tr>
-            </thead>
-            <tbody id="admin-customers-body"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- ═══ SUPER ADMIN: SUBSCRIPTIONS ═══ -->
-    <div class="page" id="pg-admin-subs">
-      <div class="pg-header"><button class="back-btn" onclick="goBack()">←</button><h2>💳 Subscription History</h2></div>
-      <div class="scroll-page" style="padding:24px">
-        <div class="admin-table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr><th>Date</th><th>Customer</th><th>Plan</th><th>Amount</th><th>Status</th><th>Validity</th></tr>
-            </thead>
-            <tbody id="admin-subs-body"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- ═══ SUPER ADMIN: SETTINGS ═══ -->
-    <div class="page" id="pg-admin-settings">
-      <div class="pg-header"><button class="back-btn" onclick="goBack()">←</button><h2>⚙️ Global System Settings</h2></div>
-      <div class="scroll-page" style="padding:24px">
-        <div class="admin-settings-form">
-          <div class="as-group"><span class="as-label">Super Admin Email (from .env)</span><div class="as-readonly" id="as-email">...</div></div>
-          <div class="as-group"><span class="as-label">Default LLM API Keys (Stored Encrypted)</span><p style="font-size:11px;color:var(--text-4)">These keys are used globally if a business admin has not provided their own.</p></div>
-          <div class="as-group"><label class="as-label">Anthropic API Key</label><input type="password" class="as-input" id="ask-anthropic" placeholder="sk-ant-..."></div>
-          <div class="as-group"><label class="as-label">OpenAI API Key</label><input type="password" class="as-input" id="ask-openai" placeholder="sk-..."></div>
-          <div class="as-group"><label class="as-label">Gemini API Key</label><input type="password" class="as-input" id="ask-gemini" placeholder="..."></div>
-          <div class="as-group"><label class="as-label">Mistral API Key</label><input type="password" class="as-input" id="ask-mistral" placeholder="..."></div>
-          <div class="as-group"><label class="as-label">Qwen API Key</label><input type="password" class="as-input" id="ask-qwen-key" placeholder="sk-..."></div>
-          <div class="as-group"><label class="as-label">Qwen Base URL (Optional)</label><input type="text" class="as-input" id="ask-qwen-url" placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1"></div>
-          <button class="btn btn-primary" onclick="saveAdminSettings()" id="as-save-btn">Save Global Settings</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ─── Create Company Modal (Super Admin Only) ─── -->
-    <div class="modal-bg" id="createCompanyModal">
-      <div class="modal" style="max-width:440px">
-        <div class="modal-header">
-          <div>
-            <h3>🏢 Provision New Company</h3>
-            <p class="modal-sub">Create a new business admin account and team.</p>
-          </div>
-          <button class="modal-close" onclick="closeCreateCompanyModal()">✕</button>
-        </div>
-        <div class="modal-body" style="padding-top:10px">
-          <div class="fg">
-            <label>Full Name</label>
-            <input class="fi" id="cc-name" type="text" placeholder="John Doe">
-          </div>
-          <div class="fg">
-            <label>Email Address</label>
-            <input class="fi" id="cc-email" type="email" placeholder="admin@company.com">
-          </div>
-          <div class="fg">
-            <label>Password</label>
-            <div class="pw-wrap">
-              <input class="fi pw-input" id="cc-password" type="password" placeholder="••••••••">
-              <button class="pw-toggle" type="button" onclick="togglePassword(this)">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-              </button>
-            </div>
-          </div>
-          <div class="fg">
-            <label>Company Name</label>
-            <input class="fi" id="cc-company" type="text" placeholder="Acme Corp">
-          </div>
-          
-          <div id="cc-result" style="margin-top:10px; font-size:13px"></div>
-          
-          <div class="btn-row" style="margin-top:24px">
-            <button class="btn btn-secondary" onclick="closeCreateCompanyModal()" style="flex:1">Cancel</button>
-            <button class="btn btn-primary" id="cc-submit-btn" onclick="submitCreateCompany()" style="flex:2">Create Company →</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ═══ SUPER ADMIN: Audit Logs ═══ -->
-    <div class="page" id="pg-admin-audit">
-      <div class="pg-header"><button class="back-btn" onclick="goBack()">←</button><h2>📋 Audit Logs</h2><button class="ph-btn primary" onclick="loadAdminAuditLogs()">🔄 Refresh</button></div>
-      <div class="pg-scroll" style="padding:20px">
-        <div class="dash-welcome" style="margin-bottom:24px"><div>Monitor system-wide activity, user logins, and critical changes.</div></div>
-        <div class="sett-card">
-          <div class="dt-wrap">
-            <table class="dt" id="audit-table">
-              <thead>
-                <tr><th>Timestamp</th><th>User</th><th>Action</th><th>Category</th><th>Details</th><th>IP</th></tr>
-              </thead>
-              <tbody id="audit-logs-body"><tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-4)">Loading logs...</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- ═══ DASHBOARD ═══ -->
     <div class="page" id="pg-dash">
       <div class="pg-header">
@@ -4143,7 +3973,7 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
       <div class="scroll-page">
         <div class="sett-card" id="settConnCard">
           <h3>Connection</h3>
-          <div class="fg"><label>ERPERA URL</label><input class="fi" id="cfgUrl" placeholder="https://your-site.erpera.io"></div>
+          <div class="fg"><label>ERPNext URL</label><input class="fi" id="cfgUrl" placeholder="https://your-site.erpnext.com"></div>
           <div class="fg"><label>API Key</label><input class="fi" id="cfgKey" placeholder="API Key"></div>
           <div class="fg"><label>API Secret</label><input class="fi" id="cfgSecret" type="password" placeholder="API Secret"></div>
           <div id="connResult"></div>
@@ -4160,12 +3990,12 @@ html.light{--accent:#0070f3;--accent-light:#0070f3;--accent-dim:#e8f1ff;--accent
         </div>
         <div class="sett-card">
           <h3>API Key Guide</h3>
-          <div class="guide-step"><div class="gs-num">1</div><div class="gs-body"><strong>Log into ERPERA</strong><p>Open your site and sign in.</p></div></div>
+          <div class="guide-step"><div class="gs-num">1</div><div class="gs-body"><strong>Log into ERPNext</strong><p>Open your site and sign in.</p></div></div>
           <div class="guide-step"><div class="gs-num">2</div><div class="gs-body"><strong>User Settings</strong><p>Avatar → Settings, or <code>/app/user</code></p></div></div>
           <div class="guide-step"><div class="gs-num">3</div><div class="gs-body"><strong>API Access section</strong><p>Scroll to bottom of your User page.</p></div></div>
           <div class="guide-step"><div class="gs-num">4</div><div class="gs-body"><strong>Generate Keys</strong><p>Copy the Secret immediately — shown only once!</p></div></div>
           <div class="guide-step"><div class="gs-num">5</div><div class="gs-body"><strong>Paste above</strong><p>Enter URL + Key + Secret, then Save.</p></div></div>
-          <div class="guide-note">Keys stay on your device. Sent only to your ERPERA server.</div>
+          <div class="guide-note">Keys stay on your device. Sent only to your ERPNext server.</div>
         </div>
         <div class="sett-card">
           <h3>About</h3>
@@ -4391,7 +4221,7 @@ let lastFilterQueryId=null;
 
 /* ═══════════════════════════════════════════════════════════
    PRO FILTER ENGINE — Interactive filter bar for Basic/Pro results
-   Zero LLM cost — all filtering via ERPERA API
+   Zero LLM cost — all filtering via the ERPNext API
    ═══════════════════════════════════════════════════════════ */
 
 /** Map filter field names → filterOptionsCache keys */
@@ -4403,7 +4233,7 @@ const FIELD_OPTION_MAP={
   designation:'designation'
 };
 
-/** Batch-load select options from ERPERA on first filter interaction */
+/** Batch-load select options from ERPNext on first filter interaction */
 async function loadFilterOptionsBatch(){
   if(filterOptionsBatchLoaded)return;
   try{
@@ -5165,7 +4995,6 @@ function showApp(){
   updateBillingBanners();
 
   const userSidebar = document.getElementById('sidebar-user');
-  const adminSidebar = document.getElementById('sidebar-admin');
 
   // Ensure dashUser is set if loggedUser exists
   if (loggedUser) {
@@ -5173,12 +5002,8 @@ function showApp(){
     if (dashEl) dashEl.textContent = loggedUser;
   }
 
-  if (appUser && appUser.role === 'super_admin') {
-    if(userSidebar) userSidebar.style.display = 'none';
-    if(adminSidebar) adminSidebar.style.display = 'flex';
-  } else {
+  {
     if(userSidebar) userSidebar.style.display = 'flex';
-    if(adminSidebar) adminSidebar.style.display = 'none';
     
     // Explicitly handle Team button for Business Admins
     const teamBtn = document.getElementById('nav-team');
@@ -5194,7 +5019,6 @@ function showApp(){
 function showLanding(){
   document.getElementById('app').classList.remove('active');
   document.getElementById('landing').classList.remove('hidden');
-  document.getElementById('sidebar-admin').style.display = 'none';
   // Re-init scroll reveal for landing sections
   requestAnimationFrame(initScrollReveal);
 }
@@ -5481,22 +5305,18 @@ function go(page){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   next.classList.add('active');
 
-  // Highlight Nav Buttons (Isolated logic)
-  const isSuper = appUser && appUser.role === 'super_admin';
-  const navPrefix = isSuper ? 'nad-' : 'nav-';
-
-  document.querySelectorAll('.nav-btn, [id^="nad-"]').forEach(b=>b.classList.remove('active'));
+  // Highlight Nav Buttons
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   const pageMap = {
     'dash':'dash', 'chat':'chat', 'profile':'profile', 'settings':'settings', 'team':'team', 'billing':'billing',
-    'admin-dash':'dash', 'admin-customers':'cust', 'admin-subs':'subs', 'admin-audit':'audit', 'admin-settings':'sett',
   };
-  const btnId = navPrefix + (pageMap[page] || page);
+  const btnId = 'nav-' + (pageMap[page] || page);
   const nb = document.getElementById(btnId); if(nb) nb.classList.add('active');
 
   // Sync bottom navigation bar active state
   document.querySelectorAll('.bnav-btn').forEach(b=>b.classList.remove('active'));
   const bnavMap={'dash':'dash','chat':'chat','profile':'profile','settings':'settings'};
-  const bnavKey=bnavMap[page]||bnavMap[page.replace('admin-','')];
+  const bnavKey=bnavMap[page];
   if(bnavKey){const bb=document.getElementById('bnav-'+bnavKey);if(bb)bb.classList.add('active');}
 
   // Persist page in URL hash so refresh restores it
@@ -5508,13 +5328,6 @@ function go(page){
   if(page==='settings') fillSettings();
   if(page==='team') loadTeam();
   if(page==='billing') loadBilling();
-
-  // Super Admin Data Loading
-  if(page==='admin-dash') loadAdminDash();
-  if(page==='admin-customers') loadAdminCustomers();
-  if(page==='admin-subs') loadAdminSubs();
-  if(page==='admin-settings') loadAdminSettings();
-  if(page==='admin-audit') loadAdminAuditLogs();
 }
 function goBack(){if(prevPage)go(prevPage);else go('chat')}
 
@@ -6424,8 +6237,8 @@ async function cwSubmit(){
 function cwShowSuccess(r){
   const a=document.getElementById('chatArea');
   const task=cwActiveTask;
-  const host=(r.link||'').match(/https?:\/\/([^\/]+)/)?.[1]||'ERPERA';
-  const brand=host.includes('erpera')?'ERPERA':host.includes('frappe.cloud')?'Frappe Cloud':'ERPERA';
+  const host=(r.link||'').match(/https?:\/\/([^\/]+)/)?.[1]||'ERPNext';
+  const brand=host.includes('frappe.cloud')?'Frappe Cloud':'ERPNext';
   let h='<div class="cw-result">';
   h+=`<div class="cw-result-icon">✅</div>`;
   h+=`<h3>${task?task.label:r.doctype} Created!</h3>`;
@@ -6885,7 +6698,7 @@ function renderBot(d){
     h+=`<button class="exp-btn pdf" onclick="exportPDF('${eid}')"><span>📄</span> PDF</button>`;
     h+=`</div>`;
   }
-  const lnk=d.link||d.result?.link;if(lnk){const host=lnk.match(/https?:\/\/([^\/]+)/)?.[1]||'ERPERA';const brand=host.includes('erpera')?'ERPERA':host.includes('frappe.cloud')?'Frappe Cloud':'ERPERA';const tc=d.result?.total_count||d.total_count||0;const countNote=tc>20?` (${tc.toLocaleString('en-IN')} records)`:'';h+=`<a class="erp-lnk" href="${esc(lnk)}" target="_blank">See in ${brand}${countNote} →</a>`}
+  const lnk=d.link||d.result?.link;if(lnk){const host=lnk.match(/https?:\/\/([^\/]+)/)?.[1]||'ERPNext';const brand=host.includes('frappe.cloud')?'Frappe Cloud':'ERPNext';const tc=d.result?.total_count||d.total_count||0;const countNote=tc>20?` (${tc.toLocaleString('en-IN')} records)`:'';h+=`<a class="erp-lnk" href="${esc(lnk)}" target="_blank">See in ${brand}${countNote} →</a>`}
   const sugs=d.suggestions;
   const imp=d.improvement;
   if((sugs?.length) || imp){
@@ -6938,8 +6751,8 @@ function friendlyError(raw){
   if(m.includes('not permitted')||m.includes('417'))return '🔒 Some fields in this query aren\'t accessible with your current permissions. Try a simpler version of this question.';
   if(m.includes('report name'))return '📊 This type of report isn\'t available in Pro mode. Try rephrasing, e.g. "Show me sales invoices this month" instead.';
   if(m.includes('document name'))return '📋 I need a specific document name to look that up. Try "Show my latest sales order" instead.';
-  if(m.includes('500')||m.includes('internal'))return '⚙️ The ERPERA server encountered an error. This usually means the query was too complex. Try a simpler question.';
-  if(m.includes('timeout')||m.includes('econnrefused'))return '🔌 Can\'t reach your ERPERA server. Please check your connection and try again.';
+  if(m.includes('500')||m.includes('internal'))return '⚙️ The ERPNext server encountered an error. This usually means the query was too complex. Try a simpler question.';
+  if(m.includes('timeout')||m.includes('econnrefused'))return '🔌 Can\'t reach your ERPNext server. Please check your connection and try again.';
   if(m.includes('authentication')||m.includes('403')||m.includes('401'))return '🔐 Authentication failed. Please check your API credentials in settings.';
   return `⚠️ ${raw}`;
 }
@@ -6976,7 +6789,7 @@ function setDashTrendDays(d,btn){
 async function loadDashTrends(){
   const wrap=document.getElementById('dashTrendsBody');
   if(!wrap)return;
-  if(!hasCreds()){wrap.innerHTML='<div class="ud-empty">Connect ERPERA to see business trends.</div>';return;}
+  if(!hasCreds()){wrap.innerHTML='<div class="ud-empty">Connect ERPNext to see business trends.</div>';return;}
   wrap.innerHTML='<div class="dash-card"><div class="skel-row w40"></div><div class="skel-row w80" style="height:160px;margin-top:10px"></div></div>';
   try{
     const r=await apiCall('/api/dashboard-trends',{...creds(),company:selectedCompany||undefined,days:dashTrendDays});
@@ -7232,7 +7045,7 @@ function fillSettings() {
           <div style="font-size:12px;color:var(--text-3)">Your ERPNext connection is managed by your Business Admin. You share the same data connection as your team.</div>
           <div style="font-size:12px;color:var(--text-4);margin-top:8px">To use your own ERPNext instance, please register with a different email as a new Business Admin.</div>
         </div>
-        <div class="prof-row"><span class="pr-label">ERPERA URL</span><span class="pr-val">${esc(c.base_url||'—')}</span></div>
+        <div class="prof-row"><span class="pr-label">ERPNext URL</span><span class="pr-val">${esc(c.base_url||'—')}</span></div>
         <div class="prof-row"><span class="pr-label">Status</span><span class="pr-val" style="color:var(--green)">Connected</span></div>
         <div class="btn-row"><button class="btn btn-danger" onclick="doLogout()">Logout</button></div>`;
     }
@@ -7240,7 +7053,7 @@ function fillSettings() {
     // Admin or standalone user: show editable connection fields
     if (connCard) {
       connCard.innerHTML = `<h3>Connection</h3>
-        <div class="fg"><label>ERPERA URL</label><input class="fi" id="cfgUrl" placeholder="https://your-site.erpera.io"></div>
+        <div class="fg"><label>ERPNext URL</label><input class="fi" id="cfgUrl" placeholder="https://your-site.erpnext.com"></div>
         <div class="fg"><label>API Key</label><input class="fi" id="cfgKey" placeholder="API Key"></div>
         <div class="fg"><label>API Secret</label>
           <div class="pw-wrap">
@@ -7345,13 +7158,8 @@ async function doResetPassword(){
       history.replaceState({},'','/');
       appUser=d.user;
       document.getElementById('pg-auth').classList.add('hidden');
-      const isS = d.user.role === 'super_admin';
       showApp();
-      if(isS) {
-        go('admin-dash');
-      } else {
-        buildPanel(); showWelcome(); go('chat'); loadCompanies(); loadAlerts(); checkNPS();
-      }
+      buildPanel(); showWelcome(); go('chat'); loadCompanies(); loadAlerts(); checkNPS();
     }else{errEl.textContent=d.error||'Reset failed';errEl.classList.add('show');}
   }catch(e){errEl.textContent='Error: '+e.message;errEl.classList.add('show');}
   btn.disabled=false;btn.textContent='Update Password →';
@@ -7555,7 +7363,7 @@ async function loadProfile(){
     const fetchPromises = [
       hasCreds() ? apiCall('/api/profile', creds()).catch(e => ({ success: false, error: e.message })) : Promise.resolve(null),
       fetch('/api/usage', {credentials:'include'}).then(r=>r.json()).catch(()=>null),
-      (au.role === 'admin' || au.role === 'super_admin') ? apiCall('/api/team/members').catch(()=>null) : Promise.resolve(null)
+      (au.role === 'admin') ? apiCall('/api/team/members').catch(()=>null) : Promise.resolve(null)
     ];
     
     const [erpRes, usageRes, teamRes] = await Promise.all(fetchPromises);
@@ -7564,7 +7372,7 @@ async function loadProfile(){
     
     // 1 & 2: Unified Profile & Subscription Hub
     const initials = (au.full_name||au.email||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
-    const isAdmin = au.role === 'admin' || au.role === 'super_admin';
+    const isAdmin = au.role === 'admin';
     const p = au.plan || 'free';
     const s = au.subscription_status || 'inactive';
     const isPaid = p !== 'free';
@@ -7610,7 +7418,7 @@ async function loadProfile(){
     html += `</div></div>`;
 
     // 3. Team & Security Hub
-    if(au.role === 'admin' || au.role === 'super_admin'){
+    if(au.role === 'admin'){
       let teamPreview = '';
       if(teamRes && teamRes.success && teamRes.members && teamRes.members.length > 0){
         // Exclude self and take last 5
@@ -7912,13 +7720,8 @@ async function doAppLogin(){
       if(!d.user.onboarding_complete){
         obGoStep(1);document.getElementById('pg-onboard').classList.remove('hidden');return;
       }
-      const isS = d.user.role === 'super_admin';
       showApp();
-      if(isS) {
-        go('admin-dash');
-      } else {
-        buildPanel(); showWelcome(); go('chat'); loadCompanies(); loadAlerts(); checkNPS();
-      }
+      buildPanel(); showWelcome(); go('chat'); loadCompanies(); loadAlerts(); checkNPS();
     }else{
       // Login no longer reveals whether an account exists (no enumeration) — show the
       // generic error; the Register tab stays available for new users to click.
@@ -7949,13 +7752,8 @@ async function doAppRegister(){
         localStorage.setItem('erp_creds',JSON.stringify({ base_url:d.connection.base_url })); // base_url only — secrets stay server-side
       }
       if(d.user.onboarding_complete){
-        const isS = d.user.role === 'super_admin';
       showApp();
-      if(isS) {
-        go('admin-dash');
-      } else {
-        buildPanel(); showWelcome(); go('chat'); loadCompanies(); loadAlerts(); checkNPS();
-      }
+      buildPanel(); showWelcome(); go('chat'); loadCompanies(); loadAlerts(); checkNPS();
       } else {
         obGoStep(1);document.getElementById('pg-onboard').classList.remove('hidden');
       }
@@ -7981,7 +7779,7 @@ function obExit() {
 async function obGoStep(n){
   // Navigation Guard: Must test connection successfully before moving to Step 2+
   if (n > 1 && !obConnOk) {
-    toast('Please test your ERPERA connection successfully before proceeding.', 'warning');
+    toast('Please test your ERPNext connection successfully before proceeding.', 'warning');
     return;
   }
 
@@ -8110,13 +7908,8 @@ async function obFinish(){
   if(btn){btn.disabled=false;btn.textContent="🎉 Let's Go!";}
   localStorage.setItem('erp_onboarding_done','1');
   document.getElementById('pg-onboard').classList.add('hidden');
-  const isS = appUser && appUser.role === 'super_admin';
   showApp();
-  if(isS) {
-    go('admin-dash');
-  } else {
-    buildPanel(); showWelcome(); go('chat'); loadCompanies(); loadAlerts(); checkNPS();
-  }
+  buildPanel(); showWelcome(); go('chat'); loadCompanies(); loadAlerts(); checkNPS();
 }
 
 /* ═══ MAX MODE SESSIONS ═══ */
@@ -8396,7 +8189,7 @@ async function handlePendingJoin(){
   
   // If the user was already auto-linked during login/registration, skip the redundant call
   if(appUser.team_id) {
-    console.log('[ERPERA] User already linked to team, skipping join call.');
+    console.log('[AI Assist] User already linked to team, skipping join call.');
     return;
   }
 
@@ -8590,12 +8383,11 @@ function fillVoiceSettings(){
   // Instant identification via non-HttpOnly cookie
   const storedRole = getCookie('user_role');
   if (storedRole) {
-    console.log('[ERPERA] Instant role identification:', storedRole);
+    console.log('[AI Assist] Instant role identification:', storedRole);
     // Temporary appUser object to allow showApp() to work immediately
     appUser = { role: storedRole, plan: '...' }; 
     showApp();
-    if (storedRole === 'super_admin') go('admin-dash');
-    else go('chat');
+    go('chat');
   }
 
   // Try JWT session first, then fall back to legacy creds
@@ -8627,32 +8419,24 @@ function fillVoiceSettings(){
           history.replaceState({}, '', '/' + (window.location.hash || '#chat'));
         }
 
-        if(!d.user.onboarding_complete && d.user.role !== 'super_admin'){
+        if(!d.user.onboarding_complete){
            // Connecting an ERPNext site is MANDATORY — no skipping into the app.
            obGoStep(1);
            document.getElementById('pg-onboard').classList.remove('hidden');
            return;
         }
         
-        const isSuper = d.user.role === 'super_admin';
         const _h = location.hash.slice(1);
-        const _vp = isSuper 
-          ? ['admin-dash', 'admin-customers', 'admin-subs', 'admin-settings']
-          : ['chat', 'profile', 'settings', 'team', 'billing'];
-          
-        const targetPage = _vp.includes(_h) ? _h : (isSuper ? 'admin-dash' : 'chat');
-        
+        const _vp = ['chat', 'profile', 'settings', 'team', 'billing'];
+        const targetPage = _vp.includes(_h) ? _h : 'chat';
+
         showApp();
-        if(!isSuper) {
-          buildPanel(); showWelcome();
-        }
+        buildPanel(); showWelcome();
         go(targetPage);
-        if(!isSuper) {
-          loadCompanies(); loadAlerts(); checkNPS();
-          if(targetPage==='chat'){
-            const activeSess=localStorage.getItem('erp_active_session');
-            if(activeSess) selectSession(parseInt(activeSess));
-          }
+        loadCompanies(); loadAlerts(); checkNPS();
+        if(targetPage==='chat'){
+          const activeSess=localStorage.getItem('erp_active_session');
+          if(activeSess) selectSession(parseInt(activeSess));
         }
         handlePendingJoin();
       } else {
@@ -8667,388 +8451,6 @@ function fillVoiceSettings(){
     });
 })();
 
-/* ════════════════════════════════════════════════════════════════
-   ════ SUPER ADMIN FRONTEND LOGIC ════
-   ════════════════════════════════════════════════════════════════ */
-
-let adminUsageChart = null;
-
-async function loadAdminDash() {
-  loadPlatformStats();   // real user / team / signup metrics (independent of cost stats)
-  loadAdminUsers();      // recent users table
-  try {
-    const res = await apiCall('/api/admin/dashboard-stats');
-    if (!res.success) throw new Error(res.error);
-    
-    const usage = res.usage || [];
-    // Summary Stats
-    const totalCost = usage.reduce((acc, r) => acc + (r.cost || 0), 0);
-    const totalReqs = usage.reduce((acc, r) => acc + ((r.input_tokens || 0) + (r.output_tokens || 0)), 0);
-    const uniqueAdmins = [...new Set(usage.map(u => u.business_admin))].filter(Boolean).length;
-    
-    document.getElementById('stat-total-cost').textContent = '$' + totalCost.toFixed(2);
-    document.getElementById('stat-total-reqs').textContent = (totalReqs / 1000).toFixed(1) + 'k';
-    document.getElementById('stat-active-users').textContent = uniqueAdmins;
-    
-    renderAdminChart(usage);
-  } catch (err) {
-    console.error('Admin Dash Load Failed:', err);
-  }
-}
-
-let adminSignupsChart = null;
-async function loadPlatformStats() {
-  try {
-    const res = await apiCall('/api/admin/platform-stats');
-    if (!res || !res.success) return;
-    const s = res.stats || {};
-    const st = s.by_status || {};
-    const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    setT('pstat-total-users', s.total_users || 0);
-    setT('pstat-paid', st.active || 0);
-    setT('pstat-trial', st.trial || 0);
-    setT('pstat-teams', s.total_teams || 0);
-    setT('pstat-new30', s.new_users_30d || 0);
-    setT('pstat-new7', (s.new_users_7d || 0) + ' in last 7d');
-    renderSignupsChart(s.signups_daily || []);
-  } catch (e) { console.error('Platform stats load failed:', e); }
-}
-async function loadAdminUsers() {
-  try {
-    const res = await apiCall('/api/admin/users-list?limit=200');
-    const body = document.getElementById('admin-users-body');
-    if (!body || !res || !res.success) return;
-    const rows = res.users || [];
-    body.innerHTML = rows.length ? rows.map(u => `<tr>
-      <td>${esc(u.full_name || '—')}<br><span style="font-size:11px;color:var(--text-4)">${esc(u.email || '')}</span></td>
-      <td>${esc(u.role || '')}</td>
-      <td>${esc(u.plan || '')}</td>
-      <td>${esc(u.subscription_status || '')}</td>
-      <td>${u.created_at ? esc(String(u.created_at).slice(0, 10)) : '—'}</td>
-    </tr>`).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--text-4)">No users yet</td></tr>';
-  } catch (e) { console.error('Users list load failed:', e); }
-}
-function renderSignupsChart(series) {
-  const canvas = document.getElementById('admin-signups-chart');
-  if (!canvas || typeof Chart === 'undefined') return;
-  const ctx = canvas.getContext('2d');
-  if (adminSignupsChart) adminSignupsChart.destroy();
-  adminSignupsChart = new Chart(ctx, {
-    type: 'bar',
-    data: { labels: series.map(p => p.day), datasets: [{ label: 'New signups', data: series.map(p => p.count), backgroundColor: '#7c69ff', borderRadius: 4 }] },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { labels: { color: '#a0a6c4', font: { family: 'Inter' } } } },
-      scales: {
-        y: { beginAtZero: true, ticks: { color: '#6e7599', precision: 0 }, grid: { color: 'rgba(255,255,255,0.05)' } },
-        x: { ticks: { color: '#6e7599' }, grid: { display: false } }
-      }
-    }
-  });
-}
-function renderAdminChart(data) {
-  const canvas = document.getElementById('admin-usage-chart');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  if (adminUsageChart) adminUsageChart.destroy();
-
-  // Group by date
-  const dates = [...new Set(data.map(d => d.date))].sort();
-  const datasets = [];
-  const providers = [...new Set(data.map(d => d.provider))];
-  
-  const colors = {
-    anthropic: '#7c69ff', openai: '#10b981', gemini: '#3d8bfd', mistral: '#ffb057', qwen: '#00d4ff'
-  };
-
-  providers.forEach(p => {
-    datasets.push({
-      label: p.charAt(0).toUpperCase() + p.slice(1),
-      data: dates.map(date => {
-        const entries = data.filter(d => d.date === date && d.provider === p);
-        return entries.reduce((acc, curr) => acc + (curr.cost || 0), 0);
-      }),
-      borderColor: colors[p.toLowerCase()] || '#6e7599',
-      backgroundColor: (colors[p.toLowerCase()] || '#6e7599') + '22',
-      fill: true,
-      tension: 0.4
-    });
-  });
-
-  adminUsageChart = new Chart(ctx, {
-    type: 'line',
-    data: { labels: dates, datasets },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: {
-        legend: { position: 'top', labels: { color: '#a0a6c4', font: { family: 'Inter' } } }
-      },
-      scales: {
-        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#6e7599', callback: (v) => '$' + v } },
-        x: { grid: { display: false }, ticks: { color: '#6e7599' } }
-      }
-    }
-  });
-}
-
-async function loadAdminCustomers() {
-  const body = document.getElementById('admin-customers-body');
-  if (!body) return;
-  body.innerHTML = '<tr><td colspan="4" style="text-align:center"><div class="spinner"></div> Loading...</td></tr>';
-  try {
-    const res = await apiCall('/api/admin/customers-list');
-    if (!res.success) throw new Error(res.error);
-    body.innerHTML = res.admins.map(a => `
-      <tr>
-        <td>
-          <div style="font-weight:700;color:var(--text-0)">${esc(a.name || 'Admin')}</div>
-          <div style="font-size:11px;color:var(--text-4)">${esc(a.email)} • ${esc(a.company_name || 'N/A')}</div>
-        </td>
-        <td><span class="plan-pill ${a.plan}">${a.plan.toUpperCase()}</span></td>
-        <td>${a.team_members_count} Members</td>
-        <td>
-          <button class="btn btn-secondary" style="font-size:11px;padding:4px 10px" onclick="toggleAdminTeam(${a.admin_id})">View Team</button>
-          <button class="btn btn-danger-dim" style="font-size:11px;padding:4px 8px;margin-left:8px" onclick="deleteCustomer(${a.admin_id}, '${esc(a.name || 'Admin')}')" title="Delete Customer">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-          </button>
-        </td>
-      </tr>
-      <tr class="drilldown-row" id="team-row-${a.admin_id}">
-        <td colspan="4">
-          <div class="drilldown-content" id="team-content-${a.admin_id}"></div>
-        </td>
-      </tr>
-    `).join('');
-    if (!res.admins.length) body.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:40px;color:var(--text-4)">No business admins found.</td></tr>';
-  } catch (err) {
-    body.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--red)">Failed to load customers: ${esc(err.message)}</td></tr>`;
-  }
-}
-
-function deleteCustomer(id, name) {
-  const html = `
-    <div style="font-size:13px; line-height:1.4">
-      <div style="font-weight:600; margin-bottom:4px; color:#fff">⚠️ Delete Customer?</div>
-      <div style="margin-bottom:8px; color:rgba(255,255,255,0.8)">Permanently remove <b>${esc(name)}</b> and all their team data?</div>
-      <div style="display:flex; gap:6px">
-        <button class="btn btn-danger" style="font-size:10px; padding:3px 10px; min-height:0; border-radius:4px" onclick="executeDeleteCustomer(${id}, this)">Permenently Delete</button>
-        <button class="btn btn-secondary" style="font-size:10px; padding:3px 10px; min-height:0; border-radius:4px; background:rgba(255,255,255,0.1); color:#fff; border-color:rgba(255,255,255,0.2)" onclick="this.closest('.premium-toast').remove()">Cancel</button>
-      </div>
-    </div>
-  `;
-  toast(html, 'warning', true, 10000);
-}
-
-async function executeDeleteCustomer(id, btn) {
-  const toastEl = btn.closest('.premium-toast');
-  const oldText = btn.textContent;
-  try {
-    btn.disabled = true;
-    btn.textContent = 'Deleting...';
-    
-    const res = await apiCall('/api/admin/delete-user', { user_id: id }, 'POST');
-    if (res.success) {
-      if (toastEl) toastEl.remove();
-      toast('Customer deleted successfully.', 'success');
-      loadAdminCustomers();
-    } else {
-      throw new Error(res.error || 'Failed to delete customer');
-    }
-  } catch (err) {
-    toast(err.message, 'error');
-    btn.disabled = false;
-    btn.textContent = oldText;
-  }
-}
-
-async function toggleAdminTeam(adminId) {
-  const row = document.getElementById(`team-row-${adminId}`);
-  const content = document.getElementById(`team-content-${adminId}`);
-  if (!row || !content) return;
-  const isVisible = row.style.display === 'table-row';
-  
-  if (isVisible) {
-    row.style.display = 'none';
-  } else {
-    document.querySelectorAll('.drilldown-row').forEach(r => r.style.display = 'none');
-    row.style.display = 'table-row';
-    content.innerHTML = '<div style="padding:10px;text-align:center"><div class="spinner"></div> Loading team members...</div>';
-    try {
-      const res = await apiCall(`/api/admin/team-drilldown/${adminId}`);
-      if (!res.members.length) {
-        content.innerHTML = '<div style="color:var(--text-4);padding:10px">No team members yet.</div>';
-      } else {
-        content.innerHTML = res.members.map(m => `
-          <div class="dd-member">
-            <div style="font-weight:600;flex:1">${esc(m.name)}</div>
-            <div style="font-size:12px;color:var(--text-4);flex:2">${esc(m.email)}</div>
-            <div class="plan-pill ${m.role}" style="font-size:10px;margin-left:auto">${m.role.toUpperCase()}</div>
-          </div>
-        `).join('');
-      }
-    } catch (e) {
-      content.innerHTML = '<div style="color:var(--red);padding:10px">Failed to load team.</div>';
-    }
-  }
-}
-
-async function loadAdminSubs() {
-  const body = document.getElementById('admin-subs-body');
-  if (!body) return;
-  body.innerHTML = '<tr><td colspan="6" style="text-align:center"><div class="spinner"></div> Loading...</td></tr>';
-  try {
-    const res = await apiCall('/api/admin/subscription-log');
-    if (!res.success) throw new Error(res.error);
-    body.innerHTML = res.history.map(s => `
-      <tr>
-        <td>${new Date(s.created_at).toLocaleDateString()}</td>
-        <td>
-          <div style="font-weight:600">${esc(s.admin_email)}</div>
-          <div style="font-size:10px;color:var(--text-4)">${esc(s.business_name || 'N/A')}</div>
-        </td>
-        <td><span class="plan-pill ${s.plan}">${s.plan.toUpperCase()}</span></td>
-        <td>${s.currency} ${s.amount}</td>
-        <td><span class="plan-pill ${s.status}">${s.status.toUpperCase()}</span></td>
-        <td>${s.validity_end ? new Date(s.validity_end).toLocaleDateString() : 'Forever'}</td>
-      </tr>
-    `).join('');
-    if (!res.history.length) body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-4)">No history records found.</td></tr>';
-  } catch (err) {
-    body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--red)">Failed to load history</td></tr>`;
-  }
-}
-
-
-async function loadAdminSettings() {
-  document.getElementById('as-email').textContent = appUser.email;
-  try {
-    const res = await apiCall('/api/admin/system-config');
-    const s = res.settings;
-    if (s.anthropic_api_key) document.getElementById('ask-anthropic').value = s.anthropic_api_key;
-    if (s.openai_api_key)    document.getElementById('ask-openai').value = s.openai_api_key;
-    if (s.gemini_api_key)    document.getElementById('ask-gemini').value = s.gemini_api_key;
-    if (s.mistral_api_key)   document.getElementById('ask-mistral').value = s.mistral_api_key;
-    if (s.qwen_api_key)      document.getElementById('ask-qwen-key').value = s.qwen_api_key;
-    if (s.qwen_url)          document.getElementById('ask-qwen-url').value = s.qwen_url;
-  } catch (err) {
-    console.warn('Failed to load system settings');
-  }
-}
-
-async function saveAdminSettings() {
-  const btn = document.getElementById('as-save-btn');
-  btn.disabled = true; btn.textContent = 'Saving...';
-  const settings = {
-    anthropic_api_key: document.getElementById('ask-anthropic').value,
-    openai_api_key:    document.getElementById('ask-openai').value,
-    gemini_api_key:    document.getElementById('ask-gemini').value,
-    mistral_api_key:   document.getElementById('ask-mistral').value,
-    qwen_api_key:      document.getElementById('ask-qwen-key').value,
-    qwen_url:          document.getElementById('ask-qwen-url').value
-  };
-  try {
-    await apiCall('/api/admin/system-config', { settings });
-    toast('API keys updated successfully', 'success');
-  } catch (err) {
-    toast('Save failed: ' + err.message, 'error');
-  } finally {
-    btn.disabled = false; btn.textContent = 'Save Global Settings';
-  }
-}
-
-
-
-async function loadAdminAuditLogs() {
-  const body = document.getElementById('audit-logs-body');
-  if (!body) return;
-  body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-4)">Loading logs...</td></tr>';
-  try {
-    const res = await apiCall('/api/admin/audit-logs');
-    if (!res.success) throw new Error(res.error);
-    if (!res.logs.length) {
-      body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-4)">No activity recorded yet</td></tr>';
-      return;
-    }
-    body.innerHTML = res.logs.map(l => {
-      let det = '-';
-      try { 
-        if (l.details) {
-          const parsed = typeof l.details === 'string' ? JSON.parse(l.details) : l.details;
-          det = Object.entries(parsed).map(([k,v]) => `${k}: ${v}`).join(', ');
-        }
-      } catch(e){ det = l.details; }
-      const ts = new Date(l.created_at).toLocaleString('en-IN');
-      return `<tr>
-        <td style="white-space:nowrap;font-size:12px">${ts}</td>
-        <td>
-          <div style="font-weight:600;font-size:12px;color:var(--text-1)">${esc(l.user_email || 'System')}</div>
-          <div style="font-size:10px;color:var(--text-4)">${esc(l.user_name || '')}</div>
-        </td>
-        <td><span class="badge" style="background:var(--accent-dim);color:var(--accent-light);font-size:10px;padding:2px 6px;border-radius:4px;border:1px solid var(--border-glow)">${l.action}</span></td>
-        <td><span style="font-size:11px;text-transform:uppercase;color:var(--text-3);font-weight:600">${l.category}</span></td>
-        <td><div style="font-size:11px;max-width:300px;overflow:hidden;text-overflow:ellipsis;color:var(--text-2)" title="${esc(det)}">${esc(det)}</div></td>
-        <td style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-4)">${l.ip_address || '-'}</td>
-      </tr>`;
-    }).join('');
-  } catch (err) {
-    body.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--red)">Error: ${esc(err.message)}</td></tr>`;
-  }
-}
-
-function openCreateCompanyModal() {
-  document.getElementById('cc-name').value = '';
-  document.getElementById('cc-email').value = '';
-  document.getElementById('cc-password').value = '';
-  document.getElementById('cc-company').value = '';
-  document.getElementById('cc-result').innerHTML = '';
-  document.getElementById('cc-submit-btn').disabled = false;
-  document.getElementById('cc-submit-btn').textContent = 'Create Company →';
-  document.getElementById('createCompanyModal').classList.add('open');
-}
-
-function closeCreateCompanyModal() {
-  document.getElementById('createCompanyModal').classList.remove('open');
-}
-
-async function submitCreateCompany() {
-  const name = document.getElementById('cc-name').value.trim();
-  const email = document.getElementById('cc-email').value.trim();
-  const password = document.getElementById('cc-password').value.trim();
-  const company = document.getElementById('cc-company').value.trim();
-  const resultDiv = document.getElementById('cc-result');
-  const btn = document.getElementById('cc-submit-btn');
-
-  if (!email || !password || !company) {
-    resultDiv.innerHTML = '<span style="color:var(--red)">Please fill in all required fields.</span>';
-    return;
-  }
-
-  try {
-    btn.disabled = true;
-    btn.textContent = 'Provisioning...';
-    resultDiv.innerHTML = '<span style="color:var(--text-3)">🚀 Provisioning new company environment...</span>';
-
-    const res = await apiCall('/api/admin/create-company', {
-      full_name: name,
-      email,
-      password,
-      company_name: company
-    });
-
-    if (res.success) {
-      toast('Company created successfully!', 'success');
-      closeCreateCompanyModal();
-      loadAdminCustomers(); // Refresh the list
-    } else {
-      throw new Error(res.error || 'Failed to create company');
-    }
-  } catch (err) {
-    resultDiv.innerHTML = `<span style="color:var(--red)">❌ ${esc(err.message)}</span>`;
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Create Company →';
-  }
-}
 </script>
 <script>
 /* ════════════════════════════════════════════════════════════════
@@ -9546,10 +8948,6 @@ async function doTransferOwnership() {
     btn.disabled = false; btn.textContent = 'Transfer Ownership Now';
   }
 }
-</script>
-<script>
-checkServer();
-setInterval(checkServer, 5000);
 </script>
   <div id="toast-container"></div>
   <!-- Transfer Admin Modal removed — functionality merged into Invite Modal -->

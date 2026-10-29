@@ -67,7 +67,7 @@ def push_pending(limit=BATCH):
 			if r.get("occurred_on"):
 				r["occurred_on"] = str(r["occurred_on"])
 
-		res = _post("erpera_admin.api.ingest", {
+		res = _post("ai_assist_control.api.ingest", {
 			"__url": c["url"],
 			"body": {"site": c["site"], "token": c["token"], "rows": rows},
 		})
@@ -98,7 +98,7 @@ def pull_config():
 		import requests
 
 		r = requests.get(
-			f"{c['url']}/api/method/erpera_admin.api.get_config",
+			f"{c['url']}/api/method/ai_assist_control.api.get_config",
 			params={"site": c["site"], "token": c["token"]},
 			timeout=TIMEOUT,
 		)
