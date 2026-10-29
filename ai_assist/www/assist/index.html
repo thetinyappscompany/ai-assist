@@ -5029,16 +5029,15 @@ function maybePreloadFilters(){
 }
 
 /* Usage tracking */
-let sessionQueries=0,sessionTokensIn=0,sessionTokensOut=0,sessionCost=0;
+let sessionQueries=0,sessionTokensIn=0,sessionTokensOut=0,sessionCost=0,sessionCredits=0;
 let recentActivity=[];
 function getLifetime(){try{return JSON.parse(localStorage.getItem('erp_lifetime')||'{}');}catch{return{}}}
 function saveLifetime(d){localStorage.setItem('erp_lifetime',JSON.stringify(d))}
 function trackUsage(res,queryLabel){
   sessionQueries++;
   const u=res.usage;
-  if(u){sessionTokensIn+=(u.input_tokens||0);sessionTokensOut+=(u.output_tokens||0);const c=(u.input_tokens||0)*0.0002505+(u.output_tokens||0)*0.0012525;sessionCost+=c;}
-  const lt=getLifetime();lt.queries=(lt.queries||0)+1;
-  if(u){lt.tokens_in=(lt.tokens_in||0)+(u.input_tokens||0);lt.tokens_out=(lt.tokens_out||0)+(u.output_tokens||0);lt.cost=(lt.cost||0)+((u.input_tokens||0)*0.0002505+(u.output_tokens||0)*0.0012525);}
+  const cu=parseFloat(res.credits_used)||0;sessionCredits+=cu;
+  const lt=getLifetime();lt.queries=(lt.queries||0)+1;lt.credits=(lt.credits||0)+cu;
   if(!lt.first_use)lt.first_use=Date.now();
   lt.last_use=Date.now();
   saveLifetime(lt);
@@ -6666,6 +6665,7 @@ async function send(){
                   suggestions:ev.suggestions,
                   improvement:ev.improvement,
                   usage:ev.usage,
+                  credits_used:ev.credits_used,
                   link: ev.deskLinks?.[0] || null
                 };
                 
@@ -6975,7 +6975,8 @@ function renderBot(d){
     if((sugs?.length||0) > 3) h+=`<button class="fc-more" onclick="toggleSugs(this)">+${sugs.length-3} more</button>`;
     h+='</div>';
   }
-  const u=d.usage;if(u){const free=u.input_tokens===0&&u.output_tokens===0;h+='<div class="mu">';if(free)h+='<span class="free">FREE — 0 tokens</span>';else{h+=`<span>${u.input_tokens+u.output_tokens} tok</span>`;if(u.tool_calls>0)h+=`<span>${u.tool_calls} tools</span>`;const cost=(u.input_tokens*0.0002505+u.output_tokens*0.0012525);h+=`<span>~₹${cost.toFixed(2)}</span>`}h+='</div>'}
+  /* What this answer used, in credits. Tokens and rupees are never shown to the customer. */
+  const cu=d.credits_used;if(cu!==undefined&&cu!==null){h+='<div class="mu">';h+=cu>0?`<span>${(Math.round(cu*100)/100).toLocaleString('en-IN')} credits</span>`:'<span class="free">No credits used</span>';h+='</div>'}
   /* 👍👎 Feedback (Max mode only) */
   if(mode==='max'){
     const fbId='fb-'+(++fbCounter);
@@ -7149,10 +7150,10 @@ async function loadDash(){
   /* "This session" and "All time" stat cards removed per request. */
   /* Quick Launch */
   const modes=[
-    {m:'basic',ic:'zap',n:'Basic',d:'55+ instant queries · tap & go',c:'FREE',free:1},
-    {m:'pro',ic:'sliders',n:'Pro',d:'Filters, sorting & drill-down',c:'Paid'},
-    {m:'max',ic:'cpu',n:'Max',d:'Full AI chat with tools',c:'₹2–6/query'},
-    {m:'cowork',ic:'docplus',n:'CoWork',d:'Create ERP docs by chat · draft → submit',c:'Paid'},
+    {m:'basic',ic:'zap',n:'Basic',d:'55+ instant queries · tap & go',c:'Fixed credits',free:1},
+    {m:'pro',ic:'sliders',n:'Pro',d:'Filters, sorting & drill-down',c:'Fixed credits'},
+    {m:'max',ic:'cpu',n:'Max',d:'Full AI chat with tools',c:'Credits by length'},
+    {m:'cowork',ic:'docplus',n:'CoWork',d:'Create ERP docs by chat · draft → submit',c:'Credits by length'},
   ];
   h+=`<div class="vz-sec"><div class="vz-sec-h">${vzIcon('arrow')}<span>Quick launch</span></div><div class="vz-grid g4">`;
   modes.forEach(x=>{h+=`<div class="vz-mode" onclick="go('chat');setMode('${x.m}')"><div class="vz-ic">${vzIcon(x.ic)}</div><div class="mname">${x.n}</div><div class="mdesc">${x.d}</div><div class="mcost${x.free?' free':''}">${x.c}</div></div>`;});
@@ -7814,32 +7815,7 @@ async function loadProfile(){
       </div>`;
     }
 
-    // 5. Token Usage
-    if(usageRes && usageRes.success){
-      const at=usageRes.all_time||{}, mo=usageRes.monthly||{};
-      const fmtN=v=>parseInt(v)||0;
-      const fmtK=v=>{const n=fmtN(v);return n>9999?(n/1000).toFixed(1)+'k':n;};
-      const calcCost=(inp,out)=>((fmtN(inp)/1000000)*3+(fmtN(out)/1000000)*15);
-      const atCost=calcCost(at.input_tokens,at.output_tokens);
-      const moCost=calcCost(mo.input_tokens,mo.output_tokens);
-      
-      html += `<div class="prof-card" style="margin-top:16px"><h3>📊 Token Usage</h3>
-        <div style="display:flex;gap:8px;margin-bottom:12px">
-          <button class="btn" id="uTabMonth" onclick="switchUsageTab('month')" style="flex:1;font-size:12px">This Month</button>
-          <button class="btn btn-primary" id="uTabAll" onclick="switchUsageTab('all')" style="flex:1;font-size:12px">All Time</button>
-        </div>
-        <div id="uMonth" style="display:none">
-          ${row('Messages',fmtN(mo.total_messages))}${row('Input Tokens',fmtK(mo.input_tokens))}
-          ${row('Output Tokens',fmtK(mo.output_tokens))}${row('Est. Cost','$'+moCost.toFixed(3))}
-        </div>
-        <div id="uAll">
-          ${row('Sessions',fmtN(at.total_sessions))}${row('Messages',fmtN(at.total_messages))}
-          ${row('Input Tokens',fmtK(at.input_tokens))}${row('Output Tokens',fmtK(at.output_tokens))}
-          ${row('Est. Cost','$'+atCost.toFixed(3))}
-        </div>
-        <div style="font-size:11px;color:var(--text-4);margin-top:8px">Max mode only. Basic &amp; Pro: 0 tokens.</div>
-      </div>`;
-    }
+    // 5. Usage is counted in credits, on the AI Assist Account page (Credit Usage). No tokens here.
 
     div.innerHTML = html;
   } catch(e) {

@@ -47,6 +47,7 @@ class AIAssistAccount {
 		if (view === "purchase-credits") return this.show_purchase();
 		if (view === "payment") return this.show_payment();
 		if (view === "invoices") return this.show_invoices();
+		if (view === "usage") return this.show_usage();
 		return this.show_home();
 	}
 
@@ -87,11 +88,13 @@ class AIAssistAccount {
 			<div class="ai-grid">
 				<div class="ai-card ai-card-centre">
 					<div class="ai-muted">${__("Available Credits")}</div>
-					<div class="ai-big ${expired || a.balance <= 0 ? "ai-danger" : ""}">${num(a.balance, 2)}</div>
+					<div class="ai-big ${expired || a.balance <= 0 ? "ai-danger" : ""}">${num(a.balance)}</div>
 					<div class="ai-muted ai-spacer">${__("Valid Upto")}</div>
 					<div class="ai-mid ${expired ? "ai-danger" : ""}">${
 						a.valid_upto ? frappe.datetime.str_to_user(a.valid_upto) : "-"
 					}</div>
+					<div class="ai-muted ai-spacer">${__("Used This Month")}</div>
+					<div class="ai-mid">${num(a.used_this_month || 0)}</div>
 					${expired ? `<div class="ai-note ai-danger">${__("These credits have expired.")}</div>` : ""}
 					${
 						!expired && low
@@ -110,8 +113,8 @@ class AIAssistAccount {
 				<div class="ai-card">
 					<div class="ai-h2">${__("Actions")}</div>
 					<div class="ai-actions">
+						<a class="ai-act" data-go="usage">${__("Credit Usage")}</a>
 						<a class="ai-act" data-go="invoices">${__("Purchase History")}</a>
-						<a class="ai-act" data-route="ai-call-log">${__("Review AI Usage")}</a>
 						<a class="ai-act" data-route="ai-assist-settings">${__("AI Assist Settings")}</a>
 					</div>
 					<div class="ai-h3">${__("Last purchase")}</div>
@@ -154,6 +157,54 @@ class AIAssistAccount {
 			<div class="ai-card" style="margin-top:1rem">
 				<div class="ai-h2">${__("Purchase History")}</div>
 				${this.history_html(a.history)}
+				<a class="ai-back">${__("Back to account")}</a>
+			</div>
+		`);
+		this.$body.find(".ai-back").on("click", () => this.go(""));
+	}
+
+	async show_usage() {
+		this.page.set_title(__("Credit Usage"));
+		this.loading();
+		let u;
+		try {
+			({ message: u } = await frappe.call("ai_assist.ai.billing.usage", { days: 30 }));
+		} catch (e) {
+			return this.show_error(e);
+		}
+		const rows = (u && u.rows) || [];
+		const body = rows
+			.map(
+				(r) => `
+			<tr>
+				<td>${frappe.datetime.str_to_user(r.occurred_on)}</td>
+				<td>${frappe.utils.escape_html(r.user || "-")}</td>
+				<td>${frappe.utils.escape_html(__(r.channel || "Desk"))}</td>
+				<td>${frappe.utils.escape_html(__(r.what))}</td>
+				<td class="text-right">${num(r.credits, 2)}</td>
+			</tr>`
+			)
+			.join("");
+		this.$body.html(`
+			<div class="ai-card" style="margin-top:1rem">
+				<div class="ai-h2">${__("Credit Usage, Last 30 Days")}</div>
+				<div class="ai-muted ai-note">${__("Used this month: {0} credits.", [
+					num((u && u.used_this_month) || 0),
+				])}</div>
+				${
+					rows.length
+						? `<table class="table ai-table">
+					<thead><tr>
+						<th>${__("When")}</th>
+						<th>${__("Who")}</th>
+						<th>${__("From")}</th>
+						<th>${__("What")}</th>
+						<th class="text-right">${__("Credits")}</th>
+					</tr></thead>
+					<tbody>${body}</tbody>
+				</table>`
+						: `<div class="ai-muted" style="padding:1rem 0">${__("No credits used yet.")}</div>`
+				}
 				<a class="ai-back">${__("Back to account")}</a>
 			</div>
 		`);
@@ -208,14 +259,19 @@ class AIAssistAccount {
 
 		const p = a.pricing;
 		const step = p.multiplier || 100;
+		// Two packs to start with: ₹1,000 at the default 100 credits per ₹1.
+		const start = step * 2;
 
 		this.$body.html(`
 			<div class="ai-grid">
 				<div class="ai-card">
 					<div class="ai-h2">${__("Calculator")}</div>
-					<input type="number" class="form-control ai-input" value="${step * 10}"
+					<input type="number" class="form-control ai-input" value="${start}"
 						min="${step}" step="${step}">
-					<div class="ai-muted ai-note">${__("Credits to buy, in multiples of {0}.", [num(step)])}</div>
+					<div class="ai-muted ai-note">${__("Credits to buy, in packs of {0} credits ({1}).", [
+						num(step),
+						money(p.pack_rupees || step / (p.credits_per_rupee || 1), 0),
+					])}</div>
 					<button class="btn btn-primary ai-proceed" ${a.payments_ok === false ? "disabled" : ""}>${__(
 						"Proceed to Payment"
 					)}</button>
@@ -230,10 +286,16 @@ class AIAssistAccount {
 				</div>
 				<div class="ai-card">
 					<div class="ai-h2">${__("Simple, predictable pricing")}</div>
-					<p class="ai-muted">${__(
+					<div class="ai-mid">${__("{0} = {1} credits", [money(1000, 0), num(1000 * (p.credits_per_rupee || 100))])}</div>
+					<p class="ai-muted ai-note">${__(
 						"Credits are spent as you use AI Assist. A short question costs less than a long one, and a heavier model costs more than a lighter one, so you only pay for the work you actually ask for."
-					)}</p>
-					${this.bands_html(p)}
+					)}${
+						p.quick_answer_credits
+							? " " + __("A ready-made report answer costs {0} credits.", [num(p.quick_answer_credits)])
+							: ""
+					}</p>
+					<div class="ai-h3">${__("About how many questions")}</div>
+					<div class="ai-estimates ai-muted">${__("Enter an amount to see an estimate.")}</div>
 					<div class="ai-h3">${__("Validity")}</div>
 					<div class="ai-muted">${__(
 						"Credits last {0} months. Buying more extends the whole balance.",
@@ -250,28 +312,28 @@ class AIAssistAccount {
 		this.recalc($input.val());
 	}
 
-	bands_html(p) {
-		// Price per credit and nothing else. What it costs us to supply is not
-		// the customer's business and must not reach this page.
-		const rows = (p.bands || [])
-			.map((b, i) => {
-				const label =
-					p.bands.length === 1
-						? __("Any quantity")
-						: i === 0
-						? __("First {0}", [num(b.upto)])
-						: b.upto <= 0
-						? __("Any additional")
-						: __("Next {0}", [num(b.upto - p.bands[i - 1].upto)]);
-				return `<tr><td>${label}</td>
-					<td class="text-right">${money(b.rate, 2)}</td></tr>`;
-			})
+	estimates_html(q) {
+		// Questions per model, as the control site names them. Never tokens:
+		// what a question costs us is not the customer's business.
+		const rows = (q.estimates || [])
+			.map(
+				(e) => `<tr><td>${frappe.utils.escape_html(e.label)}</td>
+					<td class="text-right">${__("about {0}", [num(e.questions)])}</td></tr>`
+			)
 			.join("");
+		if (!rows) {
+			return q.estimated_calls
+				? __("Roughly {0} questions. An estimate, not a promise.", [num(q.estimated_calls)])
+				: __("Depends on how long your questions are.");
+		}
 		return `<table class="table ai-table">
 			<thead><tr>
-				<th>${__("Credits")}</th>
-				<th class="text-right">${__("Price per credit")}</th>
-			</tr></thead><tbody>${rows}</tbody></table>`;
+				<th>${__("Answered by")}</th>
+				<th class="text-right">${__("Questions for {0} credits", [num(q.credits)])}</th>
+			</tr></thead><tbody>${rows}</tbody></table>
+			<div class="ai-note">${__(
+				"Based on a typical question and answer. Long reports use more, short questions less."
+			)}</div>`;
 	}
 
 	async recalc(credits) {
@@ -281,19 +343,20 @@ class AIAssistAccount {
 				credits: cint(credits),
 			});
 			this.state.quote = q;
+			this.$body.find(".ai-estimates").html(this.estimates_html(q));
 			$out.html(`
+				<div class="ai-row"><span>${__("Credits")}</span><span>${num(q.credits)}</span></div>
 				<div class="ai-row"><span>${__("Net Amount")}</span><span>${money(q.net_total)}</span></div>
-				<div class="ai-row"><span>${__("GST @ {0}%", [q.tax_percent])}</span><span>${money(q.tax)}</span></div>
+				${
+					q.tax_percent
+						? `<div class="ai-row"><span>${__("GST @ {0}%", [q.tax_percent])}</span><span>${money(
+								q.tax
+						  )}</span></div>`
+						: ""
+				}
 				<div class="ai-row ai-total"><span>${__("Amount Payable")}</span><span>${money(
 					q.grand_total
 				)}</span></div>
-				${
-					q.estimated_calls
-						? `<div class="ai-note ai-muted">${__("Roughly {0} questions on your default model. An estimate, not a promise.", [
-								num(q.estimated_calls),
-						  ])}</div>`
-						: ""
-				}
 			`);
 		} catch (e) {
 			this.state.quote = null;
@@ -348,9 +411,13 @@ class AIAssistAccount {
 						q.valid_upto
 					)}</span></div>
 					<div class="ai-row"><span>${__("Net Amount")}</span><span>${money(q.net_total)}</span></div>
-					<div class="ai-row"><span>${__("GST @ {0}%", [q.tax_percent])}</span><span>${money(
-						q.tax
-					)}</span></div>
+					${
+						q.tax_percent
+							? `<div class="ai-row"><span>${__("GST @ {0}%", [q.tax_percent])}</span><span>${money(
+									q.tax
+							  )}</span></div>`
+							: ""
+					}
 					<div class="ai-row ai-total"><span>${__("Amount Payable")}</span><span>${money(
 						q.grand_total
 					)}</span></div>

@@ -84,7 +84,7 @@ window.ERPERA_APP_MODE = true;
       return sse([
         { type: "status", text: "Thinking…" },
         { type: "token", text: d.answer || "" },
-        { type: "done", session_id: null, conversation_history: d.conversation_history || [], suggestions: [], deskLinks: [], usage: d.usage || {} },
+        { type: "done", session_id: null, conversation_history: d.conversation_history || [], suggestions: [], deskLinks: [], usage: d.usage || {}, credits_used: d.credits_used },
       ]);
     }
     if (path === "/api/max/improvement-analysis") return stub({ success: true, answer: "Noted — thank you." });

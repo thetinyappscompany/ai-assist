@@ -40,12 +40,14 @@ def get_columns(filters):
 		{"fieldname": "turns", "label": _("Questions"), "fieldtype": "Int", "width": 100},
 		{"fieldname": "calls", "label": _("Calls"), "fieldtype": "Int", "width": 90},
 		{"fieldname": "failed", "label": _("Failed"), "fieldtype": "Int", "width": 90},
-		{"fieldname": "input_tokens", "label": _("Input Tokens"), "fieldtype": "Int", "width": 120},
-		{"fieldname": "output_tokens", "label": _("Output Tokens"), "fieldtype": "Int", "width": 130},
+		{"fieldname": "credits", "label": _("Credits Used"), "fieldtype": "Float", "precision": 2, "width": 120},
 		{"fieldname": "avg_ms", "label": _("Avg Call (ms)"), "fieldtype": "Int", "width": 120},
 	]
 	if operator:
+		# Tokens are how we buy, not how the customer pays: theirs is credits.
 		cols[-1:-1] = [
+			{"fieldname": "input_tokens", "label": _("Input Tokens"), "fieldtype": "Int", "width": 120},
+			{"fieldname": "output_tokens", "label": _("Output Tokens"), "fieldtype": "Int", "width": 130},
 			{"fieldname": "cost", "label": _("Cost"), "fieldtype": "Float", "precision": 6, "width": 110},
 			{"fieldname": "cost_per_turn", "label": _("Cost / Question"), "fieldtype": "Float", "precision": 6, "width": 130},
 		]
@@ -89,6 +91,7 @@ def get_data(filters):
 			sum(case when status = 'Failed' then 1 else 0 end) as failed,
 			sum(input_tokens) as input_tokens,
 			sum(output_tokens) as output_tokens,
+			sum(credits_used) as credits,
 			sum(cost) as cost,
 			avg(duration_ms) as avg_ms,
 			sum(case when rated = 0 then 1 else 0 end) as unrated
@@ -106,4 +109,7 @@ def get_data(filters):
 		# than it is.
 		r["cost_per_turn"] = round((r.cost or 0) / r.turns, 6) if r.turns else 0
 		r["avg_ms"] = int(r.avg_ms or 0)
+		if not _is_operator():
+			for k in ("input_tokens", "output_tokens", "cost", "cost_per_turn", "unrated"):
+				r.pop(k, None)
 	return rows

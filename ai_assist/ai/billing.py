@@ -84,6 +84,13 @@ def account():
 
 
 @frappe.whitelist()
+def usage(days=30):
+	"""Where the credits went: when, who, from where, what kind of answer, how many."""
+	_guard()
+	return _call("erpera_admin.api.credit_usage", {"days": days})
+
+
+@frappe.whitelist()
 def quote(credits=None):
 	"""Price a basket. Safe to call while the customer is still typing."""
 	_guard()
