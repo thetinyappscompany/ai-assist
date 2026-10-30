@@ -415,7 +415,61 @@ class AIAssistAccount {
 		this.$body.find(".ai-back").on("click", () => this.go("purchase-credits"));
 
 		if (o.order.simulated) return this.render_simulator(o);
+		if (o.order.pay_url) return this.render_pay_page(o);
 		return this.render_razorpay(o);
+	}
+
+	// Razorpay takes a live payment only from a website registered on the
+	// account, and this site's own domain never is. When the licence server
+	// hands back a pay_url, Checkout opens there, in a new tab, and this page
+	// waits for the credits to land.
+	render_pay_page(o) {
+		$("#ai-pay-slot").html(
+			`<button class="btn btn-primary ai-pay-now">${__("Pay {0}", [money(o.quote.grand_total)])}</button>
+			<div class="ai-note ai-muted ai-pay-wait" style="display:none">
+				${__("Finish the payment in the tab that just opened. This page updates by itself once it clears.")}
+				<div style="margin-top:8px"><a class="ai-pay-check">${__("I have paid, check now")}</a></div>
+			</div>
+			${o.order.test_mode ? `<div class="ai-note ai-warn">${__("Test mode. No money moves.")}</div>` : ""}`
+		);
+		$(".ai-pay-now").on("click", () => {
+			// Opened straight from the click, or a popup blocker eats it.
+			const tab = window.open(o.order.pay_url, "_blank");
+			if (!tab) window.location.href = o.order.pay_url;
+			$(".ai-pay-now").text(__("Open the payment page again"));
+			$(".ai-pay-wait").show();
+			this.watch_payment(o);
+		});
+		$(".ai-pay-check").on("click", () => this.check_payment(o, true));
+	}
+
+	watch_payment(o) {
+		clearInterval(this.pay_timer);
+		const started = Date.now();
+		this.pay_timer = setInterval(() => {
+			const here = frappe.get_route_str() === "ai-assist-account/payment" && this.state.order === o;
+			if (!here || Date.now() - started > 20 * 60 * 1000) return clearInterval(this.pay_timer);
+			if (!document.hidden) this.check_payment(o, false);
+		}, 5000);
+	}
+
+	async check_payment(o, told) {
+		let a;
+		try {
+			a = await this.fetch();
+		} catch (e) {
+			if (told) this.show_error(e);
+			return;
+		}
+		const paid = (a.history || []).find((h) => h.name === o.payment);
+		if (!paid) {
+			if (told) frappe.show_alert({ message: __("Not paid yet."), indicator: "orange" });
+			return;
+		}
+		clearInterval(this.pay_timer);
+		this.state.order = null;
+		frappe.show_alert({ message: __("{0} credits added.", [num(paid.credits, 2)]), indicator: "green" }, 7);
+		this.go("");
 	}
 
 	render_simulator(o) {
