@@ -61,22 +61,21 @@
 		file: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9.5 14.5L12 12l2.5 2.5"/>', 17),
 	};
 
-	// Each department keeps one pastel and one icon wherever it shows: its side-panel
-	// group, its result cards, and the chips that lead to it.
-	var DEPTS = {
-		dashboard: { hue: "lavender", icon: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>' },
-		accounts: { hue: "mint", icon: '<path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3M9 13c6.7 0 6.7-10 0-10"/>' },
-		sales: { hue: "peach", icon: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>' },
-		purchase: { hue: "sky", icon: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L21 7H6"/>' },
-		inventory: { hue: "butter", icon: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>' },
-		hr: { hue: "pink", icon: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>' },
-		manufacturing: { hue: "teal", icon: '<path d="M3 21V10l6 4v-4l6 4V6l6 3v12H3z"/><path d="M7 17h2M11 17h2M15 17h2"/>' },
-		projects: { hue: "lilac", icon: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>' },
+	// Each department keeps one icon wherever it shows: its side-panel group, its
+	// result cards, and the chips that lead to it. Colour is the open tab's.
+	var DEPT_ICONS = {
+		dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+		accounts: '<path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3M9 13c6.7 0 6.7-10 0-10"/>',
+		sales: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+		purchase: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L21 7H6"/>',
+		inventory: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+		hr: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+		manufacturing: '<path d="M3 21V10l6 4v-4l6 4V6l6 3v12H3z"/><path d="M7 17h2M11 17h2M15 17h2"/>',
+		projects: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
 	};
-	var HUES = ["lavender", "mint", "peach", "sky", "pink", "butter", "teal", "lilac"];
+	var PAIR = ["lavender", "mint"]; // the page's two pastels, for things shown side by side
 
-	function hueOf(dept) { return (DEPTS[dept] && DEPTS[dept].hue) || "lavender"; }
-	function deptIcon(dept, size) { return svg(DEPTS[dept] ? DEPTS[dept].icon : SPARKLE, size || 15); }
+	function deptIcon(dept, size) { return svg(DEPT_ICONS[dept] || SPARKLE, size || 15); }
 
 	/* ── small helpers ──────────────────────────────────────────────────── */
 	function esc(t) {
@@ -267,8 +266,7 @@
 	}
 
 	function resultCard(res, withSummary, dept) {
-		var hue = hueOf(dept);
-		var card = el("div", "aa-card aa-hue-" + hue);
+		var card = el("div", "aa-card");
 		var cols = res.columns || [];
 		var rows = res.rows || [];
 		var link = localHref(res.link);
@@ -294,11 +292,10 @@
 
 		var kpis = (res.kpis || []).filter(function (k) { return k && k.label; });
 		if (kpis.length) {
-			// The card's own pastel first, then the next ones round, so tiles never blend.
-			var start = HUES.indexOf(hue);
+			// Neighbouring tiles alternate the two pastels so they never blend.
 			card.appendChild(el("div", "aa-kpis", kpis.map(function (k, i) {
 				var dot = /^#[0-9a-f]{3,8}$/i.test(k.color || "") ? '<i style="background:' + k.color + '"></i>' : "";
-				return '<div class="aa-kpi aa-hue-' + HUES[(start + i) % HUES.length] + '"><span>' + dot + esc(k.label) +
+				return '<div class="aa-kpi aa-hue-' + PAIR[i % 2] + '"><span>' + dot + esc(k.label) +
 					"</span><b>" + esc(k.value) + "</b></div>";
 			}).join("")));
 		}
@@ -402,14 +399,14 @@
 			'<div class="aa-empty-mark">' + ICONS.bigsparkle + "</div>" +
 			"<h1>" + esc(t.title) + "</h1><p>" + esc(t.greeting) + "</p>" +
 			'<div class="aa-chips">' + t.suggestions.map(function (s, i) {
-				return '<button type="button" class="aa-chip aa-hue-' + HUES[i % HUES.length] + '" data-say="' + esc(s) + '">' + esc(s) + "</button>";
+				return '<button type="button" class="aa-chip aa-hue-' + PAIR[i % 2] + '" data-say="' + esc(s) + '">' + esc(s) + "</button>";
 			}).join("") + "</div>");
 	}
 
 	function entryEl(e) {
 		if (e.t === "u") return el("div", "aa-row u", '<div class="aa-msg">' + esc(e.text) + "</div>");
 		if (e.t === "q") {
-			return el("div", "aa-row u", '<div class="aa-msg aa-q aa-hue-' + hueOf(e.dept) + '" title="Quick query">' +
+			return el("div", "aa-row u", '<div class="aa-msg aa-q" title="Quick query">' +
 				(e.dept ? deptIcon(e.dept, 14) : ICONS.bolt) + esc(e.label) + "</div>");
 		}
 		var row = el("div", "aa-row b" + (e.error ? " aa-error" : ""), '<span class="aa-bot" aria-hidden="true">' + ICONS.bot + "</span>");
@@ -419,12 +416,12 @@
 		if (e.links && e.links.length) {
 			msg.appendChild(el("div", "aa-chips aa-links", e.links.map(function (l) {
 				var href = localHref(l.href);
-				return href ? '<a class="aa-chip aa-hue-sky" href="' + esc(href) + '" target="_blank" rel="noopener">Open ' + esc(l.label) + " " + ICONS.external + "</a>" : "";
+				return href ? '<a class="aa-chip aa-hue-mint" href="' + esc(href) + '" target="_blank" rel="noopener">Open ' + esc(l.label) + " " + ICONS.external + "</a>" : "";
 			}).join("")));
 		}
 		if (e.follow && e.follow.length) {
 			msg.appendChild(el("div", "aa-chips aa-follow", "<span>Related</span>" + e.follow.map(function (f) {
-				return '<button type="button" class="aa-chip aa-hue-' + hueOf(f.dept) + '" data-q="' + esc(f.id) + '" data-label="' + esc(f.label) + '">' +
+				return '<button type="button" class="aa-chip" data-q="' + esc(f.id) + '" data-label="' + esc(f.label) + '">' +
 					(f.dept ? deptIcon(f.dept, 13) : "") + esc(f.label) + "</button>";
 			}).join("")));
 		}
@@ -619,10 +616,9 @@
 	/* ── side panel ─────────────────────────────────────────────────────── */
 	function favs() { return (loadPrefs().favs || []).filter(function (id) { return B && B.labels[id]; }); }
 
-	function itemHtml(id, label, extra, own) {
+	function itemHtml(id, label, extra) {
 		var on = favs().indexOf(id) !== -1;
-		// `own`: a flat list mixing departments colours each row by its own.
-		return '<li class="aa-item' + (own ? " aa-hue-" + hueOf(deptOf(id)) : "") + '"><button type="button" class="aa-item-run" data-q="' +
+		return '<li class="aa-item"><button type="button" class="aa-item-run" data-q="' +
 			esc(id) + '" data-label="' + esc(label) + '" title="' + esc(label) + '"><span>' + esc(label) + "</span>" +
 			(extra ? "<small>" + esc(extra) + "</small>" : "") + "</button>" +
 			'<button type="button" class="aa-star' + (on ? " aa-on" : "") + '" data-star="' + esc(id) + '" aria-pressed="' + on +
@@ -640,7 +636,7 @@
 				d.queries.forEach(function (x) { if (x.label.toLowerCase().indexOf(q) !== -1) hits.push([x, d.label]); });
 			});
 			sideList.innerHTML = hits.length
-				? '<ul class="aa-items aa-flat">' + hits.map(function (h) { return itemHtml(h[0].id, h[0].label, h[1], true); }).join("") + "</ul>"
+				? '<ul class="aa-items aa-flat">' + hits.map(function (h) { return itemHtml(h[0].id, h[0].label, h[1]); }).join("") + "</ul>"
 				: '<div class="aa-side-note">No quick query matches. Press Enter to ask it as a question.</div>';
 			return;
 		}
@@ -648,13 +644,13 @@
 		var html = "";
 		var f = favs();
 		if (f.length) {
-			html += '<div class="aa-group aa-hue-butter"><div class="aa-static-title"><span class="aa-dept-ic">' + ICONS.star +
+			html += '<div class="aa-group"><div class="aa-static-title"><span class="aa-dept-ic">' + ICONS.star +
 				'</span>Favourites</div><ul class="aa-items aa-flat">' +
-				f.map(function (id) { return itemHtml(id, labelFor(id), "", true); }).join("") + "</ul></div>";
+				f.map(function (id) { return itemHtml(id, labelFor(id)); }).join("") + "</ul></div>";
 		}
 		depts.forEach(function (d, i) {
 			var isOpen = open ? !!open[d.id] : i < 2;
-			html += '<div class="aa-group aa-hue-' + hueOf(d.id) + '"><button type="button" class="aa-group-title" data-dept="' + esc(d.id) +
+			html += '<div class="aa-group"><button type="button" class="aa-group-title" data-dept="' + esc(d.id) +
 				'" aria-expanded="' + isOpen + '"><span class="aa-dept-ic">' + deptIcon(d.id) + "</span>" + esc(d.label) +
 				'<span class="aa-count">' + d.queries.length + '</span><span class="aa-chev">' + ICONS.chev + "</span></button>" +
 				'<ul class="aa-items"' + (isOpen ? "" : " hidden") + ">" + d.queries.map(function (x) { return itemHtml(x.id, x.label); }).join("") + "</ul></div>";
@@ -697,10 +693,10 @@
 			byGroup[t.department].push(t);
 		});
 		sideBody.innerHTML =
-			'<button type="button" class="aa-upload-card aa-hue-peach" data-act="attach"><span class="aa-ic">' + ICONS.file + "</span>" +
+			'<button type="button" class="aa-upload-card" data-act="attach"><span class="aa-ic">' + ICONS.file + "</span>" +
 			"<span><b>Read a bill</b><span>Upload a photo or PDF and get a draft to check</span></span></button>" +
 			groups.map(function (g) {
-				return '<div class="aa-group aa-hue-' + hueOf(g) + '"><div class="aa-static-title"><span class="aa-dept-ic">' + deptIcon(g, 13) +
+				return '<div class="aa-group"><div class="aa-static-title"><span class="aa-dept-ic">' + deptIcon(g, 13) +
 					"</span>" + esc(byGroup[g][0].group || "Other") + '</div><ul class="aa-items aa-flat">' +
 					byGroup[g].map(function (t) {
 						return '<li class="aa-item"><button type="button" class="aa-item-run" data-task="' + esc(t.id) + '" title="' +

@@ -1,7 +1,8 @@
 /* AI Assist, full page (/assist). Pairs with assist_page.bundle.js.
  * Light and dark come from data-theme on <html>, set before first paint.
- * Colour: a pastel per department (aa-hue-*), carried by its side-panel group, its
- * result cards and the chips that lead to it; Chat is lavender, CoWork mint. */
+ * Colour: two pastels only. Lavender is the accent and Chat's tint, mint supports
+ * it and is CoWork's tint; anything without its own aa-hue-* follows the open tab.
+ * Red is kept for errors. */
 
 :root {
 	--aa-bg: #fcfbff;
@@ -14,8 +15,8 @@
 	--aa-muted: #5d5873;
 	--aa-faint: #8b86a0;
 	--aa-danger: #c2334d;
-	--aa-top: linear-gradient(90deg, #f4f1ff 0%, #fdf2f8 55%, #edf9f3 100%);
-	--aa-brand: linear-gradient(135deg, #7c6cf0 0%, #c084fc 100%);
+	--aa-top: linear-gradient(90deg, #f3f0ff 0%, #f8f7ff 55%, #eefaf4 100%);
+	--aa-brand: linear-gradient(135deg, #6d5ce8 0%, #a78bfa 100%);
 	--aa-shadow: 0 1px 2px rgba(60, 40, 140, 0.05), 0 6px 20px rgba(60, 40, 140, 0.07);
 	--aa-radius: 12px;
 	--aa-side-w: 288px;
@@ -33,35 +34,24 @@
 	--aa-muted: #b0abc4;
 	--aa-faint: #807b94;
 	--aa-danger: #f58a9c;
-	--aa-top: linear-gradient(90deg, #1f1b30 0%, #241a29 55%, #162420 100%);
+	--aa-top: linear-gradient(90deg, #1f1b30 0%, #1b1a26 55%, #162420 100%);
 	--aa-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.3);
 	color-scheme: dark;
 }
 
-/* ── pastels: bg fills, soft washes, ink for text on them, line for edges ── */
+/* ── the two pastels: bg fills, soft washes, ink for text on them, line for edges ── */
 .aa-hue-lavender { --hue-bg: #ede9fe; --hue-soft: #f7f5ff; --hue-ink: #5b47c7; --hue-line: #d6cefc; }
 .aa-hue-mint { --hue-bg: #d9f5e6; --hue-soft: #effbf5; --hue-ink: #1d7a4f; --hue-line: #b5e8cd; }
-.aa-hue-peach { --hue-bg: #ffe4d6; --hue-soft: #fff4ee; --hue-ink: #a8461a; --hue-line: #fbcbb2; }
-.aa-hue-sky { --hue-bg: #dbeeff; --hue-soft: #f0f7ff; --hue-ink: #1f62a8; --hue-line: #b9dbfb; }
-.aa-hue-butter { --hue-bg: #fdf0c4; --hue-soft: #fffaea; --hue-ink: #855c00; --hue-line: #f1da8c; }
-.aa-hue-pink { --hue-bg: #fde0ec; --hue-soft: #fff2f7; --hue-ink: #a82e60; --hue-line: #f8c2d8; }
-.aa-hue-teal { --hue-bg: #d5f2ef; --hue-soft: #edfaf8; --hue-ink: #16706a; --hue-line: #aee3dd; }
-.aa-hue-lilac { --hue-bg: #f1e1fd; --hue-soft: #faf3ff; --hue-ink: #7f36b3; --hue-line: #e0c2fa; }
-
 [data-theme="dark"] .aa-hue-lavender { --hue-bg: rgba(167, 139, 250, 0.17); --hue-soft: rgba(167, 139, 250, 0.07); --hue-ink: #c9bcff; --hue-line: rgba(167, 139, 250, 0.32); }
 [data-theme="dark"] .aa-hue-mint { --hue-bg: rgba(110, 231, 183, 0.14); --hue-soft: rgba(110, 231, 183, 0.06); --hue-ink: #93e6bd; --hue-line: rgba(110, 231, 183, 0.3); }
-[data-theme="dark"] .aa-hue-peach { --hue-bg: rgba(253, 164, 129, 0.15); --hue-soft: rgba(253, 164, 129, 0.06); --hue-ink: #fdbd9f; --hue-line: rgba(253, 164, 129, 0.3); }
-[data-theme="dark"] .aa-hue-sky { --hue-bg: rgba(125, 190, 255, 0.15); --hue-soft: rgba(125, 190, 255, 0.06); --hue-ink: #a9d1ff; --hue-line: rgba(125, 190, 255, 0.3); }
-[data-theme="dark"] .aa-hue-butter { --hue-bg: rgba(250, 214, 107, 0.14); --hue-soft: rgba(250, 214, 107, 0.06); --hue-ink: #f3d77f; --hue-line: rgba(250, 214, 107, 0.28); }
-[data-theme="dark"] .aa-hue-pink { --hue-bg: rgba(249, 140, 182, 0.15); --hue-soft: rgba(249, 140, 182, 0.06); --hue-ink: #f9adcd; --hue-line: rgba(249, 140, 182, 0.3); }
-[data-theme="dark"] .aa-hue-teal { --hue-bg: rgba(94, 214, 203, 0.14); --hue-soft: rgba(94, 214, 203, 0.06); --hue-ink: #8be0d7; --hue-line: rgba(94, 214, 203, 0.3); }
-[data-theme="dark"] .aa-hue-lilac { --hue-bg: rgba(216, 160, 250, 0.15); --hue-soft: rgba(216, 160, 250, 0.06); --hue-ink: #ddb7fb; --hue-line: rgba(216, 160, 250, 0.3); }
 
-/* The active tab's tint: user bubbles, the composer, the send button. */
-.aa-app { --tint-bg: #ede9fe; --tint-ink: #4c3ab5; --tint-line: #d6cefc; --tint-a: #6d5ce8; --tint-b: #a78bfa; --tint-glow: rgba(196, 181, 253, 0.35); }
-.aa-app[data-active="cowork"] { --tint-bg: #d9f5e6; --tint-ink: #17673f; --tint-line: #b5e8cd; --tint-a: #1f8a58; --tint-b: #4cc28c; --tint-glow: rgba(134, 239, 172, 0.32); }
-[data-theme="dark"] .aa-app { --tint-bg: rgba(167, 139, 250, 0.2); --tint-ink: #ddd5ff; --tint-line: rgba(167, 139, 250, 0.35); --tint-a: #7c6cf0; --tint-b: #a78bfa; --tint-glow: rgba(124, 108, 240, 0.18); }
-[data-theme="dark"] .aa-app[data-active="cowork"] { --tint-bg: rgba(110, 231, 183, 0.17); --tint-ink: #c4f5dc; --tint-line: rgba(110, 231, 183, 0.32); --tint-a: #1f8a58; --tint-b: #3fb27d; --tint-glow: rgba(52, 211, 153, 0.13); }
+/* The open tab's tint: lavender for Chat, mint for CoWork. The side panel, cards,
+ * chips, bubbles and composer take it unless they carry an aa-hue-* of their own. */
+.aa-app { --tint-bg: #ede9fe; --tint-soft: #f7f5ff; --tint-ink: #4c3ab5; --tint-line: #d6cefc; --tint-a: #6d5ce8; --tint-b: #a78bfa; --tint-glow: rgba(196, 181, 253, 0.35); }
+.aa-app[data-active="cowork"] { --tint-bg: #d9f5e6; --tint-soft: #effbf5; --tint-ink: #17673f; --tint-line: #b5e8cd; --tint-a: #1f8a58; --tint-b: #4cc28c; --tint-glow: rgba(134, 239, 172, 0.32); }
+[data-theme="dark"] .aa-app { --tint-bg: rgba(167, 139, 250, 0.2); --tint-soft: rgba(167, 139, 250, 0.07); --tint-ink: #ddd5ff; --tint-line: rgba(167, 139, 250, 0.35); --tint-a: #7c6cf0; --tint-b: #a78bfa; --tint-glow: rgba(124, 108, 240, 0.18); }
+[data-theme="dark"] .aa-app[data-active="cowork"] { --tint-bg: rgba(110, 231, 183, 0.17); --tint-soft: rgba(110, 231, 183, 0.06); --tint-ink: #c4f5dc; --tint-line: rgba(110, 231, 183, 0.32); --tint-a: #1f8a58; --tint-b: #3fb27d; --tint-glow: rgba(52, 211, 153, 0.13); }
+.aa-app { --hue-bg: var(--tint-bg); --hue-soft: var(--tint-soft); --hue-ink: var(--tint-ink); --hue-line: var(--tint-line); }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -158,9 +148,10 @@ svg { display: block; flex-shrink: 0; }
 	width: 7px;
 	height: 7px;
 	border-radius: 50%;
-	background: #f472b6;
+	background: #8b7cf6;
 	box-shadow: 0 0 0 2px var(--aa-surface);
 }
+.aa-tabs button[data-tab="cowork"].aa-unread::after { background: #3fb27d; }
 
 .aa-top-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .aa-btn {
@@ -200,15 +191,15 @@ svg { display: block; flex-shrink: 0; }
 	height: 30px;
 	margin-left: 4px;
 	border-radius: 50%;
-	background: #fde0ec center / cover no-repeat;
-	color: #a82e60;
+	background: #ede9fe center / cover no-repeat;
+	color: #5b47c7;
 	font-size: 12px;
 	font-weight: 650;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 }
-[data-theme="dark"] .aa-avatar { background-color: rgba(249, 140, 182, 0.2); color: #f9adcd; }
+[data-theme="dark"] .aa-avatar { background-color: rgba(167, 139, 250, 0.2); color: #ddd5ff; }
 .aa-narrow-only { display: none; }
 
 /* ── side panel ───────────────────────────────────────────────────────── */
@@ -362,7 +353,7 @@ button.aa-group-title:hover { background: var(--hue-soft, var(--aa-raised)); }
 	opacity: 0;
 }
 .aa-item:hover .aa-star, .aa-star:focus-visible, .aa-star.aa-on { opacity: 1; }
-.aa-star:hover, .aa-star.aa-on { color: #e0a412; }
+.aa-star:hover, .aa-star.aa-on { color: var(--tint-a); }
 .aa-star.aa-on svg { fill: currentColor; }
 
 .aa-upload-card {
@@ -403,16 +394,15 @@ button.aa-group-title:hover { background: var(--hue-soft, var(--aa-raised)); }
 	height: 52px;
 	margin: 0 auto 16px;
 	border-radius: 16px;
-	background: linear-gradient(135deg, #ede9fe 0%, #fde0ec 100%);
+	background: linear-gradient(135deg, #ede9fe 0%, #f7f5ff 100%);
 	color: #5b47c7;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	box-shadow: 0 6px 18px rgba(124, 108, 240, 0.18);
 }
-.aa-app[data-active="cowork"] .aa-empty-mark { background: linear-gradient(135deg, #d9f5e6 0%, #dbeeff 100%); color: #1d7a4f; box-shadow: 0 6px 18px rgba(31, 138, 88, 0.15); }
-[data-theme="dark"] .aa-empty-mark { background: linear-gradient(135deg, rgba(167, 139, 250, 0.25), rgba(249, 140, 182, 0.2)); color: #ddd5ff; box-shadow: none; }
-[data-theme="dark"] .aa-app[data-active="cowork"] .aa-empty-mark { background: linear-gradient(135deg, rgba(110, 231, 183, 0.22), rgba(125, 190, 255, 0.18)); color: #c4f5dc; }
+.aa-app[data-active="cowork"] .aa-empty-mark { background: linear-gradient(135deg, #d9f5e6 0%, #effbf5 100%); color: #1d7a4f; box-shadow: 0 6px 18px rgba(31, 138, 88, 0.15); }
+[data-theme="dark"] .aa-empty-mark { background: var(--tint-bg); color: var(--tint-ink); box-shadow: none; }
 .aa-empty h1 { margin: 0 0 6px; font-size: 23px; font-weight: 650; letter-spacing: -0.015em; }
 .aa-empty p { max-width: 520px; margin: 0 auto 20px; color: var(--aa-muted); }
 .aa-empty .aa-chips { justify-content: center; }
@@ -475,8 +465,8 @@ button.aa-group-title:hover { background: var(--hue-soft, var(--aa-raised)); }
 
 .aa-typing { display: flex; gap: 5px; padding: 10px 0 18px 38px; }
 .aa-typing span { width: 8px; height: 8px; border-radius: 50%; background: var(--tint-b); animation: aa-blink 1.2s infinite ease-in-out; }
-.aa-typing span:nth-child(2) { animation-delay: 0.15s; background: #f9a8cb; }
-.aa-typing span:nth-child(3) { animation-delay: 0.3s; background: #93c5fd; }
+.aa-typing span:nth-child(2) { animation-delay: 0.15s; }
+.aa-typing span:nth-child(3) { animation-delay: 0.3s; }
 @keyframes aa-blink { 0%, 80%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 
 /* ── result card ──────────────────────────────────────────────────────── */
