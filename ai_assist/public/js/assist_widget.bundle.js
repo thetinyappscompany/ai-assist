@@ -18,6 +18,8 @@
 	var MAX_LOG = 60;
 	var DOCK_PUSH_MIN = 1100; // below this width a docked window covers the page instead of pushing it
 	var HIDE_LAUNCHER_ON = ["point-of-sale"]; // full-screen pages with their own bottom-right buttons
+	// Frappe's own bottom-right tenants; the launcher steps left of them while they show.
+	var CORNER_NEIGHBOURS = [".user-onboarding .onb-panel"];
 
 	var TABS = {
 		chat: {
@@ -71,7 +73,7 @@
 		".aiassist-fab{display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-muted,#6b7280)}",
 		".aiassist-fab:hover{color:var(--text-color,#111)}",
 		".aiassist-navbar-btn{background:none;border:none;padding:4px;margin-right:2px}",
-		".aiassist-launcher{position:fixed;right:20px;bottom:20px;z-index:1035;width:48px;height:48px;border-radius:50%;border:none;padding:0;" +
+		".aiassist-launcher{position:fixed;right:var(--aiassist-right,20px);bottom:20px;z-index:1035;width:48px;height:48px;border-radius:50%;border:none;padding:0;" +
 			"background:var(--aiassist-accent);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;" +
 			"cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}",
 		".aiassist-launcher:hover{transform:scale(1.06);box-shadow:0 8px 24px rgba(0,0,0,.24)}",
@@ -79,7 +81,7 @@
 		".aiassist-launcher.aiassist-hidden{display:none}",
 		".aiassist-unread{position:relative}",
 		".aiassist-launcher.aiassist-unread::after{content:'';position:absolute;top:1px;right:1px;width:12px;height:12px;border-radius:50%;background:#e24b4a;border:2px solid var(--card-bg,#fff)}",
-		".aiassist-panel{position:fixed;z-index:1035;right:20px;bottom:80px;width:380px;height:600px;max-height:calc(100vh - 100px);display:flex;flex-direction:column;" +
+		".aiassist-panel{position:fixed;z-index:1035;right:var(--aiassist-right,20px);bottom:80px;width:380px;height:600px;max-height:calc(100vh - 100px);display:flex;flex-direction:column;" +
 			"background:var(--card-bg,var(--bg-color,#fff));color:var(--text-color,#111);border:1px solid var(--border-color,#e5e7eb);" +
 			"border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.18);overflow:hidden;font-size:13px}",
 		".aiassist-panel.aiassist-dock-right{top:0;right:0;bottom:0;left:auto;width:400px;height:100vh;max-height:100vh;border-radius:0;border-top:none;border-bottom:none;border-right:none}",
@@ -588,6 +590,25 @@
 		}
 		launcher.setAttribute("aria-label", open ? "Close AI Assist" : "Open AI Assist");
 		launcher.title = (open ? "Close AI Assist" : "AI Assist") + " (Alt+A)";
+		var right = cornerRight() + "px";
+		if (document.documentElement.style.getPropertyValue("--aiassist-right") !== right) {
+			document.documentElement.style.setProperty("--aiassist-right", right);
+		}
+	}
+
+	function cornerRight() {
+		// How far from the right edge the launcher (and the small window above it)
+		// must sit to clear whatever Frappe has pinned in the same corner.
+		var right = 20;
+		CORNER_NEIGHBOURS.forEach(function (sel) {
+			var el = document.querySelector(sel);
+			if (!el || !el.getClientRects().length) return;
+			var r = el.getBoundingClientRect();
+			if (r.bottom < innerHeight - 90 || r.right < innerWidth - 90) return;
+			right = Math.max(right, Math.round(innerWidth - r.left + 12));
+		});
+		// On a narrow screen there is no room beside it; share the corner instead.
+		return right + 60 > innerWidth ? 20 : right;
 	}
 
 	function setupDrag() {
