@@ -367,9 +367,11 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 	if out.get("actions"):
 		reply = re.sub(r"\[View in Desk\]\([^)]*\)", "", reply)
 		reply = re.sub(r"(?im)^[\s>*-]*view in desk[\s.!]*$", "", reply).strip()
+	# An instant answer carries the rows it was read from; the widget shows the
+	# first few under the reply.
 	return {"success": True, "reply": reply, "state": new_state,
 		"history": out["history"], "actions": out.get("actions") or [],
-		"draft": out.get("last_draft")}
+		"draft": out.get("last_draft"), "result": out.get("result")}
 
 
 COWORK_TASKS = [
