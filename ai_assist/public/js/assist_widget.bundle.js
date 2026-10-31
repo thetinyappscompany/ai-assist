@@ -389,6 +389,7 @@
 		attachBtn.style.display = tab.upload ? "" : "none";
 		sendBtn.disabled = chats[activeTab].busy;
 		panel.querySelector(".aiassist-hint").textContent = agentsNotice || tab.hint;
+		panel.querySelector('[data-act="full"]').href = "/assist#" + activeTab;
 		var docked = panel.classList.contains("aiassist-dock-right");
 		var dockBtn = panel.querySelector('[data-act="dock"]');
 		dockBtn.innerHTML = docked ? ICONS.undock : ICONS.dock;

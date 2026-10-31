@@ -18,6 +18,16 @@
   "vision_provider",
   "vision_api_key",
   "vision_model",
+  "section_quick_queries",
+  "quick_dashboard",
+  "quick_accounts",
+  "quick_sales",
+  "quick_purchase",
+  "column_break_quick_queries",
+  "quick_inventory",
+  "quick_hr",
+  "quick_manufacturing",
+  "quick_projects",
   "section_logging",
   "log_calls",
   "log_content",
@@ -93,16 +103,16 @@
    "permlevel": 1
   },
   {
-   "depends_on": "eval:!doc.model_managed",
    "fieldname": "section_chat",
    "fieldtype": "Section Break",
+   "hidden": 1,
    "label": "Chat Model (used by every user)",
    "permlevel": 1
   },
   {
-   "depends_on": "eval:!doc.model_managed",
    "fieldname": "section_fallback",
    "fieldtype": "Section Break",
+   "hidden": 1,
    "label": "Fallback",
    "permlevel": 1
   },
@@ -127,9 +137,9 @@
    "permlevel": 1
   },
   {
-   "depends_on": "eval:!doc.model_managed",
    "fieldname": "section_vision",
    "fieldtype": "Section Break",
+   "hidden": 1,
    "label": "Vision",
    "permlevel": 1
   },
@@ -283,12 +293,70 @@
    "fieldname": "mcp_doctypes",
    "fieldtype": "Small Text",
    "label": "Limit to these document types"
+  },
+  {
+   "description": "Departments listed in the side panel of the AI Assist page (/assist). A person only sees a department whose records they can read.",
+   "fieldname": "section_quick_queries",
+   "fieldtype": "Section Break",
+   "label": "Quick Queries"
+  },
+  {
+   "default": "1",
+   "fieldname": "quick_dashboard",
+   "fieldtype": "Check",
+   "label": "Dashboard"
+  },
+  {
+   "default": "1",
+   "fieldname": "quick_accounts",
+   "fieldtype": "Check",
+   "label": "Accounts & Finance"
+  },
+  {
+   "default": "1",
+   "fieldname": "quick_sales",
+   "fieldtype": "Check",
+   "label": "Sales"
+  },
+  {
+   "default": "1",
+   "fieldname": "quick_purchase",
+   "fieldtype": "Check",
+   "label": "Purchase"
+  },
+  {
+   "fieldname": "column_break_quick_queries",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "quick_inventory",
+   "fieldtype": "Check",
+   "label": "Inventory"
+  },
+  {
+   "default": "1",
+   "fieldname": "quick_hr",
+   "fieldtype": "Check",
+   "label": "HR & People"
+  },
+  {
+   "default": "1",
+   "fieldname": "quick_manufacturing",
+   "fieldtype": "Check",
+   "label": "Manufacturing"
+  },
+  {
+   "default": "1",
+   "fieldname": "quick_projects",
+   "fieldtype": "Check",
+   "label": "Projects"
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-29 12:00:00.000000",
+ "modified": "2026-10-31 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Ai Assist",
  "name": "AI Assist Settings",

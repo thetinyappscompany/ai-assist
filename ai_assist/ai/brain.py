@@ -170,6 +170,25 @@ def quick_run(query_id, company=None, extra_filters=None, order_by=None):
 	}, timeout=90)
 
 
+CATALOG_TTL = 3600
+
+
+def quick_catalog():
+	"""The registry's ids, labels and departments, for the /assist side panel.
+
+	Only what a picker needs: what each query runs stays upstream. Cached for
+	an hour, since the list changes when we ship, not while someone is working.
+	"""
+	key = "ai_assist:quick-catalog"
+	cached = frappe.cache().get_value(key)
+	if cached:
+		return cached
+	out = (_call("ai_assist_control.api.quick_catalog", {}, timeout=20) or {}).get("queries") or []
+	if out:
+		frappe.cache().set_value(key, out, expires_in_sec=CATALOG_TTL)
+	return out
+
+
 def quick_ask(message, company=None):
 	"""Basic mode: the answer, a choice of near misses, or an honest miss."""
 	return _call("ai_assist_control.api.quick_ask", {
