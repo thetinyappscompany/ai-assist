@@ -8,6 +8,7 @@
 import frappe
 
 OPERATOR_ROLE = "TTAC Operator"
+SETTINGS = "AI Assist Settings"
 
 
 def ensure_operator_role():
@@ -28,9 +29,34 @@ def ensure_operator_role():
 		}).insert(ignore_permissions=True)
 
 
+def show_quick_departments():
+	"""Start every quick-query department ticked.
+
+	A field default only reaches a single with nothing stored at all. On a site
+	that already has settings, a new tick box reads as off, and the /assist side
+	panel would come up empty. Only a box with no stored value is set, so one
+	someone has unticked stays unticked.
+	"""
+	from ai_assist.api import DEPARTMENTS
+
+	stored = frappe.db.get_singles_dict(SETTINGS)
+	if not stored:
+		# Still on the DocType's defaults. Writing a few boxes here would make
+		# every other field read as unset, Log Every Call included.
+		return
+	for d in DEPARTMENTS:
+		field = "quick_" + d["id"]
+		if field not in stored:
+			frappe.db.set_single_value(SETTINGS, field, 1)
+
+
 def after_migrate():
 	try:
 		ensure_operator_role()
 	except Exception:
 		frappe.log_error(title="ai_assist ensure_operator_role failed")
+	try:
+		show_quick_departments()
+	except Exception:
+		frappe.log_error(title="ai_assist show_quick_departments failed")
 

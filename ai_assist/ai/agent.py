@@ -40,7 +40,7 @@ def run_agent(message, history=None, mode="cowork", extra_system=None,
 		allow_instant=allow_instant,
 	)
 	res = {"reply": out.get("reply") or "Done.", "history": out.get("history") or []}
-	for key in ("last_draft", "actions", "credits", "credits_spent", "instant"):
+	for key in ("last_draft", "actions", "credits", "credits_spent", "instant", "result"):
 		if out.get(key) is not None:
 			res[key] = out[key]
 	return res
