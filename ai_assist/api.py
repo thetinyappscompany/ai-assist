@@ -125,10 +125,13 @@ def boot():
 		"companies": companies,
 		"company": company,
 		"departments": departments,
-		# Follow-ups can point at a query in a hidden department; the chip still needs a name.
+		# Follow-ups can point at a query in a hidden department; the chip still needs a
+		# name, and its department's colour.
 		"labels": {q["id"]: q["label"] for q in catalog},
+		"query_departments": {q["id"]: q.get("department") or "" for q in catalog},
 		"catalog_error": catalog_error,
-		"tasks": [{"id": t["id"], "label": t["label"], "prompt": t["prompt"], "group": dept_label.get(t["department"], "")}
+		"tasks": [{"id": t["id"], "label": t["label"], "prompt": t["prompt"], "department": t["department"],
+			"group": dept_label.get(t["department"], "")}
 			for t in COWORK_TASKS if _can(t["doctype"], t.get("ptype", "create"))],
 	}
 
