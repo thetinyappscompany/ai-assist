@@ -26,7 +26,9 @@
 			greeting: "Ask anything about your business in plain words. I'll answer, and open the right list or report.",
 			placeholder: "Ask a question…",
 			hint: "Reads and opens pages only. Nothing is changed.",
-			suggestions: ["Today's activity", "Who owes us the most?", "Low stock items", "Top customers this month"],
+			// Worded to land on instant answers: free, sub-second, and they work
+			// even when no model is reachable.
+			suggestions: ["Today's activity", "Business overview", "Outstanding receivables", "Low stock items"],
 		},
 		cowork: {
 			agent: "operator",
