@@ -28,6 +28,8 @@
   "quick_hr",
   "quick_manufacturing",
   "quick_projects",
+  "section_developer",
+  "developer_mode",
   "section_logging",
   "log_calls",
   "log_content",
@@ -142,6 +144,20 @@
    "hidden": 1,
    "label": "Vision",
    "permlevel": 1
+  },
+  {
+   "fieldname": "section_developer",
+   "fieldtype": "Section Break",
+   "label": "Developer",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "developer_mode",
+   "fieldtype": "Check",
+   "label": "Developer Mode",
+   "default": "0",
+   "permlevel": 1,
+   "description": "Off by default. Turn it on and a TTAC Operator sees the turn id and diagnostics beside an answer. Both the role and this switch are required, so sharing a screen with this off cannot expose them, and a customer who is System Manager on their own site cannot turn it on."
   },
   {
    "fieldname": "section_logging",
