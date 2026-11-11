@@ -65,6 +65,33 @@ def _settings():
 		return None
 
 
+def dev_mode():
+	"""Whether this person may see the workings. Both, or neither.
+
+	The role says who is allowed to look; the switch says when. Two gates
+	rather than one because they fail in different directions: a role alone
+	leaks on a shared screen the moment we join a customer's call, and a switch
+	alone would hand the customer their own diagnostics the day someone leaves
+	it on.
+
+	Both sit at permlevel 1, where only TTAC Operator has read and write.
+	System Manager holds permlevel 0 only, so a customer who is Administrator
+	on their own site can neither read this field nor turn it on.
+
+	Never raises: an unreadable setting means off, because the safe answer to
+	"may I show the internals" is no.
+	"""
+	try:
+		from ai_assist.install import OPERATOR_ROLE
+
+		if OPERATOR_ROLE not in frappe.get_roles():
+			return False
+		s = _settings()
+		return bool(s and int(s.get("developer_mode") or 0))
+	except Exception:
+		return False
+
+
 def rate_for(provider, model):
 	"""(input_per_million, output_per_million, currency) or None if unrated."""
 	if not model:
