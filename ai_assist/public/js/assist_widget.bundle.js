@@ -371,12 +371,35 @@
 	/* ── conversations: one per tab, kept for this browser tab ───────────── */
 	var chats = {};
 
+	// The draft whose form we have already opened. Creating a draft should put
+	// you in front of it, but only once: re-rendering the card, or flipping
+	// between the Chat and CoWork tabs, must not drag you back to a form you
+	// deliberately navigated away from.
+	var openedDraft = null;
+
+	function draftKey(d) {
+		return d ? d.doctype + "/" + d.docname : null;
+	}
+
+	function openDraftForm(d) {
+		if (!d || !window.frappe || !frappe.set_route) return;
+		// Already looking at it. Re-routing would reload the form and throw away
+		// anything the person had started typing into it.
+		var r = frappe.get_route ? frappe.get_route() : null;
+		if (r && r[0] === "Form" && r[1] === d.doctype && r[2] === d.docname) return;
+		frappe.set_route("Form", d.doctype, d.docname);
+	}
+
 	function loadChats() {
 		var saved = {};
 		try { saved = JSON.parse(sessionStorage.getItem(SS_KEY) || "{}"); } catch (e) {}
 		TAB_IDS.forEach(function (id) {
 			var s = saved[id] || {};
 			chats[id] = { history: s.history || [], state: s.state || null, log: s.log || [], busy: false };
+			// Restored from sessionStorage, so it has been seen before. Without
+			// this, every Desk reload would navigate you to an old draft.
+			var st = chats[id].state;
+			if (st && st.phase === "drafted" && st.draft) openedDraft = draftKey(st.draft);
 		});
 	}
 
@@ -683,11 +706,19 @@
 			'<button type="button" data-act="discard">Discard</button>' +
 			'<button type="button" class="primary" data-act="submit">Submit</button></div>';
 		card.querySelector('[data-act="review"]').addEventListener("click", function () {
-			if (window.frappe && frappe.set_route) frappe.set_route("Form", d.doctype, d.docname);
+			openDraftForm(d);
 		});
 		card.querySelectorAll('[data-act="discard"],[data-act="submit"]').forEach(function (b) {
 			b.addEventListener("click", function () { sendText(activeTab, b.getAttribute("data-act")); });
 		});
+
+		// A draft we have not shown yet: take them to it. The card stays on
+		// screen through the route change, so Submit and Discard are still
+		// under their hand while they read the form.
+		if (openedDraft !== draftKey(d)) {
+			openedDraft = draftKey(d);
+			openDraftForm(d);
+		}
 	}
 
 	function renderChrome() {
