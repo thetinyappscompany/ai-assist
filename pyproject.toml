@@ -9,6 +9,12 @@ readme = "README.md"
 dynamic = ["version"]
 dependencies = [
     # "frappe~=16.0.0" # Installed and managed by bench.
+
+    # Page one of an attached PDF has to become a picture before a vision model
+    # can look at it. This wheel carries its own engine, so the bench needs no
+    # system package: on Frappe Cloud the image is not ours to add one to.
+    # BSD-3-Clause (PDFium) under an Apache-2.0 wrapper, so it is ours to sell.
+    "pypdfium2>=4,<6",
 ]
 
 [build-system]
