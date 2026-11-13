@@ -80,9 +80,11 @@ type Gateway struct {
 	sessions  map[string]*Session
 	mu        sync.RWMutex
 
-	frappeURL  string
-	nodeSecret string
-	log        waLog.Logger
+	frappeURL    string
+	incomingPath string
+	eventPath    string
+	nodeSecret   string
+	log          waLog.Logger
 }
 
 // withPragmas guarantees every pooled connection gets the settings that must be
@@ -121,6 +123,13 @@ func main() {
 		dbPath     = withPragmas(env("WA_DB", "file:wa_sessions.db"))
 		frappeURL  = strings.TrimRight(env("WA_FRAPPE_URL", "http://127.0.0.1:8000"), "/")
 		nodeSecret = os.Getenv("WA_NODE_SECRET")
+		// One node serves many customer sites, and it cannot know which site a
+		// session belongs to: the session id says, and only the control plane
+		// can read it. So events go to the control plane, which hands each one
+		// to the site that owns it. A node run beside a single site can still
+		// point these straight at that site.
+		incomingPath = env("WA_INCOMING_PATH", "/api/method/ai_assist_control.whatsapp.wa_incoming")
+		eventPath    = env("WA_EVENT_PATH", "/api/method/ai_assist_control.whatsapp.wa_session_event")
 	)
 	if nodeSecret == "" {
 		log.Fatal("WA_NODE_SECRET is required — refusing to start an unauthenticated gateway")
@@ -157,6 +166,7 @@ func main() {
 	gw := &Gateway{
 		container: container, db: db, sessions: map[string]*Session{},
 		frappeURL: frappeURL, nodeSecret: nodeSecret, log: logger,
+		incomingPath: incomingPath, eventPath: eventPath,
 	}
 	gw.restoreAll()
 
@@ -655,7 +665,7 @@ func (g *Gateway) onMessage(s *Session, evt *events.Message) {
 		}
 	}
 
-	g.post("/api/method/ai_assist.whatsapp.api.incoming", map[string]any{
+	g.post(g.incomingPath, map[string]any{
 		"media_b64": media,
 		"seconds":   audio.GetSeconds(),
 		"instance":  instance,
@@ -681,7 +691,7 @@ func (g *Gateway) onMessage(s *Session, evt *events.Message) {
 
 // ── talking back to Frappe ───────────────────────────────────────────────────
 func (g *Gateway) notify(payload map[string]any) {
-	g.post("/api/method/ai_assist.whatsapp.api.session_event", payload)
+	g.post(g.eventPath, payload)
 }
 
 func (g *Gateway) post(path string, payload map[string]any) {

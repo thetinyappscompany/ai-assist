@@ -62,7 +62,16 @@ def _client_instance():
 
 
 def _require_node():
-	"""Authenticate the local whatsmeow service."""
+	"""Authenticate whoever is delivering a gateway event.
+
+	A site that owns its node is called by that node and checks the shared
+	secret. Every other site is called by the supplier, which signs with the
+	token this site already uses to talk to it, so there is no second secret
+	for anyone to configure or leak.
+	"""
+	if not _direct():
+		return _require_control()
+
 	secret = _node_secret()
 	if not secret:
 		# Fail closed: an unset secret must not mean "let anyone post messages".
@@ -70,6 +79,22 @@ def _require_node():
 	got = _headers().get("x-node-secret") or ""
 	if not hmac.compare_digest(str(got), str(secret)):
 		frappe.throw(_("Invalid node credentials."), frappe.AuthenticationError)
+
+
+def _require_control():
+	"""Verify the supplier signed this call with our own site token."""
+	from ai_assist.ai import licence
+
+	token = (licence._conf() or {}).get("token")
+	if not token:
+		frappe.throw(_("This site is not connected to AI Assist yet."),
+		             frappe.AuthenticationError)
+	raw = frappe.request.get_data() if frappe.request else b""
+	expected = hmac.new(str(token).encode(), raw, hashlib.sha256).hexdigest()
+	got = _headers().get("x-control-signature") or ""
+	if not hmac.compare_digest(str(got), expected):
+		frappe.local.response["http_status_code"] = 401
+		frappe.throw(_("Invalid signature."), frappe.AuthenticationError)
 
 
 def _rate_limit(instance):
@@ -87,6 +112,39 @@ def _rate_limit(instance):
 			frappe.ValidationError,
 		)
 	cache.set_value(key, used + 1, expires_in_sec=120)
+
+
+def _direct():
+	"""True when this site owns a node and talks to it itself.
+
+	Set only where we run the gateway ourselves: our own operator site, or a
+	dev bench with the binary on localhost. A customer site has none of this,
+	and must not: the node has one shared secret and no notion of tenants, so
+	anything holding it can read, send and log out every other customer's
+	session. Customer sites ask the supplier instead, and are never told an
+	address at all.
+	"""
+	return bool(frappe.conf.get("wa_gateway_node_url"))
+
+
+def _node(action, instance=None, payload=None, method="POST"):
+	"""One gateway action, by whichever route this site has.
+
+	The supplier scopes the call to this site before it reaches the node, so
+	naming an instance here can only ever name one of our own.
+	"""
+	if _direct():
+		path = "/health" if action == "health" else f"/session/{instance}/{action}"
+		return _call_node(path, payload, method)
+
+	from ai_assist.ai import brain
+
+	try:
+		return brain._call("ai_assist_control.whatsapp.wa_node",
+		                   {"action": action, "instance": instance, "payload": payload or {}})
+	except brain.BrainError as e:
+		# The supplier already phrased this for the person reading it.
+		frappe.throw(str(e))
 
 
 def _call_node(path, payload=None, method="POST"):
@@ -135,8 +193,8 @@ def send(to=None, text=None, message_type="text", media_url=None, file_name=None
 	frappe.db.commit()
 
 	try:
-		res = _call_node(
-			f"/session/{instance.name}/send",
+		res = _node(
+			"send", instance.name,
 			{"to": str(to), "type": message_type, "text": text,
 			 "media_url": media_url, "file_name": file_name},
 		)
@@ -399,7 +457,7 @@ def _set_typing(inst, to_number, on=True, ttl=90):
 	agent turn can easily outlast that.
 	"""
 	try:
-		_call_node(f"/session/{inst.name}/typing",
+		_node("typing", inst.name,
 			{"to": to_number, "on": bool(on), "ttl_seconds": int(ttl)})
 	except Exception:
 		pass
@@ -492,7 +550,7 @@ def _send_reply(inst, msg, text):
 		"to_number": msg.from_number, "message_type": "text", "body": text,
 	}).insert(ignore_permissions=True)
 	try:
-		res = _call_node(f"/session/{inst.name}/send", {"to": msg.from_number, "type": "text", "text": text})
+		res = _node("send", inst.name, {"to": msg.from_number, "type": "text", "text": text})
 		out.db_set({"status": "Sent", "wa_message_id": (res or {}).get("id")})
 		if msg.chat:
 			frappe.db.set_value("WhatsApp Chat", msg.chat, {
@@ -585,7 +643,7 @@ def forward_to_client(message_name):
 def pair(instance):
 	"""Start pairing: ask the node to connect and return a QR to scan."""
 	frappe.only_for("System Manager")
-	res = _call_node(f"/session/{instance}/connect", {})
+	res = _node("connect", instance, {})
 	frappe.db.set_value("WhatsApp Instance", instance, {"status": "Pairing", "pair_code": res.get("qr")})
 	frappe.db.commit()
 	if res.get("qr"):
@@ -596,7 +654,7 @@ def pair(instance):
 @frappe.whitelist()
 def logout(instance):
 	frappe.only_for("System Manager")
-	res = _call_node(f"/session/{instance}/logout", {})
+	res = _node("logout", instance, {})
 	frappe.db.set_value("WhatsApp Instance", instance, {"status": "Disconnected", "phone_number": None})
 	frappe.db.commit()
 	return res
@@ -643,4 +701,4 @@ def regenerate_credentials(instance):
 @frappe.whitelist()
 def node_health():
 	frappe.only_for("System Manager")
-	return _call_node("/health", method="GET")
+	return _node("health", method="GET")
