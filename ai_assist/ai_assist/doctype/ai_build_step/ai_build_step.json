@@ -1,0 +1,95 @@
+{
+ "actions": [],
+ "creation": "2026-11-14 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["action", "target_doctype", "target_name", "risk", "state", "note", "payload", "before", "error"],
+ "fields": [
+  {
+   "fieldname": "action",
+   "fieldtype": "Select",
+   "options": "Create\nUpdate\nDelete",
+   "default": "Create",
+   "label": "Action",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "target_doctype",
+   "fieldtype": "Data",
+   "label": "Changes",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "The kind of ERPNext record this step writes, e.g. Custom Field."
+  },
+  {
+   "fieldname": "target_name",
+   "fieldtype": "Data",
+   "label": "Record",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Filled in on apply for a step that creates something."
+  },
+  {
+   "fieldname": "risk",
+   "fieldtype": "Select",
+   "options": "Safe\nCareful\nCode",
+   "label": "Risk",
+   "read_only": 1
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Select",
+   "options": "Pending\nApplied\nFailed\nReverted",
+   "default": "Pending",
+   "label": "State",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "What this step does",
+   "in_list_view": 1,
+   "columns": 3,
+   "description": "In plain words, for the person approving it."
+  },
+  {
+   "fieldname": "payload",
+   "fieldtype": "Code",
+   "options": "JSON",
+   "label": "Change",
+   "description": "The fields this step writes."
+  },
+  {
+   "fieldname": "before",
+   "fieldtype": "Code",
+   "options": "JSON",
+   "label": "Before",
+   "read_only": 1,
+   "description": "What was there when this was applied. This is what a revert restores."
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Error",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-11-14 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Ai Assist",
+ "name": "AI Build Step",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "idx",
+ "sort_order": "ASC",
+ "states": []
+}

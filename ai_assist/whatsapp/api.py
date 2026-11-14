@@ -522,6 +522,16 @@ def _chat_history(msg, limit=12):
 	return out
 
 
+def _agent_builds(agent_id):
+	"""Whether this instance's agent is the one that changes the ERP itself."""
+	from ai_assist.api import _agent_builds as asked
+
+	try:
+		return asked(agent_id)
+	except Exception:
+		return False
+
+
 def _compose_reply(msg, agent_id):
 	"""Registry first — instant and free — then the agent for anything else.
 
@@ -538,9 +548,16 @@ def _compose_reply(msg, agent_id):
 		# WhatsApp thread has no Desk to navigate. The one thing only this side
 		# knows is whether this particular number is trusted to create at all,
 		# and that can only ever take the right away.
-		deny = not frappe.db.get_value("WhatsApp Contact", msg.contact, "allow_create")
+		gates = frappe.db.get_value("WhatsApp Contact", msg.contact,
+		                            ["allow_create", "allow_build"], as_dict=True) or {}
+		builds = _agent_builds(agent_id)
 		out = run_agent(text, _chat_history(msg), mode="desk",
-			allow_instant=True, deny_drafts=bool(deny))
+			# Builder is a conversation, never a one-liner: an instant canned
+			# answer mid-way through "what should I call it" would throw the
+			# thread away and the user would have to start again.
+			allow_instant=not builds,
+			deny_drafts=not gates.get("allow_create"),
+			deny_build=not gates.get("allow_build"))
 		reply = (out.get("reply") or "").strip()
 		if out.get("instant"):
 			# WhatsApp bolds with one asterisk; markdown's two render literally.

@@ -106,7 +106,7 @@
    "fieldtype": "Check",
    "label": "AI Replies",
    "default": "0",
-   "description": "Let this person get AI answers from your ERP data. Off by default \u2014 an unverified number must not be able to query the business."
+   "description": "Let this person get AI answers from your ERP data. Off by default — an unverified number must not be able to query the business."
   },
   {
    "fieldname": "ai_user",
@@ -114,7 +114,7 @@
    "options": "User",
    "label": "Answer as",
    "depends_on": "eval:doc.ai_enabled",
-   "description": "The AI answers this contact with THIS user's permissions. Leave empty and the contact gets the fallback text only \u2014 never live data."
+   "description": "The AI answers this contact with THIS user's permissions. Leave empty and the contact gets the fallback text only — never live data."
   },
   {
    "fieldname": "allow_create",
@@ -122,7 +122,15 @@
    "default": "0",
    "label": "Allow Creating Records",
    "depends_on": "eval:doc.ai_enabled",
-   "description": "Off by default. When on, the AI may create records over WhatsApp as the user above \u2014 transactions as drafts, but masters (Customer, Supplier, Item) are live the moment they are created. What it may create is set by the instance's auto-reply agent."
+   "description": "Off by default. When on, the AI may create records over WhatsApp as the user above — transactions as drafts, but masters (Customer, Supplier, Item) are live the moment they are created. What it may create is set by the instance's auto-reply agent."
+  },
+  {
+   "fieldname": "allow_build",
+   "fieldtype": "Check",
+   "label": "Allow Changing How The ERP Works",
+   "default": "0",
+   "depends_on": "eval:doc.ai_enabled",
+   "description": "Off by default. When on, this contact can ask Builder to stage changes to fields, approvals, views and reports. A staged change still has to be applied, and only the simplest kind can be applied from WhatsApp at all."
   }
  ],
  "index_web_pages_for_search": 0,

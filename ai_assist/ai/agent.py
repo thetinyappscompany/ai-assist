@@ -21,7 +21,7 @@ from ai_assist.ai import brain
 
 
 def run_agent(message, history=None, mode="cowork", extra_system=None,
-              allow_instant=False, deny_drafts=False):
+              allow_instant=False, deny_drafts=False, deny_build=False):
 	"""One conversational turn, reasoned upstream.
 
 	Returns {reply, history, last_draft?, actions?}."""
@@ -34,13 +34,15 @@ def run_agent(message, history=None, mode="cowork", extra_system=None,
 		mode=mode,
 		extra_system=extra_system,
 		deny_drafts=deny_drafts,
+		deny_build=deny_build,
 		channel=ctx.get("channel") or "Desk",
 		agent=ctx.get("agent"),
 		user=ctx.get("user") or frappe.session.user,
 		allow_instant=allow_instant,
 	)
 	res = {"reply": out.get("reply") or "Done.", "history": out.get("history") or []}
-	for key in ("last_draft", "actions", "credits", "credits_spent", "instant", "result"):
+	for key in ("last_draft", "last_build", "actions", "credits", "credits_spent",
+	            "instant", "result"):
 		if out.get(key) is not None:
 			res[key] = out[key]
 	return res

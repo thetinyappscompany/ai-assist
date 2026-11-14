@@ -50,7 +50,12 @@
   "mcp_role",
   "column_break_connector",
   "mcp_rate_limit",
-  "mcp_doctypes"
+  "mcp_doctypes",
+  "section_builder",
+  "builder_enabled",
+  "builder_allow_code",
+  "column_break_builder",
+  "builder_whatsapp"
  ],
  "fields": [
   {
@@ -367,6 +372,38 @@
    "fieldname": "quick_projects",
    "fieldtype": "Check",
    "label": "Projects"
+  },
+  {
+   "fieldname": "section_builder",
+   "fieldtype": "Section Break",
+   "label": "Builder"
+  },
+  {
+   "fieldname": "builder_enabled",
+   "fieldtype": "Check",
+   "label": "Let Builder Change This ERP",
+   "default": "1",
+   "description": "Builder stages changes to fields, workflows, views, reports and permissions. Nothing it proposes happens until a System Manager applies it."
+  },
+  {
+   "fieldname": "builder_allow_code",
+   "fieldtype": "Check",
+   "label": "Allow Changes That Run Code",
+   "default": "0",
+   "depends_on": "builder_enabled",
+   "description": "Server and client scripts, webhooks, scheduled jobs, new document types. These can run anything and send data anywhere, so they are off until you decide otherwise, and they can only ever be approved on screen."
+  },
+  {
+   "fieldname": "column_break_builder",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "builder_whatsapp",
+   "fieldtype": "Check",
+   "label": "Approve Simple Changes On WhatsApp",
+   "default": "1",
+   "depends_on": "builder_enabled",
+   "description": "A change that only adds a way to look at data (a dashboard, a view, a kanban board) can be approved by replying on WhatsApp. Anything that changes how the ERP behaves still needs the review screen."
   }
  ],
  "index_web_pages_for_search": 0,

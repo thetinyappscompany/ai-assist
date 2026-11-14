@@ -1,5 +1,5 @@
 /* AI Assist — full page (/assist). Pairs with assist_page.bundle.css and www/assist/index.html.
- * Two tabs, each its own conversation with its own agent:
+ * Three tabs, each its own conversation with its own agent:
  *  - Chat (the Analyst): plain questions, plus the side panel's quick queries, which run
  *    straight away and come back as a full table to sort, filter, export or open in ERPNext
  *  - CoWork (the Operator): plain requests and uploaded bills become drafts; nothing is
@@ -28,8 +28,12 @@
 			greeting: "Tell me what to record, or upload a bill. I'll prepare a draft for you to check before anything is submitted.",
 			placeholder: "Create a payment for…", hint: "Creates drafts only. You approve every submission.",
 			suggestions: ["Record a customer payment", "Create a sales invoice", "Raise a material request"], upload: true },
+		builder: { agent: "builder", title: "What should we change?",
+			greeting: "Tell me how your business needs ERPNext to work. I'll ask what I need, show you the plan, and stage the change for you to approve. Nothing goes live until you apply it.",
+			placeholder: "Add an approval, a field, a report…", hint: "Stages changes. You apply them.",
+			suggestions: ["Require my approval on big orders", "Add a field to Sales Invoice", "Email me overdue invoices weekly"] },
 	};
-	var TAB_IDS = ["chat", "cowork"];
+	var TAB_IDS = ["chat", "cowork", "builder"];
 	var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
 
 	function svg(d, size, width) {
@@ -762,7 +766,7 @@
 		threads[tab].scrollTop = threads[tab].scrollHeight;
 		patchPrefs({ tab: tab });
 		if (location.hash !== "#" + tab && window.history && history.replaceState) history.replaceState(null, "", "#" + tab);
-		document.title = (tab === "cowork" ? "CoWork" : "Chat") + " · AI Assist";
+		document.title = ({ cowork: "CoWork", builder: "Builder" }[tab] || "Chat") + " · AI Assist";
 	}
 
 	function newChat() {

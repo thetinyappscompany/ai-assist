@@ -221,12 +221,12 @@ def hear(audio_b64, filename="voice.ogg", mime="audio/ogg"):
 
 def ask(message, history=None, mode="desk", extra_system=None,
         channel="Desk", agent=None, user=None, allow_instant=False,
-        deny_drafts=False):
+        deny_drafts=False, deny_build=False):
 	"""One turn. The question goes up; the answer, and what it cost, come down.
 
 	We send which agent is asking, not what that agent is allowed to do. The
-	one thing we can say about permissions is `deny_drafts`, and it can only
-	take the right away, never grant it.
+	only things we can say about permissions are `deny_drafts` and `deny_build`,
+	and both can only take a right away, never grant one.
 	"""
 	user = user or frappe.session.user
 	register_user(user)
@@ -240,6 +240,7 @@ def ask(message, history=None, mode="desk", extra_system=None,
 			"channel": channel,
 			"agent": agent,
 			"deny_drafts": 1 if deny_drafts else 0,
+			"deny_build": 1 if deny_build else 0,
 			"extra_system": extra_system,
 		}),
 	}
