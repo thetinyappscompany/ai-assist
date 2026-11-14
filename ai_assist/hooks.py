@@ -11,8 +11,8 @@ app_license = "mit"
 # on a stale widget after each change.
 app_include_js = "assist_widget.bundle.js"
 
-after_migrate = ["ai_assist.install.after_migrate", "ai_assist.whatsapp.install.after_migrate"]
-after_install = ["ai_assist.install.after_migrate", "ai_assist.whatsapp.install.after_migrate"]
+after_migrate = ["ai_assist.install.after_migrate"]
+after_install = ["ai_assist.install.after_migrate"]
 
 # Apps
 # ------------------

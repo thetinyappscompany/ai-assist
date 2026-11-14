@@ -31,7 +31,6 @@
   "node",
   "pair_code",
   "section_billing",
-  "plan",
   "column_break_billing",
   "billing_starts_on"
  ],
@@ -103,7 +102,7 @@
   },
   {
    "default": "8",
-   "description": "Outbound cap per minute. Keep this low \u2014 bursty, machine-timed sending is what gets numbers banned.",
+   "description": "Outbound cap per minute. Keep this low — bursty, machine-timed sending is what gets numbers banned.",
    "fieldname": "rate_limit_per_minute",
    "fieldtype": "Int",
    "label": "Rate Limit (msgs/min)"
@@ -148,13 +147,6 @@
    "fieldname": "section_billing",
    "fieldtype": "Section Break",
    "label": "Billing"
-  },
-  {
-   "description": "No plan means usage is metered but nothing is charged.",
-   "fieldname": "plan",
-   "fieldtype": "Link",
-   "label": "Plan",
-   "options": "Gateway Plan"
   },
   {
    "fieldname": "column_break_billing",
