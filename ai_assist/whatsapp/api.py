@@ -378,31 +378,41 @@ def autoreply(message_name):
 		_send_reply(inst, msg, lic.get("message") or licence.NO_KEY_MESSAGE)
 		return
 
-	# A voice note has no text until we make some. Transcribe before the gates so
-	# the body is populated for the agent, the history and the chat log alike.
-	if msg.message_type == "audio" and not (msg.body or "").strip():
-		_set_typing(inst, msg.from_number, True, ttl=90)
-		if not _voice_text(msg):
-			_send_reply(inst, msg,
-				"Sorry, I could not make out that voice note. Could you send it again, "
-				"or type the question?")
-			return
-	if not (msg.body or "").strip():
-		return
-
 	enabled, as_user = frappe.db.get_value(
 		"WhatsApp Contact", msg.contact, ["ai_enabled", "ai_user"]) or (0, None)
 	# A contact with no mapped ERP user gets no data. The node posts as Guest, so
 	# without this the agent would either answer as Guest (every read denied) or,
 	# worse, be handed an admin session by a message from any number on earth.
+	# Resolved before transcription as well as before the agent: a voice note
+	# costs a model call, and a number we will not answer must not be able to
+	# spend one.
 	if not (enabled and as_user and frappe.db.exists("User", as_user)):
 		fallback = (inst.get("auto_reply_fallback") or "").strip()
 		if fallback:
 			_send_reply(inst, msg, fallback)
 		else:
-			# Nothing is going out, so stop any indicator we turned on while
-			# transcribing — otherwise the sender watches us "type" for 90s.
+			# Nothing is going out, so leave no indicator running on their phone.
 			_set_typing(inst, msg.from_number, False)
+		return
+
+	# A voice note has no text until we make some, and making some is a call to
+	# the control plane, which answers for a person rather than for a site. This
+	# job runs as Guest, who holds no key there, so the transcript is fetched as
+	# the same user the agent will answer as.
+	if msg.message_type == "audio" and not (msg.body or "").strip():
+		_set_typing(inst, msg.from_number, True, ttl=90)
+		prev = frappe.session.user
+		try:
+			frappe.set_user(as_user)
+			heard = _voice_text(msg)
+		finally:
+			frappe.set_user(prev)
+		if not heard:
+			_send_reply(inst, msg,
+				"Sorry, I could not make out that voice note. Could you send it again, "
+				"or type the question?")
+			return
+	if not (msg.body or "").strip():
 		return
 
 	prev = frappe.session.user
