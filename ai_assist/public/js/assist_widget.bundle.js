@@ -4,8 +4,9 @@
  *    answer is on its way, shows a count and a one-line preview when one lands), plus a
  *    small Orbi next to the notification bell and in the sidebar where the layout has
  *    them; Alt+A toggles, Esc minimises
- *  - two tabs, each its own conversation: Chat (the Analyst agent: instant answer
- *    first, the model when that can't) and CoWork (the Operator agent: drafts you approve)
+ *  - three tabs, each its own conversation: Chat (the Analyst agent: instant answer
+ *    first, the model when that can't), CoWork (the Operator agent: drafts you approve)
+ *    and Builder (the Builder agent: changes to the ERP itself, staged for approval)
  *  - compact window above the launcher, docked to the right edge, or dragged anywhere
  *    (persisted); conversations survive a reload of this browser tab
  *  - the agent can answer AND navigate the Desk (list/form/report with filters)
@@ -61,8 +62,24 @@
 			],
 			upload: true,
 		},
+		builder: {
+			agent: "builder",
+			label: "Builder",
+			sub: "Change the ERP",
+			icon: "builder",
+			ask: "what should I change?",
+			greeting: "Tell me how your business needs ERPNext to work. I'll ask what I need, show you the plan, and stage the change for you to approve.",
+			placeholder: "Add an approval, a field, a report…",
+			hint: "Nothing goes live until you apply it.",
+			hintIcon: "shield",
+			suggestions: [
+				{ text: "Require my approval on big orders", icon: "shield" },
+				{ text: "Add a field to Sales Invoice", icon: "receipt" },
+				{ text: "Email me overdue invoices weekly", icon: "activity" },
+			],
+		},
 	};
-	var TAB_IDS = ["chat", "cowork"];
+	var TAB_IDS = ["chat", "cowork", "builder"];
 
 	function svg(d, size, width) {
 		return '<svg viewBox="0 0 24 24" width="' + (size || 16) + '" height="' + (size || 16) +
@@ -84,6 +101,9 @@
 		chat: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>', 18),
 		cowork: svg('<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M13 3v6h6"/><path d="M13 3l6 6v2"/>' +
 			'<path d="M18.4 13.6a1.9 1.9 0 0 1 2.7 2.7L16 21.4l-3.5.9.9-3.5z"/>', 18),
+		// sliders: the ERP's own settings, moved
+		builder: svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2"/>' +
+			'<circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>', 18),
 		activity: svg('<path d="M3 12h4l3-8 4 16 3-8h4"/>', 16, 2),
 		chart: svg('<path d="M3 21h18"/><path d="M6 17v-6M11 17V5M16 17v-9"/>', 16, 2),
 		receipt: svg('<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>', 16, 2),

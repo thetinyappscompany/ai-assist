@@ -223,6 +223,15 @@ def _agent_allows_drafts(agent_id):
 	return False
 
 
+def _agent_builds(agent_id):
+	"""Whether the chosen agent changes the ERP itself, as the control plane
+	sees it. Used here only to keep instant answers out of a build thread."""
+	for a in list_agents()["agents"]:
+		if a.get("agent_id") == agent_id:
+			return bool(a.get("allow_build"))
+	return False
+
+
 @frappe.whitelist()
 def desk_chat(message, history=None, agent="analyst", state=None):
 	"""The widget's and the /assist page's endpoint. Which agent is asking
@@ -280,8 +289,10 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 		# The registry answers a fresh question for free upstream, before any
 		# model is called. Never mid-thread or on a pending draft, where it
 		# would hijack the conversation.
+		# Builder is never a one-liner: an instant canned answer in the middle of
+		# "what should I call the field" would throw the conversation away.
 		out = run_agent(msg, history=history or [], extra_system=extra,
-			allow_instant=not history and not draft)
+			allow_instant=not history and not draft and not _agent_builds(agent))
 	except Exception as e:
 		return {"success": True, "reply": _friendly_ai_error(e),
 			"state": state or {"phase": "idle"}, "history": history or []}
@@ -299,7 +310,8 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 	# first few under the reply, the page the whole table.
 	return {"success": True, "reply": reply, "state": new_state,
 		"history": out["history"], "actions": out.get("actions") or [],
-		"draft": out.get("last_draft"), "result": out.get("result")}
+		"draft": out.get("last_draft"), "result": out.get("result"),
+		"build": out.get("last_build")}
 
 
 @frappe.whitelist()

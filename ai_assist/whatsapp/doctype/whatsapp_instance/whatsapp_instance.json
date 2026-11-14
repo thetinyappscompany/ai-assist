@@ -190,7 +190,7 @@
    "fieldname": "auto_reply_agent",
    "fieldtype": "Select",
    "label": "Agent",
-   "options": "analyst\noperator"
+   "options": "analyst\noperator\nbuilder"
   },
   {
    "fieldname": "column_break_ai",

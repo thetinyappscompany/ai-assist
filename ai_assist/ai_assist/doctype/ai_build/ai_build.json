@@ -1,0 +1,146 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "format:BUILD-{YY}-{#####}",
+ "creation": "2026-11-14 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": ["title", "status", "risk", "column_break_head", "requested_by", "channel", "created_from", "section_plan", "summary", "plan", "section_steps", "steps", "section_diff", "diff_html", "section_result", "applied_by", "applied_on", "applied_from", "column_break_result", "reverted_on", "error"],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Change",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_global_search": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "options": "Draft\nReady\nApplied\nFailed\nReverted\nDiscarded",
+   "default": "Draft",
+   "label": "Status",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "risk",
+   "fieldtype": "Select",
+   "options": "Safe\nCareful\nCode",
+   "label": "Risk",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Safe only adds a way to look at data. Careful changes how the ERP behaves. Code runs code."
+  },
+  {"fieldname": "column_break_head", "fieldtype": "Column Break"},
+  {
+   "fieldname": "requested_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Asked by",
+   "read_only": 1
+  },
+  {
+   "fieldname": "channel",
+   "fieldtype": "Select",
+   "options": "Desk\nWhatsApp\nAPI",
+   "default": "Desk",
+   "label": "Asked from",
+   "read_only": 1
+  },
+  {
+   "fieldname": "created_from",
+   "fieldtype": "Data",
+   "label": "Conversation",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {"fieldname": "section_plan", "fieldtype": "Section Break", "label": "The plan"},
+  {
+   "fieldname": "summary",
+   "fieldtype": "Small Text",
+   "label": "In one line"
+  },
+  {
+   "fieldname": "plan",
+   "fieldtype": "Text Editor",
+   "label": "What this will do",
+   "description": "Written for the person approving it, not for a developer."
+  },
+  {"fieldname": "section_steps", "fieldtype": "Section Break", "label": "Steps"},
+  {
+   "fieldname": "steps",
+   "fieldtype": "Table",
+   "options": "AI Build Step",
+   "label": "Steps"
+  },
+  {"fieldname": "section_diff", "fieldtype": "Section Break", "label": "What changes"},
+  {
+   "fieldname": "diff_html",
+   "fieldtype": "HTML",
+   "label": "Diff"
+  },
+  {"fieldname": "section_result", "fieldtype": "Section Break", "label": "Result"},
+  {
+   "fieldname": "applied_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Applied by",
+   "read_only": 1
+  },
+  {
+   "fieldname": "applied_on",
+   "fieldtype": "Datetime",
+   "label": "Applied on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "applied_from",
+   "fieldtype": "Data",
+   "label": "Approved from",
+   "read_only": 1
+  },
+  {"fieldname": "column_break_result", "fieldtype": "Column Break"},
+  {
+   "fieldname": "reverted_on",
+   "fieldtype": "Datetime",
+   "label": "Taken back on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Error",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-14 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Ai Assist",
+ "name": "AI Build",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}
