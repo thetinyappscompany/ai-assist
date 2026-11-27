@@ -15,10 +15,25 @@ belt, the permission rule is the braces.
 import json
 
 import frappe
+from frappe.utils.user import is_website_user
 from frappe import _
 from frappe.utils import get_datetime, now_datetime
 
 LIST_LIMIT = 80
+
+
+def _desk_only():
+	"""Copilot is a Desk page, so a Website User has no business here.
+
+	Everything below is scoped to frappe.session.user, which keeps threads
+	private but does not say who may have one. A portal customer is a logged-in
+	user: without this they could call send() straight and spend the site's AI
+	credits on a page they cannot even open. The doctype's permission row says
+	role "All" because every Desk user needs their own thread, and "All"
+	reaches website users too; this is where that is narrowed.
+	"""
+	if is_website_user():
+		raise frappe.PermissionError(_("Copilot is available in the Desk."))
 
 
 def _mine(name):
@@ -50,6 +65,7 @@ def _row(doc_or_dict):
 @frappe.whitelist()
 def conversations(limit=LIST_LIMIT):
 	"""The sidebar list, newest first. Grouping by day is the page's job."""
+	_desk_only()
 	rows = frappe.get_all(
 		"AI Conversation",
 		filters={"user": frappe.session.user},
@@ -63,6 +79,7 @@ def conversations(limit=LIST_LIMIT):
 @frappe.whitelist()
 def conversation(name):
 	"""One thread, as people read it. The model transcript is not sent down."""
+	_desk_only()
 	doc = _mine(name)
 	return {
 		"success": True,
@@ -84,6 +101,7 @@ def conversation(name):
 @frappe.whitelist()
 def start(agent="analyst"):
 	"""An empty thread. Created up front so the first reply has somewhere to land."""
+	_desk_only()
 	doc = frappe.get_doc({
 		"doctype": "AI Conversation",
 		"title": _("New chat"),
@@ -102,6 +120,7 @@ def send(message, conversation=None, agent="analyst"):
 	nothing is persisted and the page can offer the question again rather than
 	leaving a user message hanging with no answer under it.
 	"""
+	_desk_only()
 	from ai_assist import api
 
 	msg = (message or "").strip()
@@ -150,6 +169,7 @@ def send(message, conversation=None, agent="analyst"):
 
 @frappe.whitelist()
 def rename(conversation, title):
+	_desk_only()
 	doc = _mine(conversation)
 	doc.title = (title or "").strip()[:220] or _("New chat")
 	doc.save()
@@ -158,6 +178,7 @@ def rename(conversation, title):
 
 @frappe.whitelist()
 def remove(conversation):
+	_desk_only()
 	doc = _mine(conversation)
 	doc.delete()
 	return {"success": True}
@@ -166,6 +187,7 @@ def remove(conversation):
 @frappe.whitelist()
 def clear_all():
 	"""Delete every thread of the calling user. Used by the page, never bulk."""
+	_desk_only()
 	names = frappe.get_all("AI Conversation", filters={"user": frappe.session.user}, pluck="name")
 	for n in names:
 		frappe.delete_doc("AI Conversation", n, ignore_permissions=False)
@@ -179,6 +201,7 @@ def shortcuts():
 	Only offered on an empty thread, and only questions this app can actually
 	answer, so the first click does not teach the user that Copilot guesses.
 	"""
+	_desk_only()
 	return {"success": True, "shortcuts": [
 		{"icon": "💰", "label": _("Who owes me money"), "prompt": _("Which customers have outstanding invoices, and how much?")},
 		{"icon": "📈", "label": _("This month's sales"), "prompt": _("What did we sell this month compared with last month?")},

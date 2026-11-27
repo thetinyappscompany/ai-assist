@@ -160,6 +160,21 @@ class TestCopilotConversations(unittest.TestCase):
 		finally:
 			frappe.set_user("Administrator")
 
+	def test_a_website_user_is_refused(self):
+		"""The doctype's permission row says role "All", which reaches portal
+		users. Copilot is a Desk page and every answer costs the site a model
+		call, so a customer with a portal login must not be able to call it
+		straight even though the row would let them own a row."""
+		portal = _throwaway_website_user()
+		frappe.set_user(portal)
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				copilot.send("Spending someone else's credits")
+			with self.assertRaises(frappe.PermissionError):
+				copilot.conversations()
+		finally:
+			frappe.set_user("Administrator")
+
 	def test_the_list_only_shows_your_own(self):
 		user = _throwaway_user()
 		frappe.set_user(user)
@@ -192,5 +207,18 @@ def _throwaway_user(email="copilot-tester@example.com"):
 			"last_name": "Tester",
 			"send_welcome_email": 0,
 			"roles": [{"role": "System Manager"}],
+		}).insert(ignore_permissions=True)
+	return email
+
+
+def _throwaway_website_user(email="copilot-portal@example.com"):
+	if not frappe.db.exists("User", email):
+		frappe.get_doc({
+			"doctype": "User",
+			"email": email,
+			"first_name": "Copilot",
+			"last_name": "Portal",
+			"send_welcome_email": 0,
+			"user_type": "Website User",
 		}).insert(ignore_permissions=True)
 	return email
