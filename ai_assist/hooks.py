@@ -11,6 +11,13 @@ app_license = "mit"
 # on a stale widget after each change.
 app_include_js = "assist_widget.bundle.js"
 
+# Copilot page styles. Bundled for the same reason as the widget above: a
+# fixed /assets URL is cached for a year, so an edit would reach nobody who
+# had already loaded the old file. Everything in it is namespaced under
+# .ai-copilot, so loading it on every Desk page costs one request and changes
+# nothing outside that page.
+app_include_css = "copilot.bundle.css"
+
 after_migrate = ["ai_assist.install.after_migrate", "ai_assist.whatsapp.install.after_migrate"]
 after_install = ["ai_assist.install.after_migrate", "ai_assist.whatsapp.install.after_migrate"]
 

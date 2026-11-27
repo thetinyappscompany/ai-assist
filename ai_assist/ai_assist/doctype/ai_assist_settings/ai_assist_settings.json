@@ -18,6 +18,10 @@
   "vision_provider",
   "vision_api_key",
   "vision_model",
+  "section_copilot",
+  "copilot_is_home",
+  "column_break_copilot",
+  "copilot_help",
   "section_logging",
   "log_calls",
   "log_content",
@@ -283,6 +287,26 @@
    "fieldname": "mcp_doctypes",
    "fieldtype": "Small Text",
    "label": "Limit to these document types"
+  },
+  {
+   "fieldname": "section_copilot",
+   "fieldtype": "Section Break",
+   "label": "Copilot Page"
+  },
+  {
+   "fieldname": "copilot_is_home",
+   "fieldtype": "Check",
+   "label": "Open Copilot instead of the app grid",
+   "description": "Makes /app land on the Copilot conversation page for everyone on this site. Clearing it puts the app grid back. Nothing else changes: every workspace and list stays exactly where it was."
+  },
+  {
+   "fieldname": "column_break_copilot",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "copilot_help",
+   "fieldtype": "HTML",
+   "options": "<p class='text-muted small'>Copilot is at <a href='/app/copilot'>/app/copilot</a> whether or not this is switched on.</p>"
   }
  ],
  "index_web_pages_for_search": 0,

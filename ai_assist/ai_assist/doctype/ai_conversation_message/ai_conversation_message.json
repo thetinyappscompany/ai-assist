@@ -1,0 +1,28 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-11-26 10:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["role", "sent_on", "agent", "content", "actions_json"],
+ "fields": [
+  {"fieldname": "role", "fieldtype": "Select", "in_list_view": 1, "label": "Role", "options": "user\nassistant", "reqd": 1, "columns": 1},
+  {"fieldname": "sent_on", "fieldtype": "Datetime", "label": "Sent On", "in_list_view": 1, "columns": 2},
+  {"fieldname": "agent", "fieldtype": "Data", "label": "Agent"},
+  {"fieldname": "content", "fieldtype": "Long Text", "in_list_view": 1, "label": "Content", "columns": 6},
+  {"fieldname": "actions_json", "fieldtype": "Small Text", "label": "Actions (JSON)"}
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-11-26 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Ai Assist",
+ "name": "AI Conversation Message",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "idx",
+ "sort_order": "ASC",
+ "states": []
+}
