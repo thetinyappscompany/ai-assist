@@ -289,7 +289,16 @@ def _call(rid, params):
 	# that is missing here may simply be one this site does not offer. Say which,
 	# or the model will keep trying.
 	if name not in offered:
-		if name in {t.get("name") for t in (catalogue.catalogue().get("tools") or [])}:
+		# Telling a read-only connector apart from a tool that does not exist
+		# needs the unfiltered catalogue, which may mean a call out. That call
+		# is allowed to fail: the better sentence is a nicety, the error is the
+		# point, and a model asking for a tool we do not have must get a
+		# protocol error rather than a traceback.
+		try:
+			every = {t.get("name") for t in (catalogue.catalogue().get("tools") or [])}
+		except Exception:
+			every = set()
+		if name in every:
 			return _error(rid, -32006, _(
 				"{0} is not available: this connector is read-only. Nothing on this "
 				"site can be created or changed through it.").format(name))
