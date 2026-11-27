@@ -536,6 +536,11 @@ def session_event():
 			"status": update.get("status"),
 			"phone_number": update.get("phone_number"),
 		},
+		# Scoped to the instance's own document room. Unscoped, this went to
+		# every connected user on the site, and the payload carries a client's
+		# phone number. The people who need it are the ones with the form open.
+		doctype="WhatsApp Instance",
+		docname=instance,
 		after_commit=True,
 	)
 	return {"ok": True}
@@ -581,7 +586,7 @@ def forward_to_client(message_name):
 
 
 # ── admin (gateway operators, normal Frappe auth) ────────────────────────────
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def pair(instance):
 	"""Start pairing: ask the node to connect and return a QR to scan."""
 	frappe.only_for("System Manager")
@@ -593,7 +598,7 @@ def pair(instance):
 	return res
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def logout(instance):
 	frappe.only_for("System Manager")
 	res = _call_node(f"/session/{instance}/logout", {})
