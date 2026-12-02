@@ -83,6 +83,15 @@ def _can(doctype, ptype="read"):
 	return bool(frappe.db.exists("DocType", doctype)) and frappe.has_permission(doctype, ptype)
 
 
+def _can_build():
+	from ai_assist.builder import engine
+
+	try:
+		return bool(engine.can_build() and engine.settings()["enabled"])
+	except Exception:
+		return False
+
+
 @frappe.whitelist()
 def boot():
 	"""Everything the /assist page draws before the first question, in one call."""
@@ -122,6 +131,9 @@ def boot():
 	return {
 		"user": {"name": user.name, "full_name": user.full_name or user.name, "image": user.user_image},
 		"is_manager": "System Manager" in frappe.get_roles(),
+		# Whether to draw the Builder tab. What Builder may actually do is checked
+		# again, on this site, every time a change is staged or applied.
+		"can_build": _can_build(),
 		"companies": companies,
 		"company": company,
 		"departments": departments,

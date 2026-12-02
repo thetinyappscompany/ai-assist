@@ -748,7 +748,7 @@
 
 	/* ── tabs, theme, chrome ────────────────────────────────────────────── */
 	function setTab(tab) {
-		if (!TABS[tab]) return;
+		if (!TABS[tab] || !threads[tab]) return;
 		activeTab = tab;
 		app.setAttribute("data-active", tab); // the CSS tints bubbles and the composer by it
 		app.querySelectorAll(".aa-tabs button").forEach(function (b) {
@@ -884,6 +884,10 @@
 		side = app.querySelector(".aa-side");
 		sideBody = side.querySelector(".aa-side-body");
 		TAB_IDS.forEach(function (id) { threads[id] = app.querySelector('[data-thread="' + id + '"]'); });
+		// A tab this script knows and the page does not would otherwise stop the
+		// whole page on its first line: it did, when Builder arrived here before
+		// it arrived in the template. A tab with nowhere to draw is left out.
+		TAB_IDS = TAB_IDS.filter(function (id) { return threads[id]; });
 		form = app.querySelector(".aa-composer");
 		ta = form.querySelector("textarea");
 		sendBtn = form.querySelector(".aa-send");
@@ -902,13 +906,20 @@
 		loadChats();
 		TAB_IDS.forEach(renderThread);
 		bind();
-		setTab(tabFromHash() || loadPrefs().tab || "chat");
+		var wanted = tabFromHash() || loadPrefs().tab;
+		setTab(threads[wanted] ? wanted : "chat"); // a remembered tab this page may no longer have
 		if (!isNarrow()) ta.focus(); // on a phone this would throw the keyboard over the page
 
 		call("ai_assist.api.boot").then(function (m) {
 			B = m || {};
 			B.labels = B.labels || {};
 			B.companies = B.companies || [];
+			// Builder changes how the ERP works, so its tab is only drawn for
+			// someone this site would let apply a change. Everyone else would be
+			// offered a conversation that ends in a refusal.
+			var builderTab = app.querySelector('.aa-tabs [data-tab="builder"]');
+			if (builderTab) builderTab.hidden = !B.can_build;
+			if (!B.can_build && activeTab === "builder") setTab("chat");
 			renderUser();
 			renderSide();
 		}, function (err) {
