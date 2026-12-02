@@ -11,25 +11,19 @@ from frappe.utils import cint, nowdate
 
 
 def _friendly_ai_error(e):
+	"""The sentence to show for a turn that failed.
+
+	Anything raised by the licence check or by the control plane already carries
+	a sentence written for a person, so it is passed on as it is. Everything
+	else happened on this site, and a traceback is not an answer.
+	"""
+	from ai_assist.ai.brain import BrainError
 	from ai_assist.ai.licence import LicenceError
 
-	# A licence failure already carries a sentence written for a person; it must
-	# not be rewritten as a provider problem the operator cannot act on.
-	if isinstance(e, LicenceError):
+	if isinstance(e, (LicenceError, BrainError)):
 		return str(e)
-	msg = str(e)
-	if "tier_not_allowed" in msg or ("403" in msg and "subscription" in msg.lower()):
-		return ("The configured AI model isn't available on this API key's plan. Set a "
-			"free-tier model (e.g. 'mistral-small-latest') or a different provider/key in "
-			"AI Assist Settings.")
-	if "NameResolutionError" in msg or "Max retries exceeded" in msg or "Connection" in msg:
-		return ("Couldn't reach the AI provider. Your internet/VPN connection dropped for a "
-			"moment. Check the connection and try again.")
-	if "429" in msg or "rate" in msg.lower():
-		return "The AI provider is rate-limiting right now. Wait a moment and try again. (Tip: switch to Groq or DeepSeek in AI Assist Settings for higher limits.)"
-	if "401" in msg or "invalid" in msg.lower() and "key" in msg.lower():
-		return "The AI key looks invalid. Check AI Assist Settings."
-	return "AI error: " + msg[:200]
+	frappe.log_error(title="AI Assist turn failed")
+	return _("AI Assist could not answer just now. Please try again.")
 
 
 def _company(value=None):
@@ -276,7 +270,6 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 			doc = frappe.get_doc(draft["doctype"], draft["docname"])
 			doc.submit()
 			_remember("creation", f"{nowdate()}: submitted {draft['doctype']} \"{draft['docname']}\"")
-			link = draft.get("link") or f"/app/{draft['doctype'].replace(' ', '-').lower()}/{draft['docname']}"
 			return {"success": True, "reply": f"Submitted. **{draft['docname']}** is now live.",
 				"state": {"phase": "idle"}, "history": [],
 				"actions": [{"type": "form", "doctype": draft["doctype"], "name": draft["docname"]}]}

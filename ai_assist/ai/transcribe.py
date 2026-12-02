@@ -6,7 +6,7 @@
 # makes a confirmation ("yes, create it") mean anything. A transcript is also
 # what makes the chat log readable to a human later.
 #
-# This used to call Groq's Whisper endpoint from here, which meant a Groq key
+# This used to call a speech service from here, which meant that service's key
 # had to be stored on this site for it. It is not this site's key, and anyone
 # who is Administrator here could read it, so the call moved to the control
 # plane along with everything else that needs a key.

@@ -6,18 +6,6 @@
  "engine": "InnoDB",
  "field_order": [
   "model_managed",
-  "section_chat",
-  "provider",
-  "api_key",
-  "model",
-  "section_fallback",
-  "fallback_provider",
-  "fallback_api_key",
-  "fallback_model",
-  "section_vision",
-  "vision_provider",
-  "vision_api_key",
-  "vision_model",
   "section_quick_queries",
   "quick_dashboard",
   "quick_accounts",
@@ -59,98 +47,6 @@
  ],
  "fields": [
   {
-   "default": "groq",
-   "description": "No longer used. The model is chosen by AI Assist, not on this site.",
-   "fieldname": "provider",
-   "fieldtype": "Select",
-   "hidden": 1,
-   "label": "AI Provider",
-   "options": "groq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous",
-   "permlevel": 1,
-   "read_only": 1
-  },
-  {
-   "description": "No longer used. The model is chosen by AI Assist, not on this site.",
-   "fieldname": "api_key",
-   "fieldtype": "Password",
-   "hidden": 1,
-   "label": "API Key",
-   "permlevel": 1,
-   "read_only": 1
-  },
-  {
-   "description": "No longer used. The model is chosen by AI Assist, not on this site.",
-   "fieldname": "model",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "Model",
-   "permlevel": 1,
-   "read_only": 1
-  },
-  {
-   "description": "Optional \u2014 model used for invoice/receipt image reading",
-   "fieldname": "vision_model",
-   "fieldtype": "Data",
-   "label": "Vision Model",
-   "permlevel": 1
-  },
-  {
-   "description": "Optional \u2014 provider for reading invoice/receipt images (empty = same as AI Provider)",
-   "fieldname": "vision_provider",
-   "fieldtype": "Select",
-   "label": "Vision Provider",
-   "options": "\ngroq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous",
-   "permlevel": 1
-  },
-  {
-   "description": "Optional \u2014 key for the vision provider (empty = main API Key)",
-   "fieldname": "vision_api_key",
-   "fieldtype": "Password",
-   "label": "Vision API Key",
-   "permlevel": 1
-  },
-  {
-   "fieldname": "section_chat",
-   "fieldtype": "Section Break",
-   "hidden": 1,
-   "label": "Chat Model (used by every user)",
-   "permlevel": 1
-  },
-  {
-   "fieldname": "section_fallback",
-   "fieldtype": "Section Break",
-   "hidden": 1,
-   "label": "Fallback",
-   "permlevel": 1
-  },
-  {
-   "description": "Used when the primary provider fails or is rate-limited. Leave empty for none.",
-   "fieldname": "fallback_provider",
-   "fieldtype": "Select",
-   "label": "Fallback Provider",
-   "options": "\ngroq\ndeepseek\nanthropic\nopenai\ngemini\nmistral\nqwen\nnous",
-   "permlevel": 1
-  },
-  {
-   "fieldname": "fallback_api_key",
-   "fieldtype": "Password",
-   "label": "Fallback API Key",
-   "permlevel": 1
-  },
-  {
-   "fieldname": "fallback_model",
-   "fieldtype": "Data",
-   "label": "Fallback Model",
-   "permlevel": 1
-  },
-  {
-   "fieldname": "section_vision",
-   "fieldtype": "Section Break",
-   "hidden": 1,
-   "label": "Vision",
-   "permlevel": 1
-  },
-  {
    "fieldname": "section_developer",
    "fieldtype": "Section Break",
    "label": "Developer",
@@ -179,7 +75,7 @@
   {
    "default": "1",
    "depends_on": "log_calls",
-   "description": "Keeps what was asked and answered. This is the client's own business data \u2014 turn it off to keep the usage figures without the content.",
+   "description": "Keeps what was asked and answered. This is the client's own business data — turn it off to keep the usage figures without the content.",
    "fieldname": "log_content",
    "fieldtype": "Check",
    "label": "Store Prompts and Responses"
@@ -409,7 +305,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-31 12:00:00.000000",
+ "modified": "2026-12-02 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Ai Assist",
  "name": "AI Assist Settings",
