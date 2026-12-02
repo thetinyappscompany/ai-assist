@@ -289,7 +289,13 @@ def _call(rid, params):
 	# that is missing here may simply be one this site does not offer. Say which,
 	# or the model will keep trying.
 	if name not in offered:
-		if name in {t.get("name") for t in (catalogue.catalogue().get("tools") or [])}:
+		# Asked a second time, and a second time it may have nothing to say. A
+		# tool we cannot place is then simply unknown, which is the answer below.
+		try:
+			published = {t.get("name") for t in (catalogue.catalogue().get("tools") or [])}
+		except catalogue.NoCatalogue:
+			published = set()
+		if name in published:
 			return _error(rid, -32006, _(
 				"{0} is not available: this connector is read-only. Nothing on this "
 				"site can be created or changed through it.").format(name))
