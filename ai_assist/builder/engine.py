@@ -1,9 +1,9 @@
 # ai_assist/builder/engine.py
 # Applying a change set, and taking it back.
 #
-# Crator's safety is a sandbox copy of the whole site plus a side-by-side diff.
-# We do not have a second site to work on, but we have something Frappe gives us
-# for free: almost everything Builder touches IS a record. A Custom Field, a
+# The usual way to make this safe is a sandbox copy of the whole site plus a
+# side-by-side diff. We do not have a second site to work on, but we have
+# something Frappe gives us for free: almost everything Builder touches IS a record. A Custom Field, a
 # Workflow, a Notification, a Dashboard Chart are rows, not code. So a change set
 # can be staged as inert rows, shown as a field-level diff, applied in one go,
 # and taken back from the snapshot we kept of what was there before.

@@ -1,9 +1,27 @@
 ### AI Assist
 
 Ask your ERPNext a question in plain language and get the answer with the documents behind it. This is the app a
-customer installs on their own ERPNext site. It talks only to the AI Assist control site
-([ai-assist-control](https://github.com/thetinyappscompany/ai-assist-control)), which answers, meters credits and
-bills through TTAC HQ.
+customer installs on their own ERPNext site.
+
+### What this app is, and what it is not
+
+This app is the part that runs on your site: the chat widget and the `/assist` page, the setup and account pages,
+the connector for Claude and ChatGPT, the WhatsApp inbox, and the code that reads and drafts documents **as the
+person who asked**, under that person's own ERPNext permissions.
+
+It does not contain the assistant. The reasoning runs on the AI Assist service, which this site calls over HTTPS:
+it works out what to look up, asks this site for it with the asking user's key, and writes the answer. So the app
+needs a connection to the service and credits on the account to answer anything. Without them it installs and
+opens, and tells you it is not connected.
+
+What that means for your data:
+
+- Nothing is submitted for you. The assistant creates drafts; a person submits them.
+- A question is answered with the permissions of whoever asked it, never more. To make that possible this site
+  issues an ERPNext API key for each person the first time they use the assistant, and shares it with the service.
+- The connector for Claude and ChatGPT runs entirely on your site and spends no credits. See `docs/CONNECTOR.md`.
+- Changes to the ERP itself (fields, workflows, reports) are staged as an AI Build that a System Manager reviews,
+  applies, and can take back.
 
 ### Installation
 
