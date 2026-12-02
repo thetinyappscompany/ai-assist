@@ -95,7 +95,7 @@ function showCredentials(frm) {
 					<tr><td><b>Webhook Secret</b></td><td><code>${frappe.utils.escape_html(c.webhook_secret || "")}</code></td></tr>
 				</table>
 				<p class="text-muted small">${__("Send a message:")}</p>
-				<pre style="white-space:pre-wrap">curl -X POST ${base}/api/method/wa_gateway.api.send \\
+				<pre style="white-space:pre-wrap">curl -X POST ${base}/api/method/ai_assist.whatsapp.api.send \\
   -H "X-WA-Key: ${frappe.utils.escape_html(c.api_key || "")}" \\
   -H "X-WA-Secret: &lt;secret&gt;" \\
   -H "Content-Type: application/json" \\

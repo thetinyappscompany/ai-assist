@@ -1,13 +1,14 @@
-# wa_gateway/api.py
+# ai_assist/whatsapp/api.py
 # Two separate trust boundaries live in this file, and they must not be confused:
 #
 #   * CLIENT endpoints (send, status) are called by tenant ERPNext sites over the
 #     public internet. They are guest endpoints authenticated ONLY by an instance's
 #     api_key + api_secret. The key decides which instance you are; a client can
 #     never name another tenant's instance.
-#   * NODE endpoints (incoming, session_event) are called by the local whatsmeow
-#     service. They are authenticated by a shared node secret and should never be
-#     reachable from outside the box.
+#   * NODE endpoints (incoming, session_event) are called by whatever holds the
+#     live WhatsApp sessions. On a customer's site that is the supplier, which
+#     signs each call with this site's own token. The node itself is not part of
+#     this app and a customer never runs one.
 
 import hashlib
 import hmac
@@ -220,11 +221,11 @@ def status():
 	}
 
 
-# ── node-facing API (the local whatsmeow service) ────────────────────────────
+# ── node-facing API (whatever holds the sessions) ────────────────────────────
 def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None):
 	"""Find or create the contact and the chat an inbound message belongs to.
 
-	WaveDesk models an inbox as contact -> chat -> messages, and that shape is
+	An inbox is modelled as contact -> chat -> messages, and that shape is
 	what makes assignment, resolution and reporting possible at all; a flat
 	message log cannot express "who is this" or "is this handled".
 	"""
@@ -462,9 +463,9 @@ def _set_typing(inst, to_number, on=True, ttl=90):
 	"""Show (or clear) the "typing…" indicator on the recipient's phone.
 
 	Best-effort by design: a presence hint must never cost us the actual reply,
-	so every failure here is swallowed. The node refreshes it on its own — see
-	setTyping in gateway/main.go — because WhatsApp expires it after ~25s and an
-	agent turn can easily outlast that.
+	so every failure here is swallowed. The node refreshes it on its own,
+	because WhatsApp expires it after ~25s and an agent turn can easily outlast
+	that.
 	"""
 	try:
 		_node("typing", inst.name,
