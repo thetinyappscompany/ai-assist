@@ -190,7 +190,8 @@ def _negotiate(asked):
 	return PROTOCOL_VERSIONS[0]
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+# Open to guests on purpose: without a session the caller gets the sign-in challenge and nothing else.
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 def serve():
 	"""One MCP request.
 
@@ -342,7 +343,8 @@ def _call(rid, params):
 	return _result(rid, out)
 
 
-def _limited_doctype(args):
+# `args` is the arguments object of a tool call, named the way the protocol names it.
+def _limited_doctype(args):  # nosemgrep: overusing-args
 	"""Why this site will not let the connector near that doctype, or None.
 
 	An allowlist is a blunter instrument than permissions and that is the point:

@@ -238,7 +238,8 @@ def boot():
 	}
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def quick_query(query_id, company=None):
 	"""Run one quick query. What it does is decided upstream; this just asks."""
 	from ai_assist.ai import brain
@@ -346,7 +347,8 @@ def _agent_builds(agent_id):
 	return False
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def desk_chat(message, history=None, agent="analyst", state=None):
 	"""The widget's and the /assist page's endpoint. Which agent is asking
 	travels up; what that agent may do is decided upstream."""

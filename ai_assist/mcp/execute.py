@@ -130,7 +130,8 @@ def is_submittable(doctype):
 		return doctype not in MASTERS
 
 
-def _doctype(args):
+# `args` is the arguments object of a tool call, named the way the protocol names it.
+def _doctype(args):  # nosemgrep: overusing-args
 	dt = (args.get("doctype") or "").strip()
 	if not dt:
 		raise ValueError(_("doctype is required."))
