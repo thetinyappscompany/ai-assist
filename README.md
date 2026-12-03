@@ -22,6 +22,8 @@ What that means for your data:
 - The connector for Claude and ChatGPT runs entirely on your site and spends no credits. See `docs/CONNECTOR.md`.
 - Changes to the ERP itself (fields, workflows, reports) are staged as an AI Build that a System Manager reviews,
   applies, and can take back.
+- On WhatsApp the assistant answers only numbers on the team whitelist, each as its own ERP user. See
+  `docs/WHATSAPP-TEAM.md`.
 
 ### Installation
 

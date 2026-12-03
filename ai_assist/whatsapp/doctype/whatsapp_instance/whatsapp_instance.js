@@ -14,6 +14,9 @@ frappe.ui.form.on("WhatsApp Instance", {
 			);
 		}
 		frm.add_custom_button(__("Show Client Credentials"), () => showCredentials(frm));
+		// Who this number takes questions and tasks from is one list, not a
+		// setting on each contact, and this is the form people look for it on.
+		frm.add_custom_button(__("Team Whitelist"), () => frappe.set_route("List", "WhatsApp Team Member"));
 
 		const colour = { Connected: "green", Pairing: "orange", Disconnected: "red" }[frm.doc.status] || "gray";
 		frm.dashboard.set_headline(

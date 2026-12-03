@@ -178,7 +178,7 @@
   },
   {
    "default": "0",
-   "description": "Answer incoming messages automatically. Only contacts with AI Replies enabled are answered.",
+   "description": "Let the assistant answer messages to this number. It only ever answers numbers on the team whitelist, each as its own ERP user.",
    "fieldname": "auto_reply",
    "fieldtype": "Check",
    "label": "Reply with AI"
@@ -198,7 +198,7 @@
   },
   {
    "depends_on": "auto_reply",
-   "description": "Sent to contacts who are not AI-enabled. Leave blank to stay silent.",
+   "description": "Sent to a number that is not on the team whitelist, once a day at most. Leave blank to stay silent.",
    "fieldname": "auto_reply_fallback",
    "fieldtype": "Small Text",
    "label": "Reply to everyone else"
@@ -206,7 +206,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-09-29 10:00:00.000000",
+ "modified": "2026-12-03 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "WhatsApp",
  "name": "WhatsApp Instance",

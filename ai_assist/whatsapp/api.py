@@ -406,28 +406,36 @@ def _was_group(msg):
 
 
 def _contact_gate(contact):
-	"""Who, if anyone, this number is answered as.
+	"""Who, if anyone, this number is answered as, and what they may ask for.
 
-	Returns {"blocked": bool, "user": name or None}. A phone number is the only
-	proof of identity WhatsApp gives us, so every way that proof can go stale is
-	checked on each message, not when the contact was set up:
+	Returns {"blocked", "user", "allow_create", "allow_build"}. A phone number
+	is the only proof of identity WhatsApp gives us, so the answer is read from
+	the team whitelist on every message, not remembered from when the number
+	was set up. Each of these makes a number nobody:
 
-	- the contact has been blocked here;
-	- the assistant was never switched on for it, or no ERP user is named;
-	- the ERP user it names has since been disabled. Someone who has left the
-	  company keeps their phone, and their number would otherwise keep their
-	  sight of the books for as long as nobody remembered this form.
+	- it is not on the whitelist, or its entry is paused;
+	- the ERP user its entry names has since been disabled. Someone who has
+	  left the company keeps their phone, and their number would otherwise keep
+	  their sight of the books for as long as nobody remembered the list.
+
+	And a contact blocked in the inbox gets nothing at all, whitelisted or not.
 	"""
+	from ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member import member_for
+
+	nobody = {"blocked": False, "user": None, "allow_create": False, "allow_build": False}
 	row = frappe.db.get_value(
-		"WhatsApp Contact", contact, ["ai_enabled", "ai_user", "blocked"], as_dict=True) or {}
+		"WhatsApp Contact", contact, ["phone", "blocked"], as_dict=True) or {}
 	if cint(row.get("blocked")):
-		return {"blocked": True, "user": None}
-	user = (row.get("ai_user") or "").strip()
-	if not cint(row.get("ai_enabled")) or not user or user == "Guest":
-		return {"blocked": False, "user": None}
-	if not cint(frappe.db.get_value("User", user, "enabled")):
-		return {"blocked": False, "user": None}
-	return {"blocked": False, "user": user}
+		return dict(nobody, blocked=True)
+	member = member_for(row.get("phone"))
+	if not member:
+		return nobody
+	user = (member.get("user") or "").strip()
+	if not user or user == "Guest" or not cint(frappe.db.get_value("User", user, "enabled")):
+		return nobody
+	return {"blocked": False, "user": user,
+	        "allow_create": bool(cint(member.get("allow_create"))),
+	        "allow_build": bool(cint(member.get("allow_build")))}
 
 
 def _once(key, seconds):
@@ -462,9 +470,9 @@ def autoreply(message_name):
 	Runs in the background: the node must never wait on a model call to finish
 	delivering a message.
 
-	Three gates, deliberately. The instance must have auto_reply on, the contact
-	must be ai_enabled, AND that contact must name the ERP user whose permissions
-	the answer is built with. Answering a stranger's "who owes us money" with real
+	Three gates, deliberately. The instance must have auto_reply on, the number
+	must be on the team whitelist, AND its entry must name an enabled ERP user,
+	whose permissions the answer is built with. Answering a stranger's "who owes us money" with real
 	figures would be a data breach wearing a chatbot costume, so unknown numbers
 	get the fallback text or nothing at all.
 	"""
@@ -554,7 +562,7 @@ def autoreply(message_name):
 		telemetry.set_context(channel="WhatsApp", user=as_user,
 			agent=inst.get("auto_reply_agent") or "analyst",
 			reference_doctype="WhatsApp Message", reference_name=msg.name)
-		reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst")
+		reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst", gate)
 	finally:
 		frappe.set_user(prev)
 		telemetry.clear_context()
@@ -670,7 +678,7 @@ def _agent_builds(agent_id):
 		return False
 
 
-def _compose_reply(msg, agent_id):
+def _compose_reply(msg, agent_id, gate=None):
 	"""Registry first — instant and free — then the agent for anything else.
 
 	Both now happen in one call upstream: the control plane tries the
@@ -686,8 +694,7 @@ def _compose_reply(msg, agent_id):
 		# WhatsApp thread has no Desk to navigate. The one thing only this side
 		# knows is whether this particular number is trusted to create at all,
 		# and that can only ever take the right away.
-		gates = frappe.db.get_value("WhatsApp Contact", msg.contact,
-		                            ["allow_create", "allow_build"], as_dict=True) or {}
+		gates = gate if gate is not None else _contact_gate(msg.contact)
 		builds = _agent_builds(agent_id)
 		out = run_agent(text, _chat_history(msg), mode="desk",
 			# Builder is a conversation, never a one-liner: an instant canned

@@ -147,51 +147,68 @@ class TestWhoANumberIs(unittest.TestCase):
 	"""_contact_gate(): a phone number is the whole of the sign-in."""
 
 	USER = "wa-safety@example.com"
+	@property
+	def NOBODY(self):
+		return {"blocked": False, "user": None, "allow_create": False, "allow_build": False}
 
 	def setUp(self):
 		_clean()
+		frappe.db.delete("WhatsApp Team Member", {"phone": PHONE})
 		frappe.db.delete("User", {"name": self.USER})
 		frappe.get_doc({"doctype": "User", "email": self.USER, "first_name": "Safety",
 		                "send_welcome_email": 0}).insert(ignore_permissions=True)
 		self.contact = frappe.get_doc({
-			"doctype": "WhatsApp Contact", "phone": PHONE, "ai_enabled": 1,
-			"ai_user": self.USER}).insert(ignore_permissions=True).name
+			"doctype": "WhatsApp Contact", "phone": PHONE}).insert(ignore_permissions=True).name
+		self.member = frappe.get_doc({
+			"doctype": "WhatsApp Team Member", "member_name": "Safety", "phone": PHONE,
+			"user": self.USER, "allow_create": 0}).insert(ignore_permissions=True).name
 
 	def tearDown(self):
 		frappe.db.rollback()
 		_clean()
+		frappe.db.delete("WhatsApp Team Member", {"phone": PHONE})
 		frappe.db.delete("User", {"name": self.USER})
 		frappe.db.commit()
 
-	def test_a_mapped_enabled_user_is_answered(self):
-		self.assertEqual(wa._contact_gate(self.contact), {"blocked": False, "user": self.USER})
+	def test_a_whitelisted_number_is_answered_as_its_user(self):
+		self.assertEqual(wa._contact_gate(self.contact), {
+			"blocked": False, "user": self.USER, "allow_create": False, "allow_build": False})
 
-	def test_someone_who_has_left_is_not(self):
+	def test_what_it_may_do_comes_from_its_entry(self):
+		frappe.db.set_value("WhatsApp Team Member", self.member, {"allow_create": 1, "allow_build": 1})
+		gate = wa._contact_gate(self.contact)
+		self.assertTrue(gate["allow_create"] and gate["allow_build"])
+
+	def test_a_number_that_is_not_on_the_list_is_nobody(self):
+		frappe.db.delete("WhatsApp Team Member", {"phone": PHONE})
+		self.assertEqual(wa._contact_gate(self.contact), self.NOBODY)
+
+	def test_a_paused_entry_is_nobody(self):
+		frappe.db.set_value("WhatsApp Team Member", self.member, "enabled", 0)
+		self.assertEqual(wa._contact_gate(self.contact), self.NOBODY)
+
+	def test_someone_who_has_left_is_not_answered(self):
 		# The offboarding hole. The user is disabled in ERPNext on their last
-		# day; nobody remembers the WhatsApp contact; the phone keeps working.
+		# day; nobody remembers the WhatsApp list; the phone keeps working.
 		frappe.db.set_value("User", self.USER, "enabled", 0)
+		self.assertEqual(wa._contact_gate(self.contact), self.NOBODY)
+
+	def test_a_deleted_user_is_not_answered(self):
+		frappe.db.set_value("WhatsApp Team Member", self.member, "user", "nobody@example.com")
 		self.assertIsNone(wa._contact_gate(self.contact)["user"])
 
-	def test_a_deleted_user_is_not(self):
-		frappe.db.set_value("WhatsApp Contact", self.contact, "ai_user", "nobody@example.com")
-		self.assertIsNone(wa._contact_gate(self.contact)["user"])
-
-	def test_a_blocked_contact_is_blocked_whatever_else_is_ticked(self):
+	def test_a_blocked_contact_is_blocked_even_on_the_list(self):
 		frappe.db.set_value("WhatsApp Contact", self.contact, "blocked", 1)
-		self.assertEqual(wa._contact_gate(self.contact), {"blocked": True, "user": None})
-
-	def test_switched_off_or_unmapped_is_nobody(self):
-		frappe.db.set_value("WhatsApp Contact", self.contact, "ai_enabled", 0)
-		self.assertIsNone(wa._contact_gate(self.contact)["user"])
-		frappe.db.set_value("WhatsApp Contact", self.contact, {"ai_enabled": 1, "ai_user": None})
-		self.assertIsNone(wa._contact_gate(self.contact)["user"])
+		gate = wa._contact_gate(self.contact)
+		self.assertTrue(gate["blocked"])
+		self.assertIsNone(gate["user"])
 
 	def test_guest_is_never_somebody(self):
-		frappe.db.set_value("WhatsApp Contact", self.contact, "ai_user", "Guest")
+		frappe.db.set_value("WhatsApp Team Member", self.member, "user", "Guest")
 		self.assertIsNone(wa._contact_gate(self.contact)["user"])
 
 	def test_a_number_nobody_has_seen_is_nobody(self):
-		self.assertEqual(wa._contact_gate("no-such-contact"), {"blocked": False, "user": None})
+		self.assertEqual(wa._contact_gate("no-such-contact"), self.NOBODY)
 
 
 def _autoreply(gate, raw=None, fallback="", over_limit=False, once=True, body="hello"):
@@ -227,9 +244,9 @@ def _autoreply(gate, raw=None, fallback="", over_limit=False, once=True, body="h
 	return seen
 
 
-SOMEBODY = {"blocked": False, "user": "Administrator"}
-NOBODY = {"blocked": False, "user": None}
-BLOCKED = {"blocked": True, "user": None}
+SOMEBODY = {"blocked": False, "user": "Administrator", "allow_create": True, "allow_build": False}
+NOBODY = {"blocked": False, "user": None, "allow_create": False, "allow_build": False}
+BLOCKED = {"blocked": True, "user": None, "allow_create": False, "allow_build": False}
 
 
 class TestWhatGoesBack(unittest.TestCase):
