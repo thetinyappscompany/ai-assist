@@ -18,6 +18,7 @@
   "section_ai",
   "auto_reply",
   "auto_reply_agent",
+  "voice_replies",
   "column_break_ai",
   "auto_reply_fallback",
   "section_api",
@@ -193,6 +194,15 @@
    "options": "analyst\noperator\nbuilder"
   },
   {
+   "default": "Never",
+   "depends_on": "auto_reply",
+   "fieldname": "voice_replies",
+   "fieldtype": "Select",
+   "options": "Never\nWhen They Send A Voice Note\nAlways",
+   "label": "Answer With A Voice Message",
+   "description": "The text reply always goes. With this on, a short answer is also sent as a voice message, in the language it was written in. Long answers and lists are sent as text only. Each voice message uses credits."
+  },
+  {
    "fieldname": "column_break_ai",
    "fieldtype": "Column Break"
   },
@@ -206,7 +216,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-03 00:00:00.000000",
+ "modified": "2026-12-03 14:10:00.000000",
  "modified_by": "Administrator",
  "module": "WhatsApp",
  "name": "WhatsApp Instance",

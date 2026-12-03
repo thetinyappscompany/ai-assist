@@ -242,6 +242,17 @@ def hear(audio_b64, filename="voice.ogg", mime="audio/ogg"):
 	}, timeout=150)
 
 
+def speak(text, channel="WhatsApp"):
+	"""Have an answer said aloud. Comes back with no audio when it is not one to say.
+
+	Which voice says it, and whose service that is, is decided upstream. So is
+	whether an answer is worth saying: a long list is for reading.
+	"""
+	return _call("ai_assist_control.api.speak", {
+		"text": text, "context": json.dumps(dict(_who(), channel=channel)),
+	}, timeout=90)
+
+
 # ─── Asking ───────────────────────────────────────────────────────────────────
 
 def ask(message, history=None, mode="desk", extra_system=None,

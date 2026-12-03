@@ -22,8 +22,10 @@ What that means for your data:
 - The connector for Claude and ChatGPT runs entirely on your site and spends no credits. See `docs/CONNECTOR.md`.
 - Changes to the ERP itself (fields, workflows, reports) are staged as an AI Build that a System Manager reviews,
   applies, and can take back.
-- On WhatsApp the assistant answers only numbers on the team whitelist, each as its own ERP user. See
-  `docs/WHATSAPP-TEAM.md`.
+- On WhatsApp the assistant answers only numbers on the team whitelist, each as its own ERP user. A voice note is
+  answered in text, and as a voice message too if the number is set to. See `docs/WHATSAPP-TEAM.md`.
+- It is the same ERPNext expert in the app and on WhatsApp: it reads your figures, drafts documents, and explains
+  how something is done in ERPNext or why something was refused.
 
 ### Installation
 

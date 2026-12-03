@@ -569,9 +569,15 @@ def autoreply(message_name):
 	if reply:
 		# A transcript is a guess, so show the user what was heard before acting
 		# on it — a misheard amount is far cheaper to catch here than afterwards.
+		answer = reply
 		if msg.get("transcript"):
 			reply = f"\u201c{msg.transcript}\u201d\n\n{reply}"
 		_send_reply(inst, msg, reply)
+		# The text has gone, so whatever happens to the voice the person has
+		# their answer. What is spoken is the answer alone: reading their own
+		# words back to them aloud is noise.
+		if _wants_voice(inst, msg):
+			_send_voice(inst, msg, answer, as_user)
 	else:
 		_set_typing(inst, msg.from_number, False)
 
@@ -730,6 +736,71 @@ def _send_reply(inst, msg, text):
 	except Exception as e:
 		out.db_set({"status": "Failed", "error": str(e)[:500]})
 	frappe.db.commit()
+
+
+VOICE_NEVER = "Never"
+VOICE_FOR_VOICE = "When They Send A Voice Note"
+VOICE_ALWAYS = "Always"
+
+
+def _wants_voice(inst, msg):
+	"""Whether this number answers this message aloud as well as in text."""
+	mode = (inst.get("voice_replies") or VOICE_NEVER).strip()
+	if mode == VOICE_ALWAYS:
+		return True
+	# The default worth having: someone who spoke gets spoken to, and someone
+	# who typed in a meeting does not have their phone start talking.
+	return mode == VOICE_FOR_VOICE and msg.get("message_type") == "audio"
+
+
+def _send_voice(inst, msg, text, as_user):
+	"""Send the answer again as a voice message. Best-effort, every step of it.
+
+	Only ever called after the text reply has been sent, and only for an answer
+	to someone on the whitelist: the holding text, the licence notice and the
+	"slow down" notice are never spoken. Nothing here may raise. A voice that
+	fails is a missing extra, and the job it runs in has already done its work.
+	"""
+	from ai_assist.ai import brain
+
+	prev = frappe.session.user
+	try:
+		# Asked as the same person the answer was built for, as the transcript is.
+		frappe.set_user(as_user)
+		spoken = brain.speak(text) or {}
+	except Exception as e:
+		frappe.log_error(title="WhatsApp voice reply failed", message=str(e)[:500])
+		return False
+	finally:
+		frappe.set_user(prev)
+
+	audio = spoken.get("audio")
+	if not audio:
+		# Not an error: voice replies are off upstream, or this answer was a
+		# list or a long one, which is for reading.
+		return False
+
+	out = frappe.get_doc({
+		"doctype": "WhatsApp Message", "instance": inst.name,
+		"contact": msg.contact, "chat": msg.chat,
+		"direction": "Outgoing", "status": "Queued",
+		"to_number": msg.from_number, "message_type": "audio",
+		"media_mime": (spoken.get("mime") or "")[:140],
+		# No body: the words are already in the text reply beside it, and a
+		# body here would put every answer into the next turn's history twice.
+		"transcript": (spoken.get("said") or "")[:2000],
+	}).insert(ignore_permissions=True)
+	try:
+		res = _node("send", inst.name, {
+			"to": msg.from_number, "type": "audio", "audio_b64": audio,
+			"mime": spoken.get("mime") or "", "ptt": bool(spoken.get("ptt"))})
+		out.db_set({"status": "Sent", "wa_message_id": (res or {}).get("id")})
+		sent = True
+	except Exception as e:
+		out.db_set({"status": "Failed", "error": str(e)[:500]})
+		sent = False
+	frappe.db.commit()
+	return sent
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

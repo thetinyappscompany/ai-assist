@@ -59,6 +59,29 @@ same in Hindi and Gujarati script, or a thumbs up.
 - **In the Desk nothing changes.** There the record opens in front of the
   person, so it is created at once, as before.
 
+## Answering with a voice message
+
+Each WhatsApp number has **Answer With A Voice Message**, on the WhatsApp
+Instance form under **Reply with AI**:
+
+| Setting | What happens |
+|---|---|
+| Never | Text replies only. This is how a number starts. |
+| When They Send A Voice Note | Someone who speaks gets the answer in text and then as a voice message. Someone who types gets text. |
+| Always | Every answer is sent in text and then as a voice message. |
+
+- The text reply always goes first. The voice message is the same answer again.
+- It is spoken in the language of the answer, and the assistant answers in the
+  language it was asked in: English, Hindi, Gujarati and others.
+- Only short answers are spoken. A long list or a table is sent as text only.
+- What the person said is shown in the text so a mishearing can be caught. It
+  is not read back aloud.
+- Only people on the whitelist are ever answered by voice. The reply to
+  everyone else stays text.
+- Each voice message uses credits. Your AI Assist account page shows how many.
+- If nothing is spoken although this is on, voice replies are not part of your
+  plan yet. Ask your AI Assist provider.
+
 ## Taking access away
 
 Any one of these stops a number at the next message:
