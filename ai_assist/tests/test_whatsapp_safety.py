@@ -58,17 +58,25 @@ def _clean():
 
 def _deliver(queued, **over):
 	"""Post one inbound event through incoming(), past the signature check."""
-	body = {"instance": INSTANCE, "id": "WAMID-1", "from": PHONE, "to": PHONE,
-	        "type": "text", "text": "how much do customers owe us",
-	        "timestamp": int(time.time())}
+	body = {
+		"instance": INSTANCE,
+		"id": "WAMID-1",
+		"from": PHONE,
+		"to": PHONE,
+		"type": "text",
+		"text": "how much do customers owe us",
+		"timestamp": int(time.time()),
+	}
 	body.update(over)
 	frappe.local.request = _Request(body)
 
 	def _enqueue(method, **kw):
 		queued.append((method.rsplit(".", 1)[-1], kw.get("message_name")))
 
-	with mock.patch.object(wa, "_require_node"), \
-	     mock.patch.object(wa.frappe, "enqueue", side_effect=_enqueue):
+	with (
+		mock.patch.object(wa, "_require_node"),
+		mock.patch.object(wa.frappe, "enqueue", side_effect=_enqueue),
+	):
 		return wa.incoming()
 
 
@@ -78,8 +86,9 @@ class TestWhatWakesTheAssistant(unittest.TestCase):
 	def setUp(self):
 		self._request = getattr(frappe.local, "request", None)
 		_clean()
-		frappe.get_doc({"doctype": "WhatsApp Instance", "instance_id": INSTANCE,
-		                "label": "Safety test"}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{"doctype": "WhatsApp Instance", "instance_id": INSTANCE, "label": "Safety test"}
+		).insert(ignore_permissions=True)
 		self.queued = []
 
 	def tearDown(self):
@@ -110,8 +119,7 @@ class TestWhatWakesTheAssistant(unittest.TestCase):
 		self.assertEqual(len(self._woken()), 2)
 
 	def test_something_said_in_a_group_does_not_wake_it(self):
-		_deliver(self.queued, is_group=True, to="120363024512345678",
-		         group_subject="120363024512345678@g.us")
+		_deliver(self.queued, is_group=True, to="120363024512345678", group_subject="120363024512345678@g.us")
 		self.assertEqual(self._woken(), [])
 		# Stored all the same: the inbox is for people too.
 		self.assertEqual(frappe.db.count("WhatsApp Message", {"instance": INSTANCE}), 1)
@@ -121,16 +129,20 @@ class TestWhatWakesTheAssistant(unittest.TestCase):
 		# colleague landed in their one-to-one chat, which is not a group, and
 		# the assistant answered it with their permissions.
 		direct = _deliver(self.queued)
-		grouped = _deliver(self.queued, id="WAMID-G", is_group=True,
-		                   to="120363024512345678", group_subject="120363024512345678@g.us")
+		grouped = _deliver(
+			self.queued,
+			id="WAMID-G",
+			is_group=True,
+			to="120363024512345678",
+			group_subject="120363024512345678@g.us",
+		)
 		chat = lambda m: frappe.db.get_value("WhatsApp Message", m["message"], "chat")  # noqa: E731
 		self.assertNotEqual(chat(direct), chat(grouped))
 		self.assertEqual(frappe.db.get_value("WhatsApp Chat", chat(grouped), "is_group"), 1)
 		self.assertEqual(frappe.db.get_value("WhatsApp Chat", chat(direct), "is_group"), 0)
 
 	def test_an_instruction_from_hours_ago_is_kept_but_not_carried_out(self):
-		_deliver(self.queued, text="raise the invoice for ACME",
-		         timestamp=int(time.time()) - 3 * 3600)
+		_deliver(self.queued, text="raise the invoice for ACME", timestamp=int(time.time()) - 3 * 3600)
 		self.assertEqual(self._woken(), [])
 		self.assertEqual(frappe.db.count("WhatsApp Message", {"instance": INSTANCE}), 1)
 
@@ -147,6 +159,7 @@ class TestWhoANumberIs(unittest.TestCase):
 	"""_contact_gate(): a phone number is the whole of the sign-in."""
 
 	USER = "wa-safety@example.com"
+
 	@property
 	def NOBODY(self):
 		return {"blocked": False, "user": None, "allow_create": False, "allow_build": False}
@@ -155,13 +168,27 @@ class TestWhoANumberIs(unittest.TestCase):
 		_clean()
 		frappe.db.delete("WhatsApp Team Member", {"phone": PHONE})
 		frappe.db.delete("User", {"name": self.USER})
-		frappe.get_doc({"doctype": "User", "email": self.USER, "first_name": "Safety",
-		                "send_welcome_email": 0}).insert(ignore_permissions=True)
-		self.contact = frappe.get_doc({
-			"doctype": "WhatsApp Contact", "phone": PHONE}).insert(ignore_permissions=True).name
-		self.member = frappe.get_doc({
-			"doctype": "WhatsApp Team Member", "member_name": "Safety", "phone": PHONE,
-			"user": self.USER, "allow_create": 0}).insert(ignore_permissions=True).name
+		frappe.get_doc(
+			{"doctype": "User", "email": self.USER, "first_name": "Safety", "send_welcome_email": 0}
+		).insert(ignore_permissions=True)
+		self.contact = (
+			frappe.get_doc({"doctype": "WhatsApp Contact", "phone": PHONE})
+			.insert(ignore_permissions=True)
+			.name
+		)
+		self.member = (
+			frappe.get_doc(
+				{
+					"doctype": "WhatsApp Team Member",
+					"member_name": "Safety",
+					"phone": PHONE,
+					"user": self.USER,
+					"allow_create": 0,
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
 
 	def tearDown(self):
 		frappe.db.rollback()
@@ -171,8 +198,10 @@ class TestWhoANumberIs(unittest.TestCase):
 		frappe.db.commit()
 
 	def test_a_whitelisted_number_is_answered_as_its_user(self):
-		self.assertEqual(wa._contact_gate(self.contact), {
-			"blocked": False, "user": self.USER, "allow_create": False, "allow_build": False})
+		self.assertEqual(
+			wa._contact_gate(self.contact),
+			{"blocked": False, "user": self.USER, "allow_create": False, "allow_build": False},
+		)
 
 	def test_what_it_may_do_comes_from_its_entry(self):
 		frappe.db.set_value("WhatsApp Team Member", self.member, {"allow_create": 1, "allow_build": 1})
@@ -214,32 +243,41 @@ class TestWhoANumberIs(unittest.TestCase):
 def _autoreply(gate, raw=None, fallback="", over_limit=False, once=True, body="hello"):
 	"""Drive autoreply once and report what it did."""
 	seen = {"replies": [], "composed": 0, "transcribed": 0}
-	msg = _Doc(name="WAM-1", direction="Incoming", instance="khan", contact="C-1",
-	           chat="CHAT-1", message_type="text", body=body, raw=raw,
-	           from_number=PHONE, to_number=PHONE)
-	inst = _Doc(name="khan", auto_reply=1, auto_reply_agent="operator",
-	            auto_reply_fallback=fallback)
+	msg = _Doc(
+		name="WAM-1",
+		direction="Incoming",
+		instance="khan",
+		contact="C-1",
+		chat="CHAT-1",
+		message_type="text",
+		body=body,
+		raw=raw,
+		from_number=PHONE,
+		to_number=PHONE,
+	)
+	inst = _Doc(name="khan", auto_reply=1, auto_reply_agent="operator", auto_reply_fallback=fallback)
 
 	def _compose(*a, **kw):
 		seen["composed"] += 1
 		return "Done."
 
-	with mock.patch.object(wa.frappe, "get_doc",
-	                       side_effect=lambda dt, *a, **k: msg if dt == "WhatsApp Message" else inst), \
-	     mock.patch.object(wa, "_is_direct_chat", return_value=True), \
-	     mock.patch("ai_assist.ai.licence.check", return_value={"ok": True}), \
-	     mock.patch("ai_assist.ai.telemetry.set_context"), \
-	     mock.patch("ai_assist.ai.telemetry.clear_context"), \
-	     mock.patch.object(wa, "_contact_gate", return_value=gate), \
-	     mock.patch.object(wa, "_over_the_hourly_limit", return_value=over_limit), \
-	     mock.patch.object(wa, "_once", return_value=once), \
-	     mock.patch.object(wa, "_voice_text",
-	                       side_effect=lambda m: seen.__setitem__("transcribed", 1) or ""), \
-	     mock.patch.object(wa, "_compose_reply", side_effect=_compose), \
-	     mock.patch.object(wa, "_set_typing"), \
-	     mock.patch.object(wa, "_send_reply",
-	                       side_effect=lambda i, m, t: seen["replies"].append(str(t))), \
-	     mock.patch.object(wa.frappe, "set_user"):
+	with (
+		mock.patch.object(
+			wa.frappe, "get_doc", side_effect=lambda dt, *a, **k: msg if dt == "WhatsApp Message" else inst
+		),
+		mock.patch.object(wa, "_is_direct_chat", return_value=True),
+		mock.patch("ai_assist.ai.licence.check", return_value={"ok": True}),
+		mock.patch("ai_assist.ai.telemetry.set_context"),
+		mock.patch("ai_assist.ai.telemetry.clear_context"),
+		mock.patch.object(wa, "_contact_gate", return_value=gate),
+		mock.patch.object(wa, "_over_the_hourly_limit", return_value=over_limit),
+		mock.patch.object(wa, "_once", return_value=once),
+		mock.patch.object(wa, "_voice_text", side_effect=lambda m: seen.__setitem__("transcribed", 1) or ""),
+		mock.patch.object(wa, "_compose_reply", side_effect=_compose),
+		mock.patch.object(wa, "_set_typing"),
+		mock.patch.object(wa, "_send_reply", side_effect=lambda i, m, t: seen["replies"].append(str(t))),
+		mock.patch.object(wa.frappe, "set_user"),
+	):
 		wa.autoreply("WAM-1")
 	return seen
 
@@ -302,8 +340,9 @@ class TestTheBrakes(unittest.TestCase):
 
 	def test_the_hourly_limit_counts_per_number(self):
 		with mock.patch.object(wa, "TURNS_PER_HOUR", 3):
-			self.assertEqual([wa._over_the_hourly_limit("C-1") for _ in range(5)],
-			                 [False, False, False, True, True])
+			self.assertEqual(
+				[wa._over_the_hourly_limit("C-1") for _ in range(5)], [False, False, False, True, True]
+			)
 			self.assertFalse(wa._over_the_hourly_limit("C-2"))
 
 	def test_a_broken_cache_does_not_silence_the_team(self):
@@ -329,19 +368,24 @@ class TestAVoiceNoteIsRemembered(unittest.TestCase):
 
 		def _get_all(doctype, **kw):
 			asked.update(kw)
-			return [_Doc(direction="Outgoing", body="Shall I create it?"),
-			        _Doc(direction="Incoming", body="create a payment of 5000 from ACME")]
+			return [
+				_Doc(direction="Outgoing", body="Shall I create it?"),
+				_Doc(direction="Incoming", body="create a payment of 5000 from ACME"),
+			]
 
 		with mock.patch.object(wa.frappe, "get_all", side_effect=_get_all):
 			history = wa._chat_history(_Doc(name="WAM-9", chat="CHAT-1"))
 		self.assertIn("audio", asked["filters"]["message_type"][1])
-		self.assertEqual(history, [
-			{"role": "user", "content": "create a payment of 5000 from ACME"},
-			{"role": "assistant", "content": "Shall I create it?"}])
+		self.assertEqual(
+			history,
+			[
+				{"role": "user", "content": "create a payment of 5000 from ACME"},
+				{"role": "assistant", "content": "Shall I create it?"},
+			],
+		)
 
 	def test_a_note_that_could_not_be_heard_adds_nothing(self):
-		with mock.patch.object(wa.frappe, "get_all",
-		                       return_value=[_Doc(direction="Incoming", body="")]):
+		with mock.patch.object(wa.frappe, "get_all", return_value=[_Doc(direction="Incoming", body="")]):
 			self.assertEqual(wa._chat_history(_Doc(name="WAM-9", chat="CHAT-1")), [])
 
 

@@ -21,12 +21,14 @@ def ensure_operator_role():
 	sites we operate.
 	"""
 	if not frappe.db.exists("Role", OPERATOR_ROLE):
-		frappe.get_doc({
-			"doctype": "Role",
-			"role_name": OPERATOR_ROLE,
-			"desk_access": 1,
-			"is_custom": 1,
-		}).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{
+				"doctype": "Role",
+				"role_name": OPERATOR_ROLE,
+				"desk_access": 1,
+				"is_custom": 1,
+			}
+		).insert(ignore_permissions=True)
 
 
 def show_quick_departments():
@@ -59,4 +61,3 @@ def after_migrate():
 		show_quick_departments()
 	except Exception:
 		frappe.log_error(title="ai_assist show_quick_departments failed")
-

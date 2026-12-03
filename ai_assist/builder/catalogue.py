@@ -131,8 +131,11 @@ def check(action, target_doctype, target_name=None, payload=None):
 	if target == "Report" or target in TARGETS:
 		risk = risk_of(action, target, parse(payload))
 	else:
-		frappe.throw(_("Builder does not change {0}. It can change: {1}.").format(
-			target or "?", ", ".join(sorted(TARGETS))))
+		frappe.throw(
+			_("Builder does not change {0}. It can change: {1}.").format(
+				target or "?", ", ".join(sorted(TARGETS))
+			)
+		)
 	if action in ("Update", "Delete") and not (target_name or "").strip():
 		frappe.throw(_("A {0} step has to name the record it changes.").format(action.lower()))
 	if action == "Create" and not parse(payload):

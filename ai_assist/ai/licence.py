@@ -15,8 +15,8 @@
 import frappe
 from frappe.utils import add_to_date, cint, now_datetime
 
-OK_TTL = 3600            # re-check an accepted key about hourly
-DENY_TTL = 300           # re-check a refusal sooner, so a fix lands quickly
+OK_TTL = 3600  # re-check an accepted key about hourly
+DENY_TTL = 300  # re-check a refusal sooner, so a fix lands quickly
 DEFAULT_GRACE_HOURS = 72
 # Short on purpose: this sits in front of the user's first question after a
 # worker restart, so a slow licence server must not read as a hung chatbot.
@@ -27,8 +27,7 @@ _CACHE_KEY = "ai_assist:licence"
 # Nobody pastes a key any more, so neither message asks for one. Each names
 # the one thing that will actually fix it.
 NO_KEY_MESSAGE = (
-	"AI Assist is not set up on this site yet. "
-	"An administrator can finish it on the Setup & Status page."
+	"AI Assist is not set up on this site yet. An administrator can finish it on the Setup & Status page."
 )
 UNREACHABLE_MESSAGE = (
 	"AI Assist could not confirm its licence and the grace period has run out. "

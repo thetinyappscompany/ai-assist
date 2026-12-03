@@ -1,7 +1,9 @@
 app_name = "ai_assist"
 app_title = "AI Assist"
 app_publisher = "The Tiny App Company"
-app_description = "Ask your ERPNext a question in plain language and get the answer with the documents behind it"
+app_description = (
+	"Ask your ERPNext a question in plain language and get the answer with the documents behind it"
+)
 app_email = "Apps@thetinyappscompany.com"
 app_license = "mit"
 
@@ -276,6 +278,3 @@ scheduler_events = {
 # ------------
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
-
-
-

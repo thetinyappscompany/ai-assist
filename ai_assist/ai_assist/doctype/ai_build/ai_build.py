@@ -21,8 +21,7 @@ class AIBuild(Document):
 		# can edit these rows in the form, and the allowlist is the whole fence.
 		risks = []
 		for step in self.steps:
-			risks.append(catalogue.check(step.action, step.target_doctype,
-			                             step.target_name, step.payload))
+			risks.append(catalogue.check(step.action, step.target_doctype, step.target_name, step.payload))
 			step.risk = risks[-1]
 		self.risk = catalogue.worst(risks)
 		if not self.steps:

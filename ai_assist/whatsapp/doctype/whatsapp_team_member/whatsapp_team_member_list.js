@@ -6,7 +6,8 @@ frappe.listview_settings["WhatsApp Team Member"] = {
 	get_indicator(doc) {
 		if (!cint(doc.enabled)) return [__("Paused"), "gray", "enabled,=,0"];
 		if (cint(doc.allow_build)) return [__("Tasks and Builder"), "orange", "allow_build,=,1"];
-		if (cint(doc.allow_create)) return [__("Questions and Tasks"), "green", "allow_create,=,1"];
+		if (cint(doc.allow_create))
+			return [__("Questions and Tasks"), "green", "allow_create,=,1"];
 		return [__("Questions Only"), "blue", "allow_create,=,0"];
 	},
 };

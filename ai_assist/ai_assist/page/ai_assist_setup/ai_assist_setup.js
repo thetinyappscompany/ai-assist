@@ -73,9 +73,7 @@ class AIAssistSetup {
 	}
 
 	async load(recheck = 0) {
-		this.$body.html(
-			`<div class="ai-s-loading">${__("Checking this site")}...</div>`
-		);
+		this.$body.html(`<div class="ai-s-loading">${__("Checking this site")}...</div>`);
 		try {
 			const { message } = await frappe.call({
 				method: "ai_assist.ai.enrol.status",
@@ -119,7 +117,9 @@ class AIAssistSetup {
 	status_key() {
 		const s = this.state;
 		if (!s.connected) return "not_configured";
-		return s.licence.reason === "test" ? "ok" : s.licence.reason || (s.licence.ok ? "ok" : "invalid_key");
+		return s.licence.reason === "test"
+			? "ok"
+			: s.licence.reason || (s.licence.ok ? "ok" : "invalid_key");
 	}
 
 	render() {
@@ -172,7 +172,8 @@ class AIAssistSetup {
 					: __("Not yet"),
 			},
 			{
-				done: credits === null || credits === undefined ? !!s.licence.ok : flt(credits) > 0,
+				done:
+					credits === null || credits === undefined ? !!s.licence.ok : flt(credits) > 0,
 				label: __("Credits available"),
 				value:
 					credits === null || credits === undefined
@@ -267,14 +268,14 @@ class AIAssistSetup {
 					<table class="table ai-s-table"><tbody>
 						<tr><td class="ai-s-k">${__("Status")}</td><td>${__("Connected")}</td></tr>
 						<tr><td class="ai-s-k">${__("This site's address")}</td><td>${frappe.utils.escape_html(
-							a.base_url || "-"
-						)}</td></tr>
+				a.base_url || "-"
+			)}</td></tr>
 						<tr><td class="ai-s-k">${__("Last checked")}</td><td>${
-							a.last_checked ? frappe.datetime.str_to_user(a.last_checked) : "-"
-						}</td></tr>
+				a.last_checked ? frappe.datetime.str_to_user(a.last_checked) : "-"
+			}</td></tr>
 						<tr><td class="ai-s-k">${__("Keys issued")}</td><td>${frappe.utils.escape_html(
-							String(a.users || 0)
-						)}</td></tr>
+				String(a.users || 0)
+			)}</td></tr>
 					</tbody></table>
 					<div class="ai-s-help">${__(
 						"Each person who asks a question gets their own key, so answers never show more than that person can already see."
@@ -300,11 +301,7 @@ class AIAssistSetup {
 				<p class="ai-s-lede">${__(
 					"Questions are answered from this site's own records, so AI Assist needs to be able to read them. Leave the key fields empty and this site will issue one itself."
 				)}</p>
-				${
-					a.error
-						? `<div class="ai-s-note danger">${frappe.utils.escape_html(a.error)}</div>`
-						: ""
-				}
+				${a.error ? `<div class="ai-s-note danger">${frappe.utils.escape_html(a.error)}</div>` : ""}
 				<div class="ai-s-field">
 					<label>${__("This site's address")}</label>
 					<input type="text" class="form-control ai-s-url"
@@ -369,16 +366,16 @@ class AIAssistSetup {
 				}
 				<table class="table ai-s-table"><tbody>
 					<tr><td class="ai-s-k">${__("Tools offered")}</td><td>${
-						c.tools === null || c.tools === undefined
-							? __("Could not be read")
-							: frappe.utils.escape_html(String(c.tools))
-					}</td></tr>
+			c.tools === null || c.tools === undefined
+				? __("Could not be read")
+				: frappe.utils.escape_html(String(c.tools))
+		}</td></tr>
 					<tr><td class="ai-s-k">${__("Limits")}</td><td>${(c.limits || [])
-						.map((l) => frappe.utils.escape_html(l))
-						.join("<br>")}</td></tr>
+			.map((l) => frappe.utils.escape_html(l))
+			.join("<br>")}</td></tr>
 					<tr><td class="ai-s-k">${__("Calls today")}</td><td>${frappe.utils.escape_html(
-						String(c.calls_today === null || c.calls_today === undefined ? "-" : c.calls_today)
-					)}</td></tr>
+			String(c.calls_today === null || c.calls_today === undefined ? "-" : c.calls_today)
+		)}</td></tr>
 				</tbody></table>
 				<div class="ai-s-help">${__(
 					"A connector sees what the person who added it can see, so give it a user with the roles it needs rather than your own. It can create drafts and it has no way to submit one."
@@ -435,9 +432,7 @@ class AIAssistSetup {
 								message.skipped,
 							])}</p>
 							<table class="table table-sm"><tbody>${rows}</tbody></table>
-							<p class="text-muted">${__(
-								"Writes are not tested here. Nothing on this site was changed."
-							)}</p>`,
+							<p class="text-muted">${__("Writes are not tested here. Nothing on this site was changed.")}</p>`,
 					},
 				],
 			}).show();
@@ -516,9 +511,9 @@ class AIAssistSetup {
 			frappe.utils.copy_to_clipboard(this.connector.url);
 		});
 		this.$body.find(".ai-s-mcp-test").on("click", () => this.test_connector());
-		this.$body.find(".ai-s-mcp-log").on("click", () =>
-			frappe.set_route("List", "AI Call Log", { channel: "MCP" })
-		);
+		this.$body
+			.find(".ai-s-mcp-log")
+			.on("click", () => frappe.set_route("List", "AI Call Log", { channel: "MCP" }));
 		this.$body
 			.find(".ai-s-mcp-limits")
 			.on("click", () => frappe.set_route("Form", "AI Assist Settings"));
@@ -538,9 +533,10 @@ class AIAssistSetup {
 			});
 			frappe.show_alert(
 				{
-					message: message && message.ok
-						? __("AI Assist can now read this site.")
-						: __("Saved."),
+					message:
+						message && message.ok
+							? __("AI Assist can now read this site.")
+							: __("Saved."),
 					indicator: "green",
 				},
 				7
@@ -606,9 +602,7 @@ class AIAssistSetup {
 			} else {
 				frappe.show_alert(
 					{
-						message: on
-							? __("The connector is on.")
-							: __("The connector is off."),
+						message: on ? __("The connector is on.") : __("The connector is off."),
 						indicator: "green",
 					},
 					5

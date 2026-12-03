@@ -23,11 +23,13 @@ frappe.ui.form.on("WhatsApp Contact", {
 						? __("On the team whitelist as {0}: questions and tasks.", [m.user])
 						: __("On the team whitelist as {0}: questions only.", [m.user]);
 					frm.dashboard.set_headline(
-						`<span class="indicator ${cint(m.enabled) ? "green" : "gray"}">${frappe.utils.escape_html(
+						`<span class="indicator ${
+							cint(m.enabled) ? "green" : "gray"
+						}">${frappe.utils.escape_html(
 							what
-						)}</span> <a href="/app/whatsapp-team-member/${encodeURIComponent(m.name)}">${__(
-							"Open"
-						)}</a>`
+						)}</span> <a href="/app/whatsapp-team-member/${encodeURIComponent(
+							m.name
+						)}">${__("Open")}</a>`
 					);
 					return;
 				}

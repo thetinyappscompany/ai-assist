@@ -25,8 +25,12 @@ def _conf():
 
 	c = licence._conf()
 	if not c:
-		frappe.throw(_("AI Assist is not connected to a licence server yet. "
-		               "Ask your administrator to set the API key."))
+		frappe.throw(
+			_(
+				"AI Assist is not connected to a licence server yet. "
+				"Ask your administrator to set the API key."
+			)
+		)
 	return c
 
 
@@ -40,11 +44,9 @@ def _call(method, payload=None, post=False):
 
 	try:
 		if post:
-			r = requests.post(f"{c['url']}/api/method/{method}",
-			                  json=args, timeout=TIMEOUT)
+			r = requests.post(f"{c['url']}/api/method/{method}", json=args, timeout=TIMEOUT)
 		else:
-			r = requests.get(f"{c['url']}/api/method/{method}",
-			                 params=args, timeout=TIMEOUT)
+			r = requests.get(f"{c['url']}/api/method/{method}", params=args, timeout=TIMEOUT)
 	except Exception:
 		frappe.throw(_("Could not reach the licence server. Please try again."))
 
@@ -72,8 +74,7 @@ def _guard():
 	if frappe.session.user == "Administrator":
 		return
 	if not frappe.has_permission("AI Assist Settings", "write"):
-		frappe.throw(_("Only an administrator can buy credits for this site."),
-		             frappe.PermissionError)
+		frappe.throw(_("Only an administrator can buy credits for this site."), frappe.PermissionError)
 
 
 @frappe.whitelist()
@@ -105,15 +106,18 @@ def create_order(credits=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def confirm(razorpay_order_id=None, razorpay_payment_id=None,
-            razorpay_signature=None):
+def confirm(razorpay_order_id=None, razorpay_payment_id=None, razorpay_signature=None):
 	"""Report a finished payment. The licence server decides if it counts."""
 	_guard()
-	out = _call("ai_assist_control.api.credit_confirm", {
-		"razorpay_order_id": razorpay_order_id,
-		"razorpay_payment_id": razorpay_payment_id,
-		"razorpay_signature": razorpay_signature,
-	}, post=True)
+	out = _call(
+		"ai_assist_control.api.credit_confirm",
+		{
+			"razorpay_order_id": razorpay_order_id,
+			"razorpay_payment_id": razorpay_payment_id,
+			"razorpay_signature": razorpay_signature,
+		},
+		post=True,
+	)
 
 	# A refusal cached a moment ago would otherwise keep this site locked out
 	# for minutes after it has just been paid for.
@@ -127,5 +131,4 @@ def confirm(razorpay_order_id=None, razorpay_payment_id=None,
 def simulate(order_id=None, fail=0):
 	"""Stand in for the checkout while there is no working gateway key."""
 	_guard()
-	return _call("ai_assist_control.api.credit_simulate",
-	             {"order_id": order_id, "fail": fail}, post=True)
+	return _call("ai_assist_control.api.credit_simulate", {"order_id": order_id, "fail": fail}, post=True)

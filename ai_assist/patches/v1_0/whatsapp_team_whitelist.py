@@ -31,7 +31,8 @@ def execute():
 	rows = frappe.db.sql(
 		f"""select {columns} from `tabWhatsApp Contact`
 		    where ifnull(ai_enabled, 0) = 1 and ifnull(ai_user, '') != ''""",
-		as_dict=True)
+		as_dict=True,
+	)
 
 	from ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member import digits
 
@@ -39,21 +40,25 @@ def execute():
 		phone = digits(row.phone)
 		if not phone or frappe.db.exists(MEMBER, {"phone": phone}):
 			continue
-		doc = frappe.get_doc({
-			"doctype": MEMBER,
-			"member_name": row.full_name or row.push_name or phone,
-			"phone": phone,
-			"user": row.ai_user,
-			"enabled": 1,
-			"allow_create": 1 if row.get("allow_create") else 0,
-			"allow_build": 1 if row.get("allow_build") else 0,
-			"notes": "Carried over from the contact's own settings.",
-		})
+		doc = frappe.get_doc(
+			{
+				"doctype": MEMBER,
+				"member_name": row.full_name or row.push_name or phone,
+				"phone": phone,
+				"user": row.ai_user,
+				"enabled": 1,
+				"allow_create": 1 if row.get("allow_create") else 0,
+				"allow_build": 1 if row.get("allow_build") else 0,
+				"notes": "Carried over from the contact's own settings.",
+			}
+		)
 		doc.flags.carried_over = True
 		try:
 			doc.insert(ignore_permissions=True)
 		except Exception:
 			# One odd number must not stop the rest, or the upgrade.
-			frappe.log_error(title="WhatsApp whitelist: a contact could not be carried over",
-			                 message=f"{row.name}: {frappe.get_traceback()[:1500]}")
+			frappe.log_error(
+				title="WhatsApp whitelist: a contact could not be carried over",
+				message=f"{row.name}: {frappe.get_traceback()[:1500]}",
+			)
 	frappe.db.commit()

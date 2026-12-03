@@ -32,7 +32,8 @@
 			sub: "Ask & look up",
 			icon: "chat",
 			ask: "how can I help?",
-			greeting: "Ask about sales, stock or money owed. I'll answer and open the right report.",
+			greeting:
+				"Ask about sales, stock or money owed. I'll answer and open the right report.",
 			placeholder: "Ask about sales, stock, customers…",
 			hint: "Read-only. Nothing is changed.",
 			hintIcon: "lock",
@@ -51,7 +52,8 @@
 			sub: "Create drafts",
 			icon: "cowork",
 			ask: "what should I draft?",
-			greeting: "Tell me what to create, or upload a bill. I'll make a draft for you to check before anything is submitted.",
+			greeting:
+				"Tell me what to create, or upload a bill. I'll make a draft for you to check before anything is submitted.",
 			placeholder: "Create a payment for…",
 			hint: "Drafts only. You approve every submit.",
 			hintIcon: "shield",
@@ -68,7 +70,8 @@
 			sub: "Change the ERP",
 			icon: "builder",
 			ask: "what should I change?",
-			greeting: "Tell me how your business needs ERPNext to work. I'll ask what I need, show you the plan, and stage the change for you to approve.",
+			greeting:
+				"Tell me how your business needs ERPNext to work. I'll ask what I need, show you the plan, and stage the change for you to approve.",
 			placeholder: "Add an approval, a field, a report…",
 			hint: "Nothing goes live until you apply it.",
 			hintIcon: "shield",
@@ -82,56 +85,124 @@
 	var TAB_IDS = ["chat", "cowork", "builder"];
 
 	function svg(d, size, width) {
-		return '<svg viewBox="0 0 24 24" width="' + (size || 16) + '" height="' + (size || 16) +
-			'" fill="none" stroke="currentColor" stroke-width="' + (width || 1.8) +
-			'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>";
+		return (
+			'<svg viewBox="0 0 24 24" width="' +
+			(size || 16) +
+			'" height="' +
+			(size || 16) +
+			'" fill="none" stroke="currentColor" stroke-width="' +
+			(width || 1.8) +
+			'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+			d +
+			"</svg>"
+		);
 	}
-	var FILE = '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>';
+	var FILE =
+		'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>';
 	// Orbi in one colour, for the navbar and sidebar where every other icon is a line drawing.
-	var ORBI_GLYPH = svg('<path d="M12 5.5v-2"/><circle cx="12" cy="13.5" r="7.5"/><rect x="7.5" y="11" width="9" height="5" rx="2.5"/>' +
-		'<path d="M3 13.5h1.5M19.5 13.5H21"/>', 18, 1.7);
+	var ORBI_GLYPH = svg(
+		'<path d="M12 5.5v-2"/><circle cx="12" cy="13.5" r="7.5"/><rect x="7.5" y="11" width="9" height="5" rx="2.5"/>' +
+			'<path d="M3 13.5h1.5M19.5 13.5H21"/>',
+		18,
+		1.7
+	);
 	var ICONS = {
 		chevron: svg('<path d="M6 9l6 6 6-6"/>', 22, 2.2),
 		newchat: svg('<path d="M4 5h16v11H8l-4 3.5V5Z"/><path d="M12 8v5M9.5 10.5h5"/>', 17),
 		more: '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
 		dock: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>'),
-		undock: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="11" y="11" width="7" height="6" rx="1"/>'),
-		full: svg('<path d="M14 4h6v6M20 4l-8 8"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+		undock: svg(
+			'<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="11" y="11" width="7" height="6" rx="1"/>'
+		),
+		full: svg(
+			'<path d="M14 4h6v6M20 4l-8 8"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'
+		),
 		min: svg('<path d="M5 12h14"/>', 17, 2),
-		chat: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>', 18),
-		cowork: svg('<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M13 3v6h6"/><path d="M13 3l6 6v2"/>' +
-			'<path d="M18.4 13.6a1.9 1.9 0 0 1 2.7 2.7L16 21.4l-3.5.9.9-3.5z"/>', 18),
+		chat: svg(
+			'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
+			18
+		),
+		cowork: svg(
+			'<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M13 3v6h6"/><path d="M13 3l6 6v2"/>' +
+				'<path d="M18.4 13.6a1.9 1.9 0 0 1 2.7 2.7L16 21.4l-3.5.9.9-3.5z"/>',
+			18
+		),
 		// sliders: the ERP's own settings, moved
-		builder: svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2"/>' +
-			'<circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>', 18),
+		builder: svg(
+			'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2"/>' +
+				'<circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
+			18
+		),
 		activity: svg('<path d="M3 12h4l3-8 4 16 3-8h4"/>', 16, 2),
 		chart: svg('<path d="M3 21h18"/><path d="M6 17v-6M11 17V5M16 17v-9"/>', 16, 2),
-		receipt: svg('<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>', 16, 2),
-		box: svg('<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>', 16, 2),
-		wallet: svg('<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M16 15h2"/>', 16, 2),
+		receipt: svg(
+			'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+			16,
+			2
+		),
+		box: svg(
+			'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+			16,
+			2
+		),
+		wallet: svg(
+			'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M16 15h2"/>',
+			16,
+			2
+		),
 		go: svg('<path d="M9 6l6 6-6 6"/>', 14, 2),
-		attach: svg('<path d="M21 12.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.8-8.8a3.7 3.7 0 0 1 5.2 5.2l-8.8 8.8a1.8 1.8 0 0 1-2.6-2.6l8.1-8.1"/>', 17),
-		mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', 17),
+		attach: svg(
+			'<path d="M21 12.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.8-8.8a3.7 3.7 0 0 1 5.2 5.2l-8.8 8.8a1.8 1.8 0 0 1-2.6-2.6l8.1-8.1"/>',
+			17
+		),
+		mic: svg(
+			'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+			17
+		),
 		send: svg('<path d="M12 19V5M6 11l6-6 6 6"/>', 17, 2.2),
 		nav: svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 13, 2),
 		back: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', 12, 2),
-		external: svg('<path d="M14 4h6v6M20 4l-8 8"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', 12, 2),
-		copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/>', 15),
+		external: svg(
+			'<path d="M14 4h6v6M20 4l-8 8"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+			12,
+			2
+		),
+		copy: svg(
+			'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/>',
+			15
+		),
 		check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 15, 2.2),
 		tick: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 13, 2.6),
 		file: svg(FILE, 16),
 		doc: svg(FILE + '<path d="M9 13h6M9 17h4"/>', 16),
 		info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', 13, 2),
-		lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', 13, 2),
-		shield: svg('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', 13, 2),
+		lock: svg(
+			'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+			13,
+			2
+		),
+		shield: svg(
+			'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+			13,
+			2
+		),
 		x: svg('<path d="M6 6l12 12M18 6L6 18"/>', 14, 2),
 	};
-	var HINT_ICONS = { lock: [ICONS.lock, "#1a7f58"], shield: [ICONS.shield, "#b25f0c"], info: [ICONS.info, ""] };
+	var HINT_ICONS = {
+		lock: [ICONS.lock, "#1a7f58"],
+		shield: [ICONS.shield, "#b25f0c"],
+		info: [ICONS.info, ""],
+	};
 
 	/* Orbi: one drawing for every size. The launcher swaps faces with classes —
 	 * eyes at rest, a squint on hover, a scanning bar while it works. */
 	function orbi(size, ground) {
-		return '<svg class="aiassist-orbi" viewBox="0 0 120 120" width="' + size + '" height="' + size + '" aria-hidden="true">' +
+		return (
+			'<svg class="aiassist-orbi" viewBox="0 0 120 120" width="' +
+			size +
+			'" height="' +
+			size +
+			'" aria-hidden="true">' +
 			'<g class="aiassist-bob">' +
 			'<line x1="60" y1="25" x2="60" y2="13" stroke="#4b3cc4" stroke-width="5" stroke-linecap="round"/>' +
 			'<circle class="aiassist-tip" cx="60" cy="11" r="6" fill="#3fd8b0"/>' +
@@ -144,8 +215,11 @@
 			'<rect class="aiassist-scan" x="36" y="60" width="26" height="10" rx="5" fill="#6ff3d1"/>' +
 			'<path d="M53 90Q60 95 67 90" stroke="#1c1838" stroke-opacity=".45" stroke-width="3" fill="none" stroke-linecap="round"/>' +
 			"</g>" +
-			(ground ? '<ellipse cx="60" cy="114" rx="24" ry="3.5" fill="#1c1838" opacity=".12"/>' : "") +
-			"</svg>";
+			(ground
+				? '<ellipse cx="60" cy="114" rx="24" ry="3.5" fill="#1c1838" opacity=".12"/>'
+				: "") +
+			"</svg>"
+		);
 	}
 
 	/* ── styles ─────────────────────────────────────────────────────────── */
@@ -329,30 +403,54 @@
 	].join("\n");
 	document.head.appendChild(css);
 
-	function saveState(s) { try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch (e) {} }
-	function loadState() { try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch (e) { return {}; } }
-	function patchState(p) { var s = loadState(); for (var k in p) s[k] = p[k]; saveState(s); }
+	function saveState(s) {
+		try {
+			localStorage.setItem(LS_KEY, JSON.stringify(s));
+		} catch (e) {}
+	}
+	function loadState() {
+		try {
+			return JSON.parse(localStorage.getItem(LS_KEY) || "{}");
+		} catch (e) {
+			return {};
+		}
+	}
+	function patchState(p) {
+		var s = loadState();
+		for (var k in p) s[k] = p[k];
+		saveState(s);
+	}
 
 	function esc(t) {
-		return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+		return String(t == null ? "" : t)
+			.replace(/&/g, "&amp;")
+			.replace(/</g, "&lt;")
+			.replace(/>/g, "&gt;")
+			.replace(/"/g, "&quot;");
 	}
 
 	function md(t) {
 		var s = esc(t);
-		s = s.replace(/^#{1,4}\s*(.+)$/gm, "<b>$1</b>");   /* markdown headings → bold lines */
+		s = s.replace(/^#{1,4}\s*(.+)$/gm, "<b>$1</b>"); /* markdown headings → bold lines */
 		s = s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 		s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
 		s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, function (m, txt, url) {
-			if (/^\/(app|desk)\//.test(url)) return '<a href="' + url + '" data-aiassist-route="1">' + txt + "</a>";
-			if (/^https?:\/\//.test(url)) return '<a href="' + url + '" target="_blank" rel="noopener">' + txt + "</a>";
+			if (/^\/(app|desk)\//.test(url))
+				return '<a href="' + url + '" data-aiassist-route="1">' + txt + "</a>";
+			if (/^https?:\/\//.test(url))
+				return '<a href="' + url + '" target="_blank" rel="noopener">' + txt + "</a>";
 			return txt;
 		});
 		return s;
 	}
 
 	function plainText(t) {
-		return String(t == null ? "" : t).replace(/^#{1,4}\s*/gm, "").replace(/\*\*(.+?)\*\*/g, "$1")
-			.replace(/`([^`]+)`/g, "$1").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").trim();
+		return String(t == null ? "" : t)
+			.replace(/^#{1,4}\s*/gm, "")
+			.replace(/\*\*(.+?)\*\*/g, "$1")
+			.replace(/`([^`]+)`/g, "$1")
+			.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+			.trim();
 	}
 
 	function firstName() {
@@ -360,7 +458,9 @@
 			var u = (window.frappe && frappe.boot && frappe.boot.user) || {};
 			var n = u.first_name || (frappe.session && frappe.session.user_fullname) || "";
 			return String(n).trim().split(/\s+/)[0];
-		} catch (e) { return ""; }
+		} catch (e) {
+			return "";
+		}
 	}
 
 	function routeTo(href) {
@@ -382,7 +482,7 @@
 				var m = r.message || {};
 				// Short list + a reason = the site is not enrolled, or we are
 				// unreachable. Carry the reason so the hint can say so.
-				agentsNotice = m.degraded ? (m.reason || "") : "";
+				agentsNotice = m.degraded ? m.reason || "" : "";
 				renderChrome();
 			},
 		});
@@ -412,10 +512,17 @@
 
 	function loadChats() {
 		var saved = {};
-		try { saved = JSON.parse(sessionStorage.getItem(SS_KEY) || "{}"); } catch (e) {}
+		try {
+			saved = JSON.parse(sessionStorage.getItem(SS_KEY) || "{}");
+		} catch (e) {}
 		TAB_IDS.forEach(function (id) {
 			var s = saved[id] || {};
-			chats[id] = { history: s.history || [], state: s.state || null, log: s.log || [], busy: false };
+			chats[id] = {
+				history: s.history || [],
+				state: s.state || null,
+				log: s.log || [],
+				busy: false,
+			};
 			// Restored from sessionStorage, so it has been seen before. Without
 			// this, every Desk reload would navigate you to an old draft.
 			var st = chats[id].state;
@@ -429,23 +536,38 @@
 			var c = chats[id];
 			out[id] = { history: c.history, state: c.state, log: c.log.slice(-MAX_LOG) };
 		});
-		try { sessionStorage.setItem(SS_KEY, JSON.stringify(out)); } catch (e) {}
+		try {
+			sessionStorage.setItem(SS_KEY, JSON.stringify(out));
+		} catch (e) {}
 	}
 
 	function slimResult(res) {
 		// Only what the window shows: three columns, five rows, and the full count.
-		if (!res || !res.columns || !res.columns.length || !res.rows || !res.rows.length) return null;
+		if (!res || !res.columns || !res.columns.length || !res.rows || !res.rows.length)
+			return null;
 		var cols = res.columns.slice(0, 3);
 		return {
 			columns: cols,
-			rows: res.rows.slice(0, 5).map(function (r) { return cols.map(function (c) { return r[c]; }); }),
+			rows: res.rows.slice(0, 5).map(function (r) {
+				return cols.map(function (c) {
+					return r[c];
+				});
+			}),
 			total: res.total_count || res.rows.length,
 		};
 	}
 
 	function slimAction(a) {
 		// Enough to open the same list or report again from the answer.
-		return a ? { type: a.type, doctype: a.doctype, name: a.name, report: a.report, filters: a.filters } : null;
+		return a
+			? {
+					type: a.type,
+					doctype: a.doctype,
+					name: a.name,
+					report: a.report,
+					filters: a.filters,
+			  }
+			: null;
 	}
 
 	function actionLabel(a) {
@@ -456,9 +578,18 @@
 	}
 
 	/* ── the window ─────────────────────────────────────────────────────── */
-	var panel, launcher, bubble, ta, sendBtn, attachBtn, micBtn, fileInp, bodies = {};
+	var panel,
+		launcher,
+		bubble,
+		ta,
+		sendBtn,
+		attachBtn,
+		micBtn,
+		fileInp,
+		bodies = {};
 	var activeTab = "chat";
-	var unreadCount = 0, bubbleTimer = null;
+	var unreadCount = 0,
+		bubbleTimer = null;
 
 	function buildPanel() {
 		panel = document.createElement("div");
@@ -468,37 +599,66 @@
 		panel.setAttribute("aria-label", "AI Assist");
 		panel.innerHTML =
 			'<div class="aiassist-head">' +
-			'<span class="aiassist-logo">' + orbi(36) + "</span>" +
+			'<span class="aiassist-logo">' +
+			orbi(36) +
+			"</span>" +
 			'<div class="aiassist-who"><div class="aiassist-name">AI Assist</div>' +
 			'<div class="aiassist-status"><i></i><span></span></div></div>' +
-			'<button type="button" class="aiassist-ib" data-act="new" title="New chat" aria-label="New chat">' + ICONS.newchat + "</button>" +
+			'<button type="button" class="aiassist-ib" data-act="new" title="New chat" aria-label="New chat">' +
+			ICONS.newchat +
+			"</button>" +
 			'<div class="aiassist-menu-wrap">' +
-			'<button type="button" class="aiassist-ib" data-act="more" title="More" aria-label="More options" aria-haspopup="menu" aria-expanded="false">' + ICONS.more + "</button>" +
+			'<button type="button" class="aiassist-ib" data-act="more" title="More" aria-label="More options" aria-haspopup="menu" aria-expanded="false">' +
+			ICONS.more +
+			"</button>" +
 			'<div class="aiassist-menu" role="menu" hidden>' +
 			'<button type="button" role="menuitem" data-act="dock"></button>' +
-			'<a role="menuitem" data-act="full" href="/assist#chat" target="_blank" rel="noopener">' + ICONS.full + "Open full page</a>" +
+			'<a role="menuitem" data-act="full" href="/assist#chat" target="_blank" rel="noopener">' +
+			ICONS.full +
+			"Open full page</a>" +
 			"</div></div>" +
-			'<button type="button" class="aiassist-ib" data-act="min" title="Minimise (Esc)" aria-label="Minimise">' + ICONS.min + "</button>" +
+			'<button type="button" class="aiassist-ib" data-act="min" title="Minimise (Esc)" aria-label="Minimise">' +
+			ICONS.min +
+			"</button>" +
 			"</div>" +
 			'<div class="aiassist-modes"><div class="aiassist-tabs" role="tablist" aria-label="Mode">' +
 			TAB_IDS.map(function (id) {
 				var t = TABS[id];
-				return '<button type="button" role="tab" data-tab="' + id + '">' + ICONS[t.icon] +
-					"<span><b>" + esc(t.label) + "</b><small>" + esc(t.sub) + "</small></span></button>";
+				return (
+					'<button type="button" role="tab" data-tab="' +
+					id +
+					'">' +
+					ICONS[t.icon] +
+					"<span><b>" +
+					esc(t.label) +
+					"</b><small>" +
+					esc(t.sub) +
+					"</small></span></button>"
+				);
 			}).join("") +
 			"</div></div>" +
 			TAB_IDS.map(function (id) {
-				return '<div class="aiassist-body" role="tabpanel" data-tab="' + id + '" style="display:none"></div>';
+				return (
+					'<div class="aiassist-body" role="tabpanel" data-tab="' +
+					id +
+					'" style="display:none"></div>'
+				);
 			}).join("") +
 			'<div class="aiassist-draft" hidden></div>' +
 			'<div class="aiassist-foot">' +
 			'<div class="aiassist-box">' +
-			"<textarea rows=\"1\"></textarea>" +
+			'<textarea rows="1"></textarea>' +
 			'<div class="aiassist-tools">' +
 			'<input type="file" class="aiassist-file-input" accept="image/*,application/pdf" hidden>' +
-			'<button type="button" class="aiassist-tool" data-act="attach" title="Upload a bill or receipt" aria-label="Upload a bill or receipt">' + ICONS.attach + "</button>" +
-			'<button type="button" class="aiassist-tool" data-act="mic" title="Speak your question" aria-label="Voice input">' + ICONS.mic + "</button>" +
-			'<button type="button" class="aiassist-send" aria-label="Send">' + ICONS.send + "</button>" +
+			'<button type="button" class="aiassist-tool" data-act="attach" title="Upload a bill or receipt" aria-label="Upload a bill or receipt">' +
+			ICONS.attach +
+			"</button>" +
+			'<button type="button" class="aiassist-tool" data-act="mic" title="Speak your question" aria-label="Voice input">' +
+			ICONS.mic +
+			"</button>" +
+			'<button type="button" class="aiassist-send" aria-label="Send">' +
+			ICONS.send +
+			"</button>" +
 			"</div></div>" +
 			'<div class="aiassist-hint"><span class="aiassist-hint-icon"></span><span class="aiassist-hint-text"></span></div>' +
 			"</div>";
@@ -509,37 +669,58 @@
 		attachBtn = panel.querySelector('[data-act="attach"]');
 		micBtn = panel.querySelector('[data-act="mic"]');
 		fileInp = panel.querySelector(".aiassist-file-input");
-		TAB_IDS.forEach(function (id) { bodies[id] = panel.querySelector('.aiassist-body[data-tab="' + id + '"]'); });
+		TAB_IDS.forEach(function (id) {
+			bodies[id] = panel.querySelector('.aiassist-body[data-tab="' + id + '"]');
+		});
 
 		panel.querySelectorAll(".aiassist-tabs button").forEach(function (b) {
-			b.addEventListener("click", function () { setTab(b.getAttribute("data-tab")); });
+			b.addEventListener("click", function () {
+				setTab(b.getAttribute("data-tab"));
+			});
 		});
 		panel.querySelector('[data-act="new"]').addEventListener("click", newChat);
-		panel.querySelector('[data-act="more"]').addEventListener("click", function () { toggleMenu(); });
+		panel.querySelector('[data-act="more"]').addEventListener("click", function () {
+			toggleMenu();
+		});
 		panel.querySelector('[data-act="dock"]').addEventListener("click", function () {
 			toggleMenu(false);
 			applyDock(panel.classList.contains("aiassist-dock-right") ? null : "right");
 			patchState({ dock: currentDock(), left: null, top: null });
 		});
-		panel.querySelector('[data-act="full"]').addEventListener("click", function () { toggleMenu(false); });
-		panel.querySelector('[data-act="min"]').addEventListener("click", function () { togglePanel(false); });
+		panel.querySelector('[data-act="full"]').addEventListener("click", function () {
+			toggleMenu(false);
+		});
+		panel.querySelector('[data-act="min"]').addEventListener("click", function () {
+			togglePanel(false);
+		});
 		sendBtn.addEventListener("click", send);
-		attachBtn.addEventListener("click", function () { fileInp.click(); });
+		attachBtn.addEventListener("click", function () {
+			fileInp.click();
+		});
 		fileInp.addEventListener("change", uploadFile);
 		micBtn.addEventListener("click", toggleVoice);
 		ta.addEventListener("keydown", function (e) {
-			if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+			if (e.key === "Enter" && !e.shiftKey) {
+				e.preventDefault();
+				send();
+			}
 		});
 		ta.addEventListener("input", autosize);
 		panel.addEventListener("keydown", function (e) {
 			if (e.key !== "Escape") return;
 			e.stopPropagation();
-			if (menuOpen()) { toggleMenu(false); panel.querySelector('[data-act="more"]').focus(); }
-			else togglePanel(false);
+			if (menuOpen()) {
+				toggleMenu(false);
+				panel.querySelector('[data-act="more"]').focus();
+			} else togglePanel(false);
 		});
 		panel.addEventListener("click", function (e) {
 			var a = e.target.closest && e.target.closest("a[data-aiassist-route]");
-			if (a) { e.preventDefault(); routeTo(a.getAttribute("href")); return; }
+			if (a) {
+				e.preventDefault();
+				routeTo(a.getAttribute("href"));
+				return;
+			}
 			var sg = e.target.closest && e.target.closest(".aiassist-sg");
 			if (sg) sendText(activeTab, sg.getAttribute("data-text"));
 		});
@@ -549,13 +730,17 @@
 		setupDrag();
 	}
 
-	function menuOpen() { return !panel.querySelector(".aiassist-menu").hidden; }
+	function menuOpen() {
+		return !panel.querySelector(".aiassist-menu").hidden;
+	}
 
 	function toggleMenu(show) {
 		var menu = panel.querySelector(".aiassist-menu");
 		var open = show !== undefined ? show : menu.hidden;
 		menu.hidden = !open;
-		panel.querySelector('[data-act="more"]').setAttribute("aria-expanded", open ? "true" : "false");
+		panel
+			.querySelector('[data-act="more"]')
+			.setAttribute("aria-expanded", open ? "true" : "false");
 	}
 
 	function autosize() {
@@ -572,9 +757,15 @@
 	}
 
 	/* ── rendering ──────────────────────────────────────────────────────── */
-	function scrollDown(tab) { bodies[tab].scrollTop = bodies[tab].scrollHeight; }
+	function scrollDown(tab) {
+		bodies[tab].scrollTop = bodies[tab].scrollHeight;
+	}
 
-	function append(tab, el) { bodies[tab].appendChild(el); scrollDown(tab); return el; }
+	function append(tab, el) {
+		bodies[tab].appendChild(el);
+		scrollDown(tab);
+		return el;
+	}
 
 	function div(cls, html) {
 		var el = document.createElement("div");
@@ -588,52 +779,107 @@
 		b.type = "button";
 		b.className = cls;
 		b.innerHTML = html;
-		if (label) { b.setAttribute("aria-label", label); b.title = label; }
+		if (label) {
+			b.setAttribute("aria-label", label);
+			b.title = label;
+		}
 		b.addEventListener("click", onClick);
 		return b;
 	}
 
 	function tableHtml(res) {
-		var html = '<table class="aiassist-table"><tr>' +
-			res.columns.map(function (c) { return "<th>" + esc(c) + "</th>"; }).join("") + "</tr>";
+		var html =
+			'<table class="aiassist-table"><tr>' +
+			res.columns
+				.map(function (c) {
+					return "<th>" + esc(c) + "</th>";
+				})
+				.join("") +
+			"</tr>";
 		res.rows.forEach(function (row) {
-			html += "<tr>" + row.map(function (v) {
-				var num = /^[-₹$€£\d.,%\s]+$/.test(String(v)) && /\d/.test(String(v));
-				return '<td class="' + (num ? "aiassist-num" : "") + '" title="' + esc(v) + '">' + esc(v) + "</td>";
-			}).join("") + "</tr>";
+			html +=
+				"<tr>" +
+				row
+					.map(function (v) {
+						var num = /^[-₹$€£\d.,%\s]+$/.test(String(v)) && /\d/.test(String(v));
+						return (
+							'<td class="' +
+							(num ? "aiassist-num" : "") +
+							'" title="' +
+							esc(v) +
+							'">' +
+							esc(v) +
+							"</td>"
+						);
+					})
+					.join("") +
+				"</tr>";
 		});
 		html += "</table>";
 		var more = res.total - res.rows.length;
-		if (more > 0) html += '<div class="aiassist-more">+ ' + more + " more in the full list</div>";
+		if (more > 0)
+			html += '<div class="aiassist-more">+ ' + more + " more in the full list</div>";
 		return html;
 	}
 
 	function welcomeHtml(tab) {
 		var t = TABS[tab];
 		var name = firstName();
-		return '<div class="aiassist-welcome">' +
-			'<div class="aiassist-hero">' + orbi(76, true) +
-			"<h3>Hi" + (name ? " " + esc(name) : "") + ", " + esc(t.ask) + "</h3>" +
-			"<p>" + esc(t.greeting) + "</p></div>" +
+		return (
+			'<div class="aiassist-welcome">' +
+			'<div class="aiassist-hero">' +
+			orbi(76, true) +
+			"<h3>Hi" +
+			(name ? " " + esc(name) : "") +
+			", " +
+			esc(t.ask) +
+			"</h3>" +
+			"<p>" +
+			esc(t.greeting) +
+			"</p></div>" +
 			'<div class="aiassist-suggest">' +
-			t.suggestions.map(function (s) {
-				return '<button type="button" class="aiassist-sg" data-text="' + esc(s.text) + '">' +
-					'<span class="aiassist-sg-icon">' + ICONS[s.icon] + "</span>" + esc(s.text) +
-					'<span class="aiassist-sg-go">' + ICONS.go + "</span></button>";
-			}).join("") +
-			"</div></div>";
+			t.suggestions
+				.map(function (s) {
+					return (
+						'<button type="button" class="aiassist-sg" data-text="' +
+						esc(s.text) +
+						'">' +
+						'<span class="aiassist-sg-icon">' +
+						ICONS[s.icon] +
+						"</span>" +
+						esc(s.text) +
+						'<span class="aiassist-sg-go">' +
+						ICONS.go +
+						"</span></button>"
+					);
+				})
+				.join("") +
+			"</div></div>"
+		);
 	}
 
 	function copyAnswer(btn, e) {
 		var text = plainText(e.text);
 		if (e.result) {
-			text += "\n\n" + [e.result.columns].concat(e.result.rows).map(function (r) { return r.join("\t"); }).join("\n");
+			text +=
+				"\n\n" +
+				[e.result.columns]
+					.concat(e.result.rows)
+					.map(function (r) {
+						return r.join("\t");
+					})
+					.join("\n");
 		}
 		if (!(navigator.clipboard && navigator.clipboard.writeText)) return;
-		navigator.clipboard.writeText(text).then(function () {
-			btn.innerHTML = ICONS.check;
-			setTimeout(function () { btn.innerHTML = ICONS.copy; }, 1200);
-		}, function () {});
+		navigator.clipboard.writeText(text).then(
+			function () {
+				btn.innerHTML = ICONS.check;
+				setTimeout(function () {
+					btn.innerHTML = ICONS.copy;
+				}, 1200);
+			},
+			function () {}
+		);
 	}
 
 	function botRow(tab, e) {
@@ -645,11 +891,20 @@
 			// The answer already opened its list; this brings it back after the
 			// person has wandered off, and only when the preview is cut short.
 			if (e.open && e.result && e.result.total > e.result.rows.length) {
-				acts.appendChild(button("aiassist-openlist", "Open full list" + ICONS.external, "", function () {
-					runActions(tab, [e.open]);
-				}));
+				acts.appendChild(
+					button(
+						"aiassist-openlist",
+						"Open full list" + ICONS.external,
+						"",
+						function () {
+							runActions(tab, [e.open]);
+						}
+					)
+				);
 			}
-			var copy = button("aiassist-mini", ICONS.copy, "Copy answer", function () { copyAnswer(copy, e); });
+			var copy = button("aiassist-mini", ICONS.copy, "Copy answer", function () {
+				copyAnswer(copy, e);
+			});
 			acts.appendChild(copy);
 			col.appendChild(acts);
 		}
@@ -660,17 +915,34 @@
 	function renderEntry(tab, e, live) {
 		if (e.t === "u") return append(tab, div("aiassist-msg u", esc(e.text)));
 		if (e.t === "file") {
-			return append(tab, div("aiassist-file",
-				'<span class="aiassist-file-icon">' + ICONS.file + "</span>" +
-				"<span><b>" + esc(e.name) + "</b><small>" + (e.pdf ? "PDF" : "Image") + "</small></span>"));
+			return append(
+				tab,
+				div(
+					"aiassist-file",
+					'<span class="aiassist-file-icon">' +
+						ICONS.file +
+						"</span>" +
+						"<span><b>" +
+						esc(e.name) +
+						"</b><small>" +
+						(e.pdf ? "PDF" : "Image") +
+						"</small></span>"
+				)
+			);
 		}
 		if (e.t === "nav") {
-			var nav = div("aiassist-nav", ICONS.nav + "<span>Opened <b>" + esc(e.label) + "</b></span>");
+			var nav = div(
+				"aiassist-nav",
+				ICONS.nav + "<span>Opened <b>" + esc(e.label) + "</b></span>"
+			);
 			// Back only on the page the agent just opened: after a reload, or once the
 			// talk moves on, the browser's history no longer lines up with it.
 			if (live) {
 				dropBack(tab);
-				var back = button("aiassist-back", ICONS.back + "Back", "", function () { back.remove(); history.back(); });
+				var back = button("aiassist-back", ICONS.back + "Back", "", function () {
+					back.remove();
+					history.back();
+				});
 				nav.appendChild(back);
 			}
 			return append(tab, nav);
@@ -679,18 +951,25 @@
 	}
 
 	function dropBack(tab) {
-		bodies[tab].querySelectorAll(".aiassist-back").forEach(function (b) { b.remove(); });
+		bodies[tab].querySelectorAll(".aiassist-back").forEach(function (b) {
+			b.remove();
+		});
 	}
 
 	function typingRow() {
-		return div("aiassist-row", orbi(24) + '<div class="aiassist-typing"><span></span><span></span><span></span></div>');
+		return div(
+			"aiassist-row",
+			orbi(24) + '<div class="aiassist-typing"><span></span><span></span><span></span></div>'
+		);
 	}
 
 	function renderTab(tab) {
 		var body = bodies[tab];
 		var c = chats[tab];
 		body.innerHTML = c.log.length ? "" : welcomeHtml(tab);
-		c.log.forEach(function (e) { renderEntry(tab, e, false); });
+		c.log.forEach(function (e) {
+			renderEntry(tab, e, false);
+		});
 		if (c.busy) c.typing = append(tab, typingRow());
 	}
 
@@ -710,26 +989,43 @@
 		var card = panel.querySelector(".aiassist-draft");
 		var st = chats[activeTab].state;
 		var d = st && st.phase === "drafted" && st.draft;
-		if (!d) { card.hidden = true; card.innerHTML = ""; return; }
+		if (!d) {
+			card.hidden = true;
+			card.innerHTML = "";
+			return;
+		}
 		card.hidden = false;
 		card.innerHTML =
-			'<div class="aiassist-draft-head">' + ICONS.doc + "<b>" + esc(d.doctype) + "</b>" +
-			'<span class="aiassist-dn">' + esc(d.docname) + "</span>" +
+			'<div class="aiassist-draft-head">' +
+			ICONS.doc +
+			"<b>" +
+			esc(d.doctype) +
+			"</b>" +
+			'<span class="aiassist-dn">' +
+			esc(d.docname) +
+			"</span>" +
 			'<span class="aiassist-badge">Draft</span></div>' +
-			'<div class="aiassist-steps"><span class="aiassist-step-done">' + ICONS.tick + "Drafted</span>" +
+			'<div class="aiassist-steps"><span class="aiassist-step-done">' +
+			ICONS.tick +
+			"Drafted</span>" +
 			'<i class="aiassist-done"></i><span class="aiassist-step-now">You review</span><i></i>' +
 			'<span class="aiassist-step-next">Submitted</span></div>' +
-			'<div class="aiassist-draft-note">' + ICONS.info +
+			'<div class="aiassist-draft-note">' +
+			ICONS.info +
 			"<span>Submitting makes it final. You can still cancel it later from the form.</span></div>" +
 			'<div class="aiassist-draft-acts">' +
-			'<button type="button" class="aiassist-review" data-act="review">Review in form' + ICONS.external + "</button>" +
+			'<button type="button" class="aiassist-review" data-act="review">Review in form' +
+			ICONS.external +
+			"</button>" +
 			'<button type="button" data-act="discard">Discard</button>' +
 			'<button type="button" class="primary" data-act="submit">Submit</button></div>';
 		card.querySelector('[data-act="review"]').addEventListener("click", function () {
 			openDraftForm(d);
 		});
 		card.querySelectorAll('[data-act="discard"],[data-act="submit"]').forEach(function (b) {
-			b.addEventListener("click", function () { sendText(activeTab, b.getAttribute("data-act")); });
+			b.addEventListener("click", function () {
+				sendText(activeTab, b.getAttribute("data-act"));
+			});
 		});
 
 		// A draft we have not shown yet: take them to it. The card stays on
@@ -749,7 +1045,9 @@
 			b.classList.toggle("aiassist-on", on);
 			b.setAttribute("aria-selected", on ? "true" : "false");
 		});
-		TAB_IDS.forEach(function (id) { bodies[id].style.display = id === activeTab ? "flex" : "none"; });
+		TAB_IDS.forEach(function (id) {
+			bodies[id].style.display = id === activeTab ? "flex" : "none";
+		});
 		ta.placeholder = tab.placeholder;
 		ta.setAttribute("aria-label", tab.placeholder.replace(/…$/, ""));
 		attachBtn.style.display = tab.upload ? "" : "none";
@@ -757,7 +1055,9 @@
 		setHint(agentsNotice || tab.hint, agentsNotice ? "info" : tab.hintIcon);
 		var status = panel.querySelector(".aiassist-status");
 		status.classList.toggle("aiassist-limited", !!agentsNotice);
-		status.querySelector("span").textContent = agentsNotice ? "Limited right now" : "Live on your company data";
+		status.querySelector("span").textContent = agentsNotice
+			? "Limited right now"
+			: "Live on your company data";
 		panel.querySelector('[data-act="full"]').href = "/assist#" + activeTab;
 		var docked = panel.classList.contains("aiassist-dock-right");
 		panel.querySelector('[data-act="dock"]').innerHTML = docked
@@ -780,7 +1080,9 @@
 	function newChat() {
 		var c = chats[activeTab];
 		if (c.busy) return;
-		c.history = []; c.state = null; c.log = [];
+		c.history = [];
+		c.state = null;
+		c.log = [];
 		saveChats();
 		renderTab(activeTab);
 		renderChrome();
@@ -800,14 +1102,19 @@
 					frappe.set_route("Form", a.doctype, a.name);
 				} else if (a.type === "new" && a.doctype) {
 					frappe.new_doc(a.doctype);
-				} else if ((a.type === "query-report" || a.type === "report") && (a.report || a.doctype)) {
+				} else if (
+					(a.type === "query-report" || a.type === "report") &&
+					(a.report || a.doctype)
+				) {
 					frappe.route_options = a.filters || {};
 					frappe.set_route("query-report", a.report || a.doctype);
 				} else {
 					return;
 				}
 				addEntry(tab, { t: "nav", label: actionLabel(a) });
-			} catch (e) { /* navigation is best-effort */ }
+			} catch (e) {
+				/* navigation is best-effort */
+			}
 		});
 	}
 
@@ -842,7 +1149,10 @@
 	function endBusy(tab) {
 		var c = chats[tab];
 		c.busy = false;
-		if (c.typing) { c.typing.remove(); c.typing = null; }
+		if (c.typing) {
+			c.typing.remove();
+			c.typing = null;
+		}
 		if (tab === activeTab) sendBtn.disabled = false;
 		syncWorking();
 	}
@@ -861,8 +1171,16 @@
 				endBusy(tab);
 				c.history = m.history || c.history;
 				c.state = m.state || null;
-				var open = (m.actions || []).filter(function (a) { return a.type !== "new"; })[0];
-				addEntry(tab, { t: "b", text: m.reply || m.error || "…", result: slimResult(m.result), open: slimAction(open), err: !m.reply });
+				var open = (m.actions || []).filter(function (a) {
+					return a.type !== "new";
+				})[0];
+				addEntry(tab, {
+					t: "b",
+					text: m.reply || m.error || "…",
+					result: slimResult(m.result),
+					open: slimAction(open),
+					err: !m.reply,
+				});
 				runActions(tab, m.actions);
 				if (tab === activeTab) renderDraftCard();
 				saveChats();
@@ -881,7 +1199,14 @@
 		if (!f) return;
 		var tab = activeTab;
 		if (chats[tab].busy) return;
-		if (f.size > 14 * 1024 * 1024) { addEntry(tab, { t: "b", text: "That file is too large. Keep it under 14 MB.", err: true }); return; }
+		if (f.size > 14 * 1024 * 1024) {
+			addEntry(tab, {
+				t: "b",
+				text: "That file is too large. Keep it under 14 MB.",
+				err: true,
+			});
+			return;
+		}
 		var rd = new FileReader();
 		rd.onload = function () {
 			addEntry(tab, { t: "file", name: f.name, pdf: f.type === "application/pdf" });
@@ -893,9 +1218,17 @@
 					endBusy(tab);
 					var m = r.message || {};
 					if (m.message) sendText(tab, m.message);
-					else addEntry(tab, { t: "b", text: m.error || "Couldn't read that document.", err: true });
+					else
+						addEntry(tab, {
+							t: "b",
+							text: m.error || "Couldn't read that document.",
+							err: true,
+						});
 				},
-				error: function () { endBusy(tab); addEntry(tab, { t: "b", text: "Couldn't read that document.", err: true }); },
+				error: function () {
+					endBusy(tab);
+					addEntry(tab, { t: "b", text: "Couldn't read that document.", err: true });
+				},
 			});
 		};
 		rd.readAsDataURL(f);
@@ -910,7 +1243,10 @@
 			setHint("Voice input needs Chrome or Edge.", "info");
 			return;
 		}
-		if (rec) { rec.stop(); return; }
+		if (rec) {
+			rec.stop();
+			return;
+		}
 		var base = ta.value.trim() ? ta.value.trim() + " " : "";
 		rec = new SR();
 		rec.lang = "en-IN";
@@ -923,7 +1259,11 @@
 		};
 		// The words land in the box for a look before sending; a misheard
 		// amount should not become a draft on its own.
-		rec.onend = function () { rec = null; micBtn.classList.remove("aiassist-listening"); ta.focus(); };
+		rec.onend = function () {
+			rec = null;
+			micBtn.classList.remove("aiassist-listening");
+			ta.focus();
+		};
 		rec.onerror = rec.onend;
 		micBtn.classList.add("aiassist-listening");
 		rec.start();
@@ -931,8 +1271,11 @@
 
 	/* ── placement: small window, docked, or dragged ────────────────────── */
 	function currentDock() {
-		return panel.classList.contains("aiassist-dock-right") ? "right"
-			: panel.classList.contains("aiassist-dock-left") ? "left" : null;
+		return panel.classList.contains("aiassist-dock-right")
+			? "right"
+			: panel.classList.contains("aiassist-dock-left")
+			? "left"
+			: null;
 	}
 
 	function applyDock(dock, left, top) {
@@ -942,8 +1285,10 @@
 		if (dock === "left") panel.classList.add("aiassist-dock-left");
 		else if (dock === "right") panel.classList.add("aiassist-dock-right");
 		else if (left && top) {
-			panel.style.left = left; panel.style.top = top;
-			panel.style.right = "auto"; panel.style.bottom = "auto";
+			panel.style.left = left;
+			panel.style.top = top;
+			panel.style.right = "auto";
+			panel.style.bottom = "auto";
 		}
 		syncLayout();
 		renderChrome();
@@ -954,7 +1299,10 @@
 		// its right edge, where Frappe keeps Save and the page actions.
 		var open = isOpen();
 		var dock = currentDock();
-		document.body.classList.toggle("aiassist-push-right", open && dock === "right" && innerWidth >= DOCK_PUSH_MIN);
+		document.body.classList.toggle(
+			"aiassist-push-right",
+			open && dock === "right" && innerWidth >= DOCK_PUSH_MIN
+		);
 		if (!launcher) return;
 		// Classes and attributes only: this runs from the MutationObserver, which
 		// watches children, so rewriting the launcher's insides would wake it forever.
@@ -973,7 +1321,9 @@
 	function syncWorking() {
 		// Closed mid-answer: Orbi's eye scans until the answer lands.
 		if (!launcher) return;
-		var busy = TAB_IDS.some(function (id) { return chats[id].busy; });
+		var busy = TAB_IDS.some(function (id) {
+			return chats[id].busy;
+		});
 		launcher.classList.toggle("aiassist-working", busy && !isOpen());
 	}
 
@@ -996,7 +1346,13 @@
 		var head = panel.querySelector(".aiassist-head");
 		var drag = null;
 		head.addEventListener("pointerdown", function (e) {
-			if (e.target.closest("button") || e.target.closest("a") || e.target.closest(".aiassist-menu") || innerWidth <= 640) return;
+			if (
+				e.target.closest("button") ||
+				e.target.closest("a") ||
+				e.target.closest(".aiassist-menu") ||
+				innerWidth <= 640
+			)
+				return;
 			var r = panel.getBoundingClientRect();
 			drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
 			head.setPointerCapture(e.pointerId);
@@ -1015,8 +1371,10 @@
 			}
 			var x = Math.max(0, Math.min(e.clientX - drag.dx, innerWidth - 60));
 			var y = Math.max(0, Math.min(e.clientY - drag.dy, innerHeight - 60));
-			panel.style.left = x + "px"; panel.style.top = y + "px";
-			panel.style.right = "auto"; panel.style.bottom = "auto";
+			panel.style.left = x + "px";
+			panel.style.top = y + "px";
+			panel.style.right = "auto";
+			panel.style.bottom = "auto";
 		});
 		head.addEventListener("pointerup", function (e) {
 			if (!drag) return;
@@ -1025,12 +1383,18 @@
 			if (!moved) return;
 			var dock = e.clientX < 90 ? "left" : e.clientX > innerWidth - 90 ? "right" : null;
 			applyDock(dock, panel.style.left, panel.style.top);
-			patchState({ dock: dock, left: dock ? null : panel.style.left, top: dock ? null : panel.style.top });
+			patchState({
+				dock: dock,
+				left: dock ? null : panel.style.left,
+				top: dock ? null : panel.style.top,
+			});
 		});
 	}
 
 	/* ── open / close ───────────────────────────────────────────────────── */
-	function isOpen() { return !!panel && panel.style.display !== "none"; }
+	function isOpen() {
+		return !!panel && panel.style.display !== "none";
+	}
 
 	function togglePanel(show) {
 		var open = show !== undefined ? show : !isOpen();
@@ -1040,7 +1404,9 @@
 			launcher.classList.remove("aiassist-unread");
 			hideBubble();
 			// Someone who has opened it today needs no hello.
-			try { localStorage.setItem(NUDGE_KEY, new Date().toDateString()); } catch (e) {}
+			try {
+				localStorage.setItem(NUDGE_KEY, new Date().toDateString());
+			} catch (e) {}
 			var b = panel.querySelector('.aiassist-tabs button[data-tab="' + activeTab + '"]');
 			if (b) b.classList.remove("aiassist-unread");
 			renderChrome();
@@ -1083,10 +1449,24 @@
 		// and never in the middle of typing into a form.
 		setTimeout(function () {
 			var today = new Date().toDateString();
-			try { if (localStorage.getItem(NUDGE_KEY) === today) return; } catch (e) { return; }
-			if (isOpen() || chats.chat.log.length || launcher.classList.contains("aiassist-hidden")) return;
-			if (isTyping()) { if (tries > 0) scheduleNudge(15000, tries - 1); return; }
-			try { localStorage.setItem(NUDGE_KEY, today); } catch (e) {}
+			try {
+				if (localStorage.getItem(NUDGE_KEY) === today) return;
+			} catch (e) {
+				return;
+			}
+			if (
+				isOpen() ||
+				chats.chat.log.length ||
+				launcher.classList.contains("aiassist-hidden")
+			)
+				return;
+			if (isTyping()) {
+				if (tries > 0) scheduleNudge(15000, tries - 1);
+				return;
+			}
+			try {
+				localStorage.setItem(NUDGE_KEY, today);
+			} catch (e) {}
 			showBubble("chat", "", "Need numbers? Ask me about today's sales.");
 			launcher.classList.add("aiassist-nudging");
 		}, delay);
@@ -1097,7 +1477,9 @@
 		try {
 			var route = (window.frappe && frappe.get_route && frappe.get_route()) || [];
 			return HIDE_LAUNCHER_ON.indexOf(String(route[0] || "").toLowerCase()) !== -1;
-		} catch (e) { return false; }
+		} catch (e) {
+			return false;
+		}
 	}
 
 	function makeLauncher(cls, title) {
@@ -1105,7 +1487,10 @@
 		b.className = "aiassist-fab " + cls;
 		b.title = title || "AI Assist";
 		b.innerHTML = ORBI_GLYPH;
-		b.addEventListener("click", function (e) { e.preventDefault(); togglePanel(); });
+		b.addEventListener("click", function (e) {
+			e.preventDefault();
+			togglePanel();
+		});
 		return b;
 	}
 
@@ -1115,17 +1500,27 @@
 		launcher.className = "aiassist-launcher";
 		launcher.innerHTML =
 			'<span class="aiassist-label">Ask AI <span class="aiassist-kbd">Alt A</span></span>' +
-			'<span class="aiassist-bot">' + orbi(60) + "</span>" +
-			'<span class="aiassist-shut">' + ICONS.chevron + "</span>";
-		launcher.addEventListener("click", function (e) { e.preventDefault(); togglePanel(); });
+			'<span class="aiassist-bot">' +
+			orbi(60) +
+			"</span>" +
+			'<span class="aiassist-shut">' +
+			ICONS.chevron +
+			"</span>";
+		launcher.addEventListener("click", function (e) {
+			e.preventDefault();
+			togglePanel();
+		});
 		document.body.appendChild(launcher);
 
 		bubble = document.createElement("div");
 		bubble.className = "aiassist-bubble";
 		bubble.hidden = true;
 		bubble.setAttribute("role", "status");
-		bubble.innerHTML = '<button type="button" class="aiassist-bubble-go"></button>' +
-			'<button type="button" class="aiassist-bubble-x" aria-label="Dismiss" title="Dismiss">' + ICONS.x + "</button>";
+		bubble.innerHTML =
+			'<button type="button" class="aiassist-bubble-go"></button>' +
+			'<button type="button" class="aiassist-bubble-x" aria-label="Dismiss" title="Dismiss">' +
+			ICONS.x +
+			"</button>";
 		bubble.querySelector(".aiassist-bubble-go").addEventListener("click", function () {
 			var tab = bubble.getAttribute("data-tab");
 			hideBubble();
@@ -1154,20 +1549,31 @@
 		item.innerHTML =
 			'<div class="standard-sidebar-item">' +
 			'<a class="item-anchor" href="#">' +
-			'<span class="sidebar-item-icon text-ink-gray-7" style="display:inline-flex">' + ORBI_GLYPH + "</span>" +
+			'<span class="sidebar-item-icon text-ink-gray-7" style="display:inline-flex">' +
+			ORBI_GLYPH +
+			"</span>" +
 			'<span class="sidebar-item-label">Assist</span>' +
 			"</a></div>";
-		item.querySelector("a").addEventListener("click", function (e) { e.preventDefault(); togglePanel(); });
+		item.querySelector("a").addEventListener("click", function (e) {
+			e.preventDefault();
+			togglePanel();
+		});
 		var notif = sections.querySelector(".sidebar-notification");
 		var container = notif && notif.closest(".sidebar-item-container");
 		if (container && container.nextSibling) sections.insertBefore(item, container.nextSibling);
 		else sections.appendChild(item);
 	}
 
-	function injectAll() { injectDesktopNavbar(); injectSidebar(); syncLayout(); }
+	function injectAll() {
+		injectDesktopNavbar();
+		injectSidebar();
+		syncLayout();
+	}
 
 	function bindShortcut() {
-		var toggle = function () { togglePanel(); };
+		var toggle = function () {
+			togglePanel();
+		};
 		// Registered with Frappe so Alt+A is listed under Shift+/ and Frappe's own
 		// Alt+letter menu shortcuts skip the letter.
 		if (window.frappe && frappe.ui && frappe.ui.keys && frappe.ui.keys.add_shortcut) {
@@ -1180,7 +1586,10 @@
 			return;
 		}
 		document.addEventListener("keydown", function (e) {
-			if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyA") { e.preventDefault(); toggle(); }
+			if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyA") {
+				e.preventDefault();
+				toggle();
+			}
 		});
 	}
 
@@ -1195,7 +1604,9 @@
 		fetchAgents();
 		bindShortcut();
 		injectAll();
-		new MutationObserver(function () { injectAll(); }).observe(document.body, { childList: true, subtree: true });
+		new MutationObserver(function () {
+			injectAll();
+		}).observe(document.body, { childList: true, subtree: true });
 		window.addEventListener("resize", syncLayout);
 		if (st.open) togglePanel(true);
 		scheduleNudge(30000, 4);
