@@ -36,6 +36,29 @@ create those at their desk.
 
 What a person may create is still limited by their own ERPNext roles.
 
+## Nothing is created until they say yes
+
+There is no screen on WhatsApp to check a draft on, and a voice note is guessed
+into words before anything is done with it. So a task is always two messages:
+
+1. They ask. Nothing is created. The assistant says back what it is about to
+   create (what kind of record, for whom, the amounts and the dates) and asks
+   them to reply **yes**.
+2. They reply yes, by text or by voice. What was read back is created, exactly
+   as it was read back.
+
+What counts as yes: "yes", "ok", "go ahead", "haan", "kar do", "theek hai", the
+same in Hindi and Gujarati script, or a thumbs up.
+
+- **A correction is read back again.** "Yes but make it 6000" is not a yes. The
+  assistant reads the corrected version back and waits for a new yes.
+- **A no drops it.** "No", "nahi", "cancel" and "wait" all discard what was
+  held.
+- **The yes has to be the next message.** If they ask something else in
+  between, what was held is gone, and a later "yes" creates nothing.
+- **In the Desk nothing changes.** There the record opens in front of the
+  person, so it is created at once, as before.
+
 ## Taking access away
 
 Any one of these stops a number at the next message:
