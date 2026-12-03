@@ -17,8 +17,8 @@ import json
 import frappe
 from frappe import _
 
-TIMEOUT = 240          # a turn is several model calls plus several reads back here
-KEY_TTL = 86400        # how long we trust that a user's key is registered
+TIMEOUT = 240  # a turn is several model calls plus several reads back here
+KEY_TTL = 86400  # how long we trust that a user's key is registered
 
 
 class BrainError(frappe.ValidationError):
@@ -49,8 +49,7 @@ def _call(method, payload, timeout=None, _again=True):
 	body = dict(payload)
 	body.update({"site": c["site"], "token": c["token"]})
 	try:
-		r = requests.post(f"{c['url']}/api/method/{method}", json=body,
-		                  timeout=timeout or TIMEOUT)
+		r = requests.post(f"{c['url']}/api/method/{method}", json=body, timeout=timeout or TIMEOUT)
 	except Exception:
 		raise BrainError(_("AI Assist could not be reached. Check this server's internet access."))
 
@@ -74,8 +73,7 @@ def _call(method, payload, timeout=None, _again=True):
 		# answer them with anybody else's, so it says so and we hand it theirs.
 		# Our own note that they were registered is a day old at most and can be
 		# wrong: a key removed upstream leaves the note behind.
-		no_key = (isinstance(out, dict) and out.get("reconnect")) \
-			or data.get("exc_type") == "ErpNotConnected"
+		no_key = (isinstance(out, dict) and out.get("reconnect")) or data.get("exc_type") == "ErpNotConnected"
 		user = _asking_user(payload) if (no_key and _again) else None
 		if user:
 			forget_user(user)
@@ -98,6 +96,7 @@ def _call(method, payload, timeout=None, _again=True):
 
 # ─── This site's own key, one per person ──────────────────────────────────────
 
+
 def _keypair(user):
 	"""This user's ERPNext key pair, reusing one if it already works.
 
@@ -108,8 +107,7 @@ def _keypair(user):
 	from frappe.utils.password import get_decrypted_password
 
 	key = frappe.db.get_value("User", user, "api_key")
-	secret = (get_decrypted_password("User", user, "api_secret", raise_exception=False)
-	          if key else None)
+	secret = get_decrypted_password("User", user, "api_secret", raise_exception=False) if key else None
 	if key and secret:
 		return key, secret
 
@@ -140,8 +138,9 @@ def register_user(user=None):
 	if frappe.cache().get_value(flag):
 		return True
 	key, secret = _keypair(user)
-	out = _call("ai_assist_control.api.register_key",
-	            {"user": user, "api_key": key, "api_secret": secret}, timeout=30)
+	out = _call(
+		"ai_assist_control.api.register_key", {"user": user, "api_key": key, "api_secret": secret}, timeout=30
+	)
 	if out.get("ok"):
 		frappe.cache().set_value(flag, 1, expires_in_sec=KEY_TTL)
 		return True
@@ -166,13 +165,18 @@ def _who():
 
 # ─── Setup ────────────────────────────────────────────────────────────────────
 
+
 def connect(base_url=None, api_key=None, api_secret=None):
 	"""Hand over the site-level key, and let the control plane prove it works."""
-	return _call("ai_assist_control.api.connect_erp", {
-		"base_url": (base_url or frappe.utils.get_url()).rstrip("/"),
-		"api_key": api_key,
-		"api_secret": api_secret,
-	}, timeout=60)
+	return _call(
+		"ai_assist_control.api.connect_erp",
+		{
+			"base_url": (base_url or frappe.utils.get_url()).rstrip("/"),
+			"api_key": api_key,
+			"api_secret": api_secret,
+		},
+		timeout=60,
+	)
 
 
 def state():
@@ -184,15 +188,20 @@ def state():
 
 # ─── Basic mode and the dashboard ─────────────────────────────────────────────
 
+
 def quick_run(query_id, company=None, extra_filters=None, order_by=None):
 	"""Run one of the registry's queries. What it does is decided upstream."""
-	return _call("ai_assist_control.api.quick_run", {
-		"query_id": query_id,
-		"company": company,
-		"extra_filters": json.dumps(extra_filters) if extra_filters else None,
-		"order_by": order_by,
-		"context": json.dumps(_who()),
-	}, timeout=90)
+	return _call(
+		"ai_assist_control.api.quick_run",
+		{
+			"query_id": query_id,
+			"company": company,
+			"extra_filters": json.dumps(extra_filters) if extra_filters else None,
+			"order_by": order_by,
+			"context": json.dumps(_who()),
+		},
+		timeout=90,
+	)
 
 
 CATALOG_TTL = 3600
@@ -216,22 +225,39 @@ def quick_catalog():
 
 def quick_ask(message, company=None):
 	"""Basic mode: the answer, a choice of near misses, or an honest miss."""
-	return _call("ai_assist_control.api.quick_ask", {
-		"message": message, "company": company, "context": json.dumps(_who()),
-	}, timeout=90)
+	return _call(
+		"ai_assist_control.api.quick_ask",
+		{
+			"message": message,
+			"company": company,
+			"context": json.dumps(_who()),
+		},
+		timeout=90,
+	)
 
 
 def dashboard(company=None, days=None):
-	return _call("ai_assist_control.api.dashboard", {
-		"company": company, "days": days, "context": json.dumps(_who()),
-	}, timeout=120)
+	return _call(
+		"ai_assist_control.api.dashboard",
+		{
+			"company": company,
+			"days": days,
+			"context": json.dumps(_who()),
+		},
+		timeout=120,
+	)
 
 
 def read_document(image_data_url):
 	"""Have a bill read. What the model is told to look for is decided upstream."""
-	return _call("ai_assist_control.api.read_document", {
-		"image": image_data_url, "context": json.dumps(_who()),
-	}, timeout=120)
+	return _call(
+		"ai_assist_control.api.read_document",
+		{
+			"image": image_data_url,
+			"context": json.dumps(_who()),
+		},
+		timeout=120,
+	)
 
 
 def hear(audio_b64, filename="voice.ogg", mime="audio/ogg", language=None):
@@ -242,10 +268,16 @@ def hear(audio_b64, filename="voice.ogg", mime="audio/ogg", language=None):
 	who = _who()
 	if language:
 		who["language"] = str(language)[:40]
-	return _call("ai_assist_control.api.hear", {
-		"audio": audio_b64, "filename": filename, "mime": mime,
-		"context": json.dumps(who),
-	}, timeout=150)
+	return _call(
+		"ai_assist_control.api.hear",
+		{
+			"audio": audio_b64,
+			"filename": filename,
+			"mime": mime,
+			"context": json.dumps(who),
+		},
+		timeout=150,
+	)
 
 
 def speak(text, channel="WhatsApp"):
@@ -254,16 +286,31 @@ def speak(text, channel="WhatsApp"):
 	Which voice says it, and whose service that is, is decided upstream. So is
 	whether an answer is worth saying: a long list is for reading.
 	"""
-	return _call("ai_assist_control.api.speak", {
-		"text": text, "context": json.dumps(dict(_who(), channel=channel)),
-	}, timeout=90)
+	return _call(
+		"ai_assist_control.api.speak",
+		{
+			"text": text,
+			"context": json.dumps(dict(_who(), channel=channel)),
+		},
+		timeout=90,
+	)
 
 
 # ─── Asking ───────────────────────────────────────────────────────────────────
 
-def ask(message, history=None, mode="desk", extra_system=None,
-        channel="Desk", agent=None, user=None, allow_instant=False,
-        deny_drafts=False, deny_build=False):
+
+def ask(
+	message,
+	history=None,
+	mode="desk",
+	extra_system=None,
+	channel="Desk",
+	agent=None,
+	user=None,
+	allow_instant=False,
+	deny_drafts=False,
+	deny_build=False,
+):
 	"""One turn. The question goes up; the answer, and what it cost, come down.
 
 	We send which agent is asking, not what that agent is allowed to do. The
@@ -277,14 +324,16 @@ def ask(message, history=None, mode="desk", extra_system=None,
 		"history": json.dumps(history or []),
 		"mode": mode,
 		"allow_instant": 1 if allow_instant else 0,
-		"context": json.dumps({
-			"user": user,
-			"channel": channel,
-			"agent": agent,
-			"deny_drafts": 1 if deny_drafts else 0,
-			"deny_build": 1 if deny_build else 0,
-			"extra_system": extra_system,
-		}),
+		"context": json.dumps(
+			{
+				"user": user,
+				"channel": channel,
+				"agent": agent,
+				"deny_drafts": 1 if deny_drafts else 0,
+				"deny_build": 1 if deny_build else 0,
+				"extra_system": extra_system,
+			}
+		),
 	}
 	return _call(method="ai_assist_control.api.ask", payload=payload)
 

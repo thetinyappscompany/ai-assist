@@ -29,8 +29,16 @@ def _response(status, body):
 	return r
 
 
-NO_KEY = _response(409, {"message": {"ok": False, "reconnect": True,
-                                     "error": "AI Assist has no working key for asha@example.com."}})
+NO_KEY = _response(
+	409,
+	{
+		"message": {
+			"ok": False,
+			"reconnect": True,
+			"error": "AI Assist has no working key for asha@example.com.",
+		}
+	},
+)
 NO_KEY_RAISED = _response(417, {"exc_type": "ErpNotConnected", "_server_messages": "[]"})
 ANSWER = _response(200, {"message": {"ok": True, "reply": "Hello."}})
 
@@ -38,10 +46,12 @@ ANSWER = _response(200, {"message": {"ok": True, "reply": "Hello."}})
 class TestAKeyIsHandedOverWhenAskedFor(unittest.TestCase):
 	def _call(self, *responses):
 		registered, forgotten = [], []
-		with mock.patch.object(brain, "_conf", return_value=CONF), \
-		     mock.patch("requests.post", side_effect=list(responses)) as post, \
-		     mock.patch.object(brain, "register_user", side_effect=registered.append), \
-		     mock.patch.object(brain, "forget_user", side_effect=forgotten.append):
+		with (
+			mock.patch.object(brain, "_conf", return_value=CONF),
+			mock.patch("requests.post", side_effect=list(responses)) as post,
+			mock.patch.object(brain, "register_user", side_effect=registered.append),
+			mock.patch.object(brain, "forget_user", side_effect=forgotten.append),
+		):
 			try:
 				out = brain._call("ai_assist_control.api.ask", dict(ASK))
 			except brain.BrainError as e:
@@ -67,10 +77,12 @@ class TestAKeyIsHandedOverWhenAskedFor(unittest.TestCase):
 		self.assertEqual((posts, len(registered)), (2, 1))
 
 	def test_a_key_that_cannot_be_registered_is_an_error_not_a_loop(self):
-		with mock.patch.object(brain, "_conf", return_value=CONF), \
-		     mock.patch("requests.post", side_effect=[NO_KEY, ANSWER]) as post, \
-		     mock.patch.object(brain, "forget_user"), \
-		     mock.patch.object(brain, "register_user", side_effect=brain.BrainError("Not permitted.")):
+		with (
+			mock.patch.object(brain, "_conf", return_value=CONF),
+			mock.patch("requests.post", side_effect=[NO_KEY, ANSWER]) as post,
+			mock.patch.object(brain, "forget_user"),
+			mock.patch.object(brain, "register_user", side_effect=brain.BrainError("Not permitted.")),
+		):
 			with self.assertRaises(brain.BrainError):
 				brain._call("ai_assist_control.api.ask", dict(ASK))
 		self.assertEqual(post.call_count, 1)
@@ -83,9 +95,11 @@ class TestAKeyIsHandedOverWhenAskedFor(unittest.TestCase):
 		self.assertEqual((posts, registered), (1, []))
 
 	def test_a_call_made_for_nobody_has_no_key_to_hand_over(self):
-		with mock.patch.object(brain, "_conf", return_value=CONF), \
-		     mock.patch("requests.post", side_effect=[NO_KEY, ANSWER]) as post, \
-		     mock.patch.object(brain, "register_user") as register:
+		with (
+			mock.patch.object(brain, "_conf", return_value=CONF),
+			mock.patch("requests.post", side_effect=[NO_KEY, ANSWER]) as post,
+			mock.patch.object(brain, "register_user") as register,
+		):
 			with self.assertRaises(brain.BrainError):
 				brain._call("ai_assist_control.api.erp_state", {})
 		self.assertEqual(post.call_count, 1)

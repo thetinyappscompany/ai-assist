@@ -61,8 +61,10 @@ class TestWhoIsOfferedBuilder(unittest.TestCase):
 
 		on, off = {"enabled": True}, {"enabled": False}
 		for can, conf, want in ((True, on, True), (False, on, False), (True, off, False)):
-			with mock.patch.object(engine, "can_build", return_value=can), \
-			     mock.patch.object(engine, "settings", return_value=conf):
+			with (
+				mock.patch.object(engine, "can_build", return_value=can),
+				mock.patch.object(engine, "settings", return_value=conf),
+			):
 				self.assertIs(api._can_build(), want, (can, conf))
 
 	def test_a_broken_setting_hides_it_rather_than_breaking_the_page(self):

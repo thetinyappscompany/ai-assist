@@ -14,10 +14,28 @@ TIMEOUT = 20
 BATCH = 200
 
 PUSH_FIELDS = [
-	"name", "occurred_on", "user", "channel", "kind", "provider", "model",
-	"fallback_used", "status", "input_tokens", "output_tokens", "total_tokens",
-	"duration_ms", "cost", "currency", "rated", "agent", "tool_calls",
-	"correlation_id", "error", "prompt", "response",
+	"name",
+	"occurred_on",
+	"user",
+	"channel",
+	"kind",
+	"provider",
+	"model",
+	"fallback_used",
+	"status",
+	"input_tokens",
+	"output_tokens",
+	"total_tokens",
+	"duration_ms",
+	"cost",
+	"currency",
+	"rated",
+	"agent",
+	"tool_calls",
+	"correlation_id",
+	"error",
+	"prompt",
+	"response",
 ]
 
 
@@ -66,14 +84,17 @@ def push_pending(limit=BATCH):
 			if r.get("occurred_on"):
 				r["occurred_on"] = str(r["occurred_on"])
 
-		res = _post("ai_assist_control.api.ingest", {
-			"__url": c["url"],
-			"body": {"site": c["site"], "token": c["token"], "rows": rows},
-		})
+		res = _post(
+			"ai_assist_control.api.ingest",
+			{
+				"__url": c["url"],
+				"body": {"site": c["site"], "token": c["token"], "rows": rows},
+			},
+		)
 		if not res.get("ok"):
 			frappe.log_error(
 				title="AI federation: ingest refused",
-				message=str(res)[:2000],   # the token is never in the response
+				message=str(res)[:2000],  # the token is never in the response
 			)
 			return 0
 

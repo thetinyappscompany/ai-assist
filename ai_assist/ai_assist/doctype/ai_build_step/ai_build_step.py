@@ -6,4 +6,5 @@ from frappe.model.document import Document
 
 class AIBuildStep(Document):
 	"""One write in a change set. Inert until the set is applied."""
+
 	pass

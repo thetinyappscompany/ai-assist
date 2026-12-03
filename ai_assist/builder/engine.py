@@ -23,8 +23,18 @@ from frappe.utils import now_datetime
 from ai_assist.builder import catalogue
 
 # Fields every Frappe doc carries that say nothing about what the change did.
-NOISE = ("modified", "modified_by", "creation", "owner", "idx", "docstatus",
-         "_user_tags", "_comments", "_assign", "_liked_by")
+NOISE = (
+	"modified",
+	"modified_by",
+	"creation",
+	"owner",
+	"idx",
+	"docstatus",
+	"_user_tags",
+	"_comments",
+	"_assign",
+	"_liked_by",
+)
 
 
 def can_build(user=None):
@@ -38,8 +48,7 @@ def can_build(user=None):
 
 def require_build_rights():
 	if not can_build():
-		frappe.throw(_("Only a System Manager can change how this ERP works."),
-		             frappe.PermissionError)
+		frappe.throw(_("Only a System Manager can change how this ERP works."), frappe.PermissionError)
 
 
 def settings():
@@ -76,9 +85,16 @@ def _clean(doc):
 		if key in NOISE or key.startswith("_"):
 			continue
 		if isinstance(value, list):
-			out[key] = [{k: v for k, v in (row.as_dict() if hasattr(row, "as_dict") else row).items()
-			             if k not in NOISE and not k.startswith("_") and k not in ("parent", "parentfield", "parenttype")}
-			            for row in value]
+			out[key] = [
+				{
+					k: v
+					for k, v in (row.as_dict() if hasattr(row, "as_dict") else row).items()
+					if k not in NOISE
+					and not k.startswith("_")
+					and k not in ("parent", "parentfield", "parenttype")
+				}
+				for row in value
+			]
 		else:
 			out[key] = value
 	return out
@@ -101,11 +117,13 @@ def _stored(step, field):
 
 
 def _store(step, field, value):
-	step.db_set(field, json.dumps(value, default=str, indent=1) if value is not None else None,
-	            update_modified=False)
+	step.db_set(
+		field, json.dumps(value, default=str, indent=1) if value is not None else None, update_modified=False
+	)
 
 
 # ─── the diff a human reads before saying yes ────────────────────────────────
+
 
 def diff(build):
 	"""Field-level before and after for every step, for the review screen.
@@ -131,17 +149,22 @@ def diff(build):
 			"changes": [],
 		}
 		if step.action == "Create":
-			row["changes"] = [{"field": k, "from": None, "to": v}
-			                  for k, v in sorted(payload.items()) if k != "doctype"]
+			row["changes"] = [
+				{"field": k, "from": None, "to": v} for k, v in sorted(payload.items()) if k != "doctype"
+			]
 		elif step.action == "Delete":
-			row["changes"] = [{"field": k, "from": v, "to": None}
-			                  for k, v in sorted((before or {}).items())
-			                  if k not in ("doctype", "name")]
+			row["changes"] = [
+				{"field": k, "from": v, "to": None}
+				for k, v in sorted((before or {}).items())
+				if k not in ("doctype", "name")
+			]
 		else:
 			for key in sorted(payload):
 				was = (before or {}).get(key)
 				now = payload[key]
-				if json.dumps(was, default=str, sort_keys=True) != json.dumps(now, default=str, sort_keys=True):
+				if json.dumps(was, default=str, sort_keys=True) != json.dumps(
+					now, default=str, sort_keys=True
+				):
 					row["changes"].append({"field": key, "from": was, "to": now})
 		out.append(row)
 	return out
@@ -162,6 +185,7 @@ def summarise(build):
 
 # ─── doing it ────────────────────────────────────────────────────────────────
 
+
 def _apply_step(step):
 	"""One step, forward. Records what was there first so it can be undone."""
 	payload = catalogue.parse(step.payload)
@@ -176,8 +200,7 @@ def _apply_step(step):
 
 	before = _snapshot(step.target_doctype, step.target_name)
 	if before is None:
-		frappe.throw(_("{0} {1} is not there any more.").format(
-			step.target_doctype, step.target_name))
+		frappe.throw(_("{0} {1} is not there any more.").format(step.target_doctype, step.target_name))
 	_store(step, "before", before)
 
 	if step.action == "Delete":
@@ -235,8 +258,12 @@ def apply_build(name, channel="Desk"):
 		frappe.throw(_("Changes cannot be approved over WhatsApp on this site."))
 	if not catalogue.at_most(build.risk, allowed):
 		if str(channel).strip().lower() == "whatsapp":
-			frappe.throw(_("This one changes how the ERP works, so it has to be approved "
-			               "on screen where you can see exactly what moves."))
+			frappe.throw(
+				_(
+					"This one changes how the ERP works, so it has to be approved "
+					"on screen where you can see exactly what moves."
+				)
+			)
 		frappe.throw(_("This change includes code, and code is switched off for this site."))
 
 	done = []
@@ -253,8 +280,10 @@ def apply_build(name, channel="Desk"):
 					_revert_step(prior)
 					prior.db_set("state", "Reverted", update_modified=False)
 				except Exception:
-					frappe.log_error(title="AI Build rollback failed",
-					                 message=f"{build.name} step {prior.idx}: {frappe.get_traceback()}")
+					frappe.log_error(
+						title="AI Build rollback failed",
+						message=f"{build.name} step {prior.idx}: {frappe.get_traceback()}",
+					)
 			step.db_set({"state": "Failed", "error": str(e)[:500]}, update_modified=False)
 			build.db_set({"status": "Failed", "error": str(e)[:500]}, update_modified=False)
 			frappe.db.commit()
@@ -270,17 +299,21 @@ def apply_build(name, channel="Desk"):
 		frappe.db.commit()
 		done.append(step)
 
-	build.db_set({
-		"status": "Applied", "error": None,
-		"applied_by": frappe.session.user, "applied_on": now_datetime(),
-		"applied_from": channel,
-	}, update_modified=False)
+	build.db_set(
+		{
+			"status": "Applied",
+			"error": None,
+			"applied_by": frappe.session.user,
+			"applied_on": now_datetime(),
+			"applied_from": channel,
+		},
+		update_modified=False,
+	)
 	frappe.db.commit()
 	# A new field or workflow is invisible until the caches holding the old
 	# meta are dropped.
 	frappe.clear_cache()
-	return {"ok": True, "name": build.name, "status": "Applied",
-	        "steps": len(build.steps)}
+	return {"ok": True, "name": build.name, "status": "Applied", "steps": len(build.steps)}
 
 
 def revert_build(name):
@@ -299,11 +332,14 @@ def revert_build(name):
 		except Exception as e:
 			failures.append(f"{step.idx}: {str(e)[:200]}")
 			step.db_set({"state": "Failed", "error": str(e)[:500]}, update_modified=False)
-	build.db_set({
-		"status": "Failed" if failures else "Reverted",
-		"error": "; ".join(failures)[:500] or None,
-		"reverted_on": now_datetime(),
-	}, update_modified=False)
+	build.db_set(
+		{
+			"status": "Failed" if failures else "Reverted",
+			"error": "; ".join(failures)[:500] or None,
+			"reverted_on": now_datetime(),
+		},
+		update_modified=False,
+	)
 	frappe.db.commit()
 	frappe.clear_cache()
 	if failures:

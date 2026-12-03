@@ -88,8 +88,7 @@ def _require_control():
 
 	token = (licence._conf() or {}).get("token")
 	if not token:
-		frappe.throw(_("This site is not connected to AI Assist yet."),
-		             frappe.AuthenticationError)
+		frappe.throw(_("This site is not connected to AI Assist yet."), frappe.AuthenticationError)
 	raw = frappe.request.get_data() if frappe.request else b""
 	expected = hmac.new(str(token).encode(), raw, hashlib.sha256).hexdigest()
 	got = _headers().get("x-control-signature") or ""
@@ -141,8 +140,10 @@ def _node(action, instance=None, payload=None, method="POST"):
 	from ai_assist.ai import brain
 
 	try:
-		return brain._call("ai_assist_control.whatsapp.wa_node",
-		                   {"action": action, "instance": instance, "payload": payload or {}})
+		return brain._call(
+			"ai_assist_control.whatsapp.wa_node",
+			{"action": action, "instance": instance, "payload": payload or {}},
+		)
 	except brain.BrainError as e:
 		# The supplier already phrased this for the person reading it.
 		frappe.throw(str(e))
@@ -195,9 +196,15 @@ def send(to=None, text=None, message_type="text", media_url=None, file_name=None
 
 	try:
 		res = _node(
-			"send", instance.name,
-			{"to": str(to), "type": message_type, "text": text,
-			 "media_url": media_url, "file_name": file_name},
+			"send",
+			instance.name,
+			{
+				"to": str(to),
+				"type": message_type,
+				"text": text,
+				"media_url": media_url,
+				"file_name": file_name,
+			},
 		)
 	except Exception as e:
 		msg.db_set({"status": "Failed", "error": str(e)[:500]})
@@ -235,10 +242,19 @@ def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None
 
 	contact = frappe.db.get_value("WhatsApp Contact", {"phone": digits}, "name")
 	if not contact:
-		contact = frappe.get_doc({
-			"doctype": "WhatsApp Contact", "phone": digits,
-			"push_name": push_name, "full_name": push_name, "instance": instance,
-		}).insert(ignore_permissions=True).name
+		contact = (
+			frappe.get_doc(
+				{
+					"doctype": "WhatsApp Contact",
+					"phone": digits,
+					"push_name": push_name,
+					"full_name": push_name,
+					"instance": instance,
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
 	elif push_name and not frappe.db.get_value("WhatsApp Contact", contact, "push_name"):
 		frappe.db.set_value("WhatsApp Contact", contact, {"push_name": push_name, "full_name": push_name})
 
@@ -250,10 +266,20 @@ def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None
 		where["group_subject"] = subject
 	chat = frappe.db.get_value("WhatsApp Chat", where, "name")
 	if not chat:
-		chat = frappe.get_doc({
-			"doctype": "WhatsApp Chat", "contact": contact, "instance": instance,
-			"status": "Open", "is_group": 1 if is_group else 0, "group_subject": subject,
-		}).insert(ignore_permissions=True).name
+		chat = (
+			frappe.get_doc(
+				{
+					"doctype": "WhatsApp Chat",
+					"contact": contact,
+					"instance": instance,
+					"status": "Open",
+					"is_group": 1 if is_group else 0,
+					"group_subject": subject,
+				}
+			)
+			.insert(ignore_permissions=True)
+			.name
+		)
 	return contact, chat
 
 
@@ -272,13 +298,20 @@ def _attach_media(msg, data):
 		frappe.log_error(title="WhatsApp media decode failed", message=msg.name)
 		return
 	ext = {"audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav"}.get(
-		(data.get("mime") or "").split(";")[0].strip(), "ogg")
+		(data.get("mime") or "").split(";")[0].strip(), "ogg"
+	)
 	try:
-		f = frappe.get_doc({
-			"doctype": "File", "file_name": f"{msg.name}.{ext}",
-			"attached_to_doctype": "WhatsApp Message", "attached_to_name": msg.name,
-			"is_private": 1, "content": raw, "decode": False,
-		}).insert(ignore_permissions=True)
+		f = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": f"{msg.name}.{ext}",
+				"attached_to_doctype": "WhatsApp Message",
+				"attached_to_name": msg.name,
+				"is_private": 1,
+				"content": raw,
+				"decode": False,
+			}
+		).insert(ignore_permissions=True)
 		msg.db_set("media_url", f.file_url)
 	except Exception as e:
 		frappe.log_error(title="WhatsApp media save failed", message=str(e)[:500])
@@ -301,13 +334,18 @@ def incoming():
 	if wa_id:
 		seen = frappe.db.get_value(
 			"WhatsApp Message",
-			{"instance": instance, "wa_message_id": wa_id, "direction": "Incoming"}, "name")
+			{"instance": instance, "wa_message_id": wa_id, "direction": "Incoming"},
+			"name",
+		)
 		if seen:
 			return {"ok": True, "message": seen, "duplicate": True}
 
 	contact, chat = _resolve_inbox(
-		instance, data.get("from"), data.get("push_name"),
-		bool(data.get("is_group")), data.get("group_subject"),
+		instance,
+		data.get("from"),
+		data.get("push_name"),
+		bool(data.get("is_group")),
+		data.get("group_subject"),
 	)
 
 	msg = frappe.get_doc(
@@ -338,12 +376,16 @@ def incoming():
 	frappe.db.commit()
 
 	if chat:
-		frappe.db.set_value("WhatsApp Chat", chat, {
-			"last_message": (data.get("text") or "")[:140],
-			"last_message_on": now_datetime(),
-			"unread_count": (frappe.db.get_value("WhatsApp Chat", chat, "unread_count") or 0) + 1,
-			"status": "Open",
-		})
+		frappe.db.set_value(
+			"WhatsApp Chat",
+			chat,
+			{
+				"last_message": (data.get("text") or "")[:140],
+				"last_message_on": now_datetime(),
+				"unread_count": (frappe.db.get_value("WhatsApp Chat", chat, "unread_count") or 0) + 1,
+				"status": "Open",
+			},
+		)
 		frappe.db.set_value("WhatsApp Contact", contact, "last_seen", now_datetime())
 
 	# Forwarding happens in the background so a slow tenant site can never stall
@@ -357,7 +399,9 @@ def incoming():
 	if not data.get("is_group") and not _stale(data.get("timestamp")):
 		frappe.enqueue(
 			"ai_assist.whatsapp.api.autoreply",
-			queue="short", message_name=msg.name, enqueue_after_commit=True,
+			queue="short",
+			message_name=msg.name,
+			enqueue_after_commit=True,
 		)
 	frappe.enqueue(
 		"ai_assist.whatsapp.api.forward_to_client",
@@ -423,8 +467,7 @@ def _contact_gate(contact):
 	from ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member import member_for
 
 	nobody = {"blocked": False, "user": None, "allow_create": False, "allow_build": False}
-	row = frappe.db.get_value(
-		"WhatsApp Contact", contact, ["phone", "blocked"], as_dict=True) or {}
+	row = frappe.db.get_value("WhatsApp Contact", contact, ["phone", "blocked"], as_dict=True) or {}
 	if cint(row.get("blocked")):
 		return dict(nobody, blocked=True)
 	member = member_for(row.get("phone"))
@@ -433,9 +476,12 @@ def _contact_gate(contact):
 	user = (member.get("user") or "").strip()
 	if not user or user == "Guest" or not cint(frappe.db.get_value("User", user, "enabled")):
 		return nobody
-	return {"blocked": False, "user": user,
-	        "allow_create": bool(cint(member.get("allow_create"))),
-	        "allow_build": bool(cint(member.get("allow_build")))}
+	return {
+		"blocked": False,
+		"user": user,
+		"allow_create": bool(cint(member.get("allow_create"))),
+		"allow_build": bool(cint(member.get("allow_build"))),
+	}
 
 
 def _once(key, seconds):
@@ -528,9 +574,14 @@ def autoreply(message_name):
 		_set_typing(inst, msg.from_number, False)
 		# Said once an hour, or the notice itself becomes the loop.
 		if _once(f"ai_assist:wa:limit-said:{msg.contact}", 3600):
-			_send_reply(inst, msg, _(
-				"That is a lot of messages in one hour, so I am pausing for a while. "
-				"Please try again later, or use AI Assist in ERPNext."))
+			_send_reply(
+				inst,
+				msg,
+				_(
+					"That is a lot of messages in one hour, so I am pausing for a while. "
+					"Please try again later, or use AI Assist in ERPNext."
+				),
+			)
 		return
 
 	# A voice note has no text until we make some, and making some is a call to
@@ -546,9 +597,11 @@ def autoreply(message_name):
 		finally:
 			frappe.set_user(prev)
 		if not heard:
-			_send_reply(inst, msg,
-				"Sorry, I could not make out that voice note. Could you send it again, "
-				"or type the question?")
+			_send_reply(
+				inst,
+				msg,
+				"Sorry, I could not make out that voice note. Could you send it again, or type the question?",
+			)
 			return
 	if not (msg.body or "").strip():
 		return
@@ -559,9 +612,13 @@ def autoreply(message_name):
 		frappe.set_user(as_user)
 		from ai_assist.ai import telemetry
 
-		telemetry.set_context(channel="WhatsApp", user=as_user,
+		telemetry.set_context(
+			channel="WhatsApp",
+			user=as_user,
 			agent=inst.get("auto_reply_agent") or "analyst",
-			reference_doctype="WhatsApp Message", reference_name=msg.name)
+			reference_doctype="WhatsApp Message",
+			reference_name=msg.name,
+		)
 		reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst", gate)
 	finally:
 		frappe.set_user(prev)
@@ -611,8 +668,7 @@ def _set_typing(inst, to_number, on=True, ttl=90):
 	that.
 	"""
 	try:
-		_node("typing", inst.name,
-			{"to": to_number, "on": bool(on), "ttl_seconds": int(ttl)})
+		_node("typing", inst.name, {"to": to_number, "on": bool(on), "ttl_seconds": int(ttl)})
 	except Exception:
 		pass
 
@@ -650,8 +706,9 @@ def _voice_text(msg):
 	if isinstance(content, str):
 		content = content.encode()
 	try:
-		text = T.transcribe(content, filename=f"{msg.name}.ogg", mime=msg.media_mime or "audio/ogg",
-		                    language=_speaks(msg))
+		text = T.transcribe(
+			content, filename=f"{msg.name}.ogg", mime=msg.media_mime or "audio/ogg", language=_speaks(msg)
+		)
 	except T.TranscriptionError as e:
 		frappe.log_error(title="WhatsApp transcription failed", message=str(e)[:500])
 		return ""
@@ -672,18 +729,21 @@ def _chat_history(msg, limit=12):
 		# Voice notes too: their transcript is in `body`. Left out, a person who
 		# speaks to this instead of typing has every earlier thing they said
 		# forgotten, including the request their "yes" is answering.
-		filters={"chat": msg.chat, "name": ("!=", msg.name),
-		         "message_type": ("in", ("text", "audio"))},
-		fields=["direction", "body"], order_by="creation desc", limit=limit,
+		filters={"chat": msg.chat, "name": ("!=", msg.name), "message_type": ("in", ("text", "audio"))},
+		fields=["direction", "body"],
+		order_by="creation desc",
+		limit=limit,
 	)
 	out = []
 	for r in reversed(rows):
 		body = (r.body or "").strip()
 		if body:
-			out.append({
-				"role": "user" if r.direction == "Incoming" else "assistant",
-				"content": body[:1500],
-			})
+			out.append(
+				{
+					"role": "user" if r.direction == "Incoming" else "assistant",
+					"content": body[:1500],
+				}
+			)
 	return out
 
 
@@ -709,19 +769,24 @@ def _compose_reply(msg, agent_id, gate=None):
 
 	try:
 		from ai_assist.ai.agent import run_agent
+
 		# What the agent may do is settled upstream, including the fact that a
 		# WhatsApp thread has no Desk to navigate. The one thing only this side
 		# knows is whether this particular number is trusted to create at all,
 		# and that can only ever take the right away.
 		gates = gate if gate is not None else _contact_gate(msg.contact)
 		builds = _agent_builds(agent_id)
-		out = run_agent(text, _chat_history(msg), mode="desk",
+		out = run_agent(
+			text,
+			_chat_history(msg),
+			mode="desk",
 			# Builder is a conversation, never a one-liner: an instant canned
 			# answer mid-way through "what should I call it" would throw the
 			# thread away and the user would have to start again.
 			allow_instant=not builds,
 			deny_drafts=not gates.get("allow_create"),
-			deny_build=not gates.get("allow_build"))
+			deny_build=not gates.get("allow_build"),
+		)
 		reply = (out.get("reply") or "").strip()
 		if out.get("instant"):
 			# WhatsApp bolds with one asterisk; markdown's two render literally.
@@ -734,18 +799,26 @@ def _compose_reply(msg, agent_id, gate=None):
 
 def _send_reply(inst, msg, text):
 	"""Send through the node and log it against the same chat."""
-	out = frappe.get_doc({
-		"doctype": "WhatsApp Message", "instance": inst.name,
-		"contact": msg.contact, "chat": msg.chat,
-		"direction": "Outgoing", "status": "Queued",
-		"to_number": msg.from_number, "message_type": "text", "body": text,
-	}).insert(ignore_permissions=True)
+	out = frappe.get_doc(
+		{
+			"doctype": "WhatsApp Message",
+			"instance": inst.name,
+			"contact": msg.contact,
+			"chat": msg.chat,
+			"direction": "Outgoing",
+			"status": "Queued",
+			"to_number": msg.from_number,
+			"message_type": "text",
+			"body": text,
+		}
+	).insert(ignore_permissions=True)
 	try:
 		res = _node("send", inst.name, {"to": msg.from_number, "type": "text", "text": text})
 		out.db_set({"status": "Sent", "wa_message_id": (res or {}).get("id")})
 		if msg.chat:
-			frappe.db.set_value("WhatsApp Chat", msg.chat, {
-				"last_message": text[:140], "last_message_on": now_datetime()})
+			frappe.db.set_value(
+				"WhatsApp Chat", msg.chat, {"last_message": text[:140], "last_message_on": now_datetime()}
+			)
 	except Exception as e:
 		out.db_set({"status": "Failed", "error": str(e)[:500]})
 	frappe.db.commit()
@@ -793,20 +866,34 @@ def _send_voice(inst, msg, text, as_user):
 		# list or a long one, which is for reading.
 		return False
 
-	out = frappe.get_doc({
-		"doctype": "WhatsApp Message", "instance": inst.name,
-		"contact": msg.contact, "chat": msg.chat,
-		"direction": "Outgoing", "status": "Queued",
-		"to_number": msg.from_number, "message_type": "audio",
-		"media_mime": (spoken.get("mime") or "")[:140],
-		# No body: the words are already in the text reply beside it, and a
-		# body here would put every answer into the next turn's history twice.
-		"transcript": (spoken.get("said") or "")[:2000],
-	}).insert(ignore_permissions=True)
+	out = frappe.get_doc(
+		{
+			"doctype": "WhatsApp Message",
+			"instance": inst.name,
+			"contact": msg.contact,
+			"chat": msg.chat,
+			"direction": "Outgoing",
+			"status": "Queued",
+			"to_number": msg.from_number,
+			"message_type": "audio",
+			"media_mime": (spoken.get("mime") or "")[:140],
+			# No body: the words are already in the text reply beside it, and a
+			# body here would put every answer into the next turn's history twice.
+			"transcript": (spoken.get("said") or "")[:2000],
+		}
+	).insert(ignore_permissions=True)
 	try:
-		res = _node("send", inst.name, {
-			"to": msg.from_number, "type": "audio", "audio_b64": audio,
-			"mime": spoken.get("mime") or "", "ptt": bool(spoken.get("ptt"))})
+		res = _node(
+			"send",
+			inst.name,
+			{
+				"to": msg.from_number,
+				"type": "audio",
+				"audio_b64": audio,
+				"mime": spoken.get("mime") or "",
+				"ptt": bool(spoken.get("ptt")),
+			},
+		)
 		out.db_set({"status": "Sent", "wa_message_id": (res or {}).get("id")})
 		sent = True
 	except Exception as e:
@@ -881,8 +968,11 @@ def forward_to_client(message_name):
 		r = requests.post(
 			instance.webhook_url,
 			data=body,
-			headers={"Content-Type": "application/json", "X-WA-Signature": sig,
-			         "X-WA-Instance": instance.name},
+			headers={
+				"Content-Type": "application/json",
+				"X-WA-Signature": sig,
+				"X-WA-Instance": instance.name,
+			},
 			timeout=30,
 		)
 		if r.status_code < 400:

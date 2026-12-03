@@ -41,30 +41,30 @@ class TestWhatBuilderMayTouch(unittest.TestCase):
 			catalogue.check("Update", "AI Build", "BUILD-26-00001", {"status": "Applied"})
 
 	def test_a_view_is_safe_and_a_workflow_is_not(self):
-		self.assertEqual(catalogue.check("Create", "Dashboard Chart", payload={"chart_name": "x"}),
-		                 catalogue.SAFE)
-		self.assertEqual(catalogue.check("Create", "Workflow", payload={"workflow_name": "x"}),
-		                 catalogue.CAREFUL)
-		self.assertEqual(catalogue.check("Create", "Server Script", payload={"script": "x"}),
-		                 catalogue.CODE)
+		self.assertEqual(
+			catalogue.check("Create", "Dashboard Chart", payload={"chart_name": "x"}), catalogue.SAFE
+		)
+		self.assertEqual(
+			catalogue.check("Create", "Workflow", payload={"workflow_name": "x"}), catalogue.CAREFUL
+		)
+		self.assertEqual(catalogue.check("Create", "Server Script", payload={"script": "x"}), catalogue.CODE)
 
 	def test_a_report_is_judged_by_what_kind_of_report_it_is(self):
 		# Report Builder is saved columns and filters. A Query Report carries SQL.
 		self.assertEqual(
-			catalogue.check("Create", "Report", payload={"report_type": "Report Builder"}),
-			catalogue.CAREFUL)
+			catalogue.check("Create", "Report", payload={"report_type": "Report Builder"}), catalogue.CAREFUL
+		)
 		self.assertEqual(
-			catalogue.check("Create", "Report", payload={"report_type": "Query Report",
-			                                             "query": "select 1"}),
-			catalogue.CODE)
+			catalogue.check("Create", "Report", payload={"report_type": "Query Report", "query": "select 1"}),
+			catalogue.CODE,
+		)
 
 	def test_a_change_to_something_has_to_say_which_something(self):
 		with self.assertRaises(Exception):
 			catalogue.check("Update", "Custom Field", None, {"label": "x"})
 
 	def test_the_riskiest_step_decides_the_set(self):
-		self.assertEqual(catalogue.worst([catalogue.SAFE, catalogue.CODE, catalogue.CAREFUL]),
-		                 catalogue.CODE)
+		self.assertEqual(catalogue.worst([catalogue.SAFE, catalogue.CODE, catalogue.CAREFUL]), catalogue.CODE)
 		self.assertEqual(catalogue.worst([]), catalogue.SAFE)
 		self.assertTrue(catalogue.at_most(catalogue.SAFE, catalogue.CAREFUL))
 		self.assertFalse(catalogue.at_most(catalogue.CODE, catalogue.CAREFUL))
@@ -92,15 +92,22 @@ class TestWhereAChangeMayBeApproved(unittest.TestCase):
 
 class TestTheDiffAHumanReads(unittest.TestCase):
 	def _build(self, steps):
-		return _Doc(name="BUILD-26-00001", steps=[_Doc(idx=i + 1, **s)
-		                                          for i, s in enumerate(steps)])
+		return _Doc(name="BUILD-26-00001", steps=[_Doc(idx=i + 1, **s) for i, s in enumerate(steps)])
 
 	def test_a_create_shows_everything_it_will_write(self):
-		build = self._build([{
-			"action": "Create", "target_doctype": "Custom Field", "target_name": None,
-			"payload": json.dumps({"dt": "Sales Order", "label": "Credit Days"}),
-			"note": "Add a credit days box", "risk": "Careful", "state": "Pending",
-		}])
+		build = self._build(
+			[
+				{
+					"action": "Create",
+					"target_doctype": "Custom Field",
+					"target_name": None,
+					"payload": json.dumps({"dt": "Sales Order", "label": "Credit Days"}),
+					"note": "Add a credit days box",
+					"risk": "Careful",
+					"state": "Pending",
+				}
+			]
+		)
 		with mock.patch.object(frappe.db, "exists", return_value=False):
 			rows = engine.diff(build)
 		self.assertEqual(len(rows), 1)
@@ -110,12 +117,20 @@ class TestTheDiffAHumanReads(unittest.TestCase):
 	def test_an_update_shows_only_what_moves(self):
 		# A form has eighty fields. A review that lists all eighty is not a
 		# review, so only the fields that actually change are shown.
-		build = self._build([{
-			"action": "Update", "target_doctype": "Notification", "target_name": "Overdue",
-			"payload": json.dumps({"subject": "New subject", "enabled": 1}),
-			"before": json.dumps({"subject": "Old subject", "enabled": 1, "message": "hi"}),
-			"note": "Reword it", "risk": "Careful", "state": "Pending",
-		}])
+		build = self._build(
+			[
+				{
+					"action": "Update",
+					"target_doctype": "Notification",
+					"target_name": "Overdue",
+					"payload": json.dumps({"subject": "New subject", "enabled": 1}),
+					"before": json.dumps({"subject": "Old subject", "enabled": 1, "message": "hi"}),
+					"note": "Reword it",
+					"risk": "Careful",
+					"state": "Pending",
+				}
+			]
+		)
 		rows = engine.diff(build)
 		self.assertEqual([c["field"] for c in rows[0]["changes"]], ["subject"])
 		self.assertEqual(rows[0]["changes"][0]["from"], "Old subject")
@@ -124,10 +139,13 @@ class TestTheDiffAHumanReads(unittest.TestCase):
 
 class TestItCanBeTakenBack(unittest.TestCase):
 	def test_a_create_is_undone_by_deleting_what_it_made(self):
-		step = _Doc(action="Create", target_doctype="Dashboard Chart",
-		            target_name="Sales By Month", payload="{}")
-		with mock.patch.object(frappe.db, "exists", return_value=True), \
-		     mock.patch.object(frappe, "delete_doc") as deleted:
+		step = _Doc(
+			action="Create", target_doctype="Dashboard Chart", target_name="Sales By Month", payload="{}"
+		)
+		with (
+			mock.patch.object(frappe.db, "exists", return_value=True),
+			mock.patch.object(frappe, "delete_doc") as deleted,
+		):
 			engine._revert_step(step)
 		deleted.assert_called_once()
 		self.assertEqual(deleted.call_args[0][:2], ("Dashboard Chart", "Sales By Month"))
@@ -137,24 +155,35 @@ class TestItCanBeTakenBack(unittest.TestCase):
 		# it would be this change taking back a change it never made.
 		doc = _Doc(subject="New", enabled=1, message="edited by a human later")
 		saved = {}
-		step = _Doc(action="Update", target_doctype="Notification", target_name="Overdue",
-		            payload=json.dumps({"subject": "New"}),
-		            before=json.dumps({"subject": "Old", "message": "original"}))
+		step = _Doc(
+			action="Update",
+			target_doctype="Notification",
+			target_name="Overdue",
+			payload=json.dumps({"subject": "New"}),
+			before=json.dumps({"subject": "Old", "message": "original"}),
+		)
 
 		class _Target(_Doc):
 			def save(self):
 				saved.update(self)
 
 		target = _Target(doc)
-		with mock.patch.object(frappe.db, "exists", return_value=True), \
-		     mock.patch.object(frappe, "get_doc", return_value=target):
+		with (
+			mock.patch.object(frappe.db, "exists", return_value=True),
+			mock.patch.object(frappe, "get_doc", return_value=target),
+		):
 			engine._revert_step(step)
 		self.assertEqual(saved["subject"], "Old")
 		self.assertEqual(saved["message"], "edited by a human later")
 
 	def test_a_delete_is_undone_by_putting_the_record_back(self):
-		step = _Doc(action="Delete", target_doctype="Dashboard Chart", target_name="Old Chart",
-		            payload="{}", before=json.dumps({"chart_name": "Old Chart", "type": "Bar"}))
+		step = _Doc(
+			action="Delete",
+			target_doctype="Dashboard Chart",
+			target_name="Old Chart",
+			payload="{}",
+			before=json.dumps({"chart_name": "Old Chart", "type": "Bar"}),
+		)
 		made = {}
 
 		class _New(_Doc):
@@ -162,8 +191,10 @@ class TestItCanBeTakenBack(unittest.TestCase):
 				made.update(self)
 				made["set_name"] = set_name
 
-		with mock.patch.object(frappe.db, "exists", return_value=False), \
-		     mock.patch.object(frappe, "get_doc", side_effect=lambda d: _New(d)):
+		with (
+			mock.patch.object(frappe.db, "exists", return_value=False),
+			mock.patch.object(frappe, "get_doc", side_effect=lambda d: _New(d)),
+		):
 			engine._revert_step(step)
 		self.assertEqual(made["doctype"], "Dashboard Chart")
 		self.assertEqual(made["set_name"], "Old Chart")

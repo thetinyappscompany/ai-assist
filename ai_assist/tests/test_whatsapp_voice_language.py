@@ -22,9 +22,30 @@ from ai_assist.ai import transcribe as T
 from ai_assist.whatsapp import api as wa
 
 MEMBER = "WhatsApp Team Member"
-INDIAN = {"Assamese", "Bengali", "Bodo", "Dogri", "Gujarati", "Hindi", "Kannada", "Kashmiri",
-          "Konkani", "Maithili", "Malayalam", "Manipuri", "Marathi", "Nepali", "Odia", "Punjabi",
-          "Sanskrit", "Santali", "Sindhi", "Tamil", "Telugu", "Urdu"}
+INDIAN = {
+	"Assamese",
+	"Bengali",
+	"Bodo",
+	"Dogri",
+	"Gujarati",
+	"Hindi",
+	"Kannada",
+	"Kashmiri",
+	"Konkani",
+	"Maithili",
+	"Malayalam",
+	"Manipuri",
+	"Marathi",
+	"Nepali",
+	"Odia",
+	"Punjabi",
+	"Sanskrit",
+	"Santali",
+	"Sindhi",
+	"Tamil",
+	"Telugu",
+	"Urdu",
+}
 
 
 class _Msg(dict):
@@ -36,9 +57,13 @@ class _Msg(dict):
 
 def _speaks(member):
 	msg = _Msg(name="WAM-1", contact="919812300001")
-	with mock.patch.object(wa.frappe.db, "get_value", return_value="919812300001"), \
-	     mock.patch("ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member.member_for",
-	                return_value=member):
+	with (
+		mock.patch.object(wa.frappe.db, "get_value", return_value="919812300001"),
+		mock.patch(
+			"ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member.member_for",
+			return_value=member,
+		),
+	):
 		return wa._speaks(msg)
 
 
@@ -76,13 +101,16 @@ class TestTheListSaysWhatSomeoneSpeaks(unittest.TestCase):
 
 class TestItTravelsWithTheNote(unittest.TestCase):
 	def _voice_text(self, speaks):
-		msg = _Msg(name="WAM-1", contact="919812300001", media_url="/private/files/v.ogg",
-		           media_mime="audio/ogg")
+		msg = _Msg(
+			name="WAM-1", contact="919812300001", media_url="/private/files/v.ogg", media_mime="audio/ogg"
+		)
 		file = mock.Mock()
 		file.get_content.return_value = b"OggS-audio"
-		with mock.patch.object(wa.frappe, "get_doc", return_value=file), \
-		     mock.patch.object(wa, "_speaks", return_value=speaks), \
-		     mock.patch.object(T, "transcribe", return_value="heard") as heard:
+		with (
+			mock.patch.object(wa.frappe, "get_doc", return_value=file),
+			mock.patch.object(wa, "_speaks", return_value=speaks),
+			mock.patch.object(T, "transcribe", return_value="heard") as heard,
+		):
 			text = wa._voice_text(msg)
 		return text, heard.call_args
 
@@ -101,16 +129,17 @@ class TestItTravelsWithTheNote(unittest.TestCase):
 		self.assertEqual(hear.call_args.kwargs.get("language"), "Odia")
 
 	def _context(self, **kw):
-		with mock.patch.object(brain, "_who", return_value={"user": "a@example.com"}), \
-		     mock.patch.object(brain, "_call", return_value={"text": ""}) as call:
+		with (
+			mock.patch.object(brain, "_who", return_value={"user": "a@example.com"}),
+			mock.patch.object(brain, "_call", return_value={"text": ""}) as call,
+		):
 			brain.hear("YXVkaW8=", **kw)
 		method, payload = call.call_args.args[0], call.call_args.args[1]
 		self.assertEqual(method, "ai_assist_control.api.hear")
 		return json.loads(payload["context"])
 
 	def test_the_language_goes_up_beside_who_is_asking(self):
-		self.assertEqual(self._context(language="Marathi"),
-		                 {"user": "a@example.com", "language": "Marathi"})
+		self.assertEqual(self._context(language="Marathi"), {"user": "a@example.com", "language": "Marathi"})
 
 	def test_nothing_is_added_when_it_is_not_known(self):
 		for nothing in (None, ""):

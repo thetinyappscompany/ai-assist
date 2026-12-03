@@ -149,8 +149,7 @@ def grant_access(base_url=None, api_key=None, api_secret=None):
 
 	if not (api_key and api_secret):
 		api_key, api_secret = brain._keypair(frappe.session.user)
-	out = brain.connect(base_url=base_url or _base_url(),
-	                    api_key=api_key, api_secret=api_secret)
+	out = brain.connect(base_url=base_url or _base_url(), api_key=api_key, api_secret=api_secret)
 	# The registration flag is per user and now stale for this one.
 	brain.forget_user()
 	return out
@@ -160,20 +159,19 @@ def grant_access(base_url=None, api_key=None, api_secret=None):
 def connect(email=None, company_name=None):
 	"""Ask the licence server for this site's key and store it."""
 	if not frappe.has_permission("AI Assist Settings", "write"):
-		frappe.throw(_("Only an administrator can connect this site."),
-		             frappe.PermissionError)
+		frappe.throw(_("Only an administrator can connect this site."), frappe.PermissionError)
 
 	if already_connected():
-		return {"ok": True, "already": True,
-		        "message": _("This site is already connected.")}
+		return {"ok": True, "already": True, "message": _("This site is already connected.")}
 
 	# The address comes from the install. It is deliberately not a parameter:
 	# a caller that could choose it could point enrolment at a server of their
 	# own, and it is not a choice anyone has reason to make.
 	url = _server_url()
 	if not url:
-		frappe.throw(_("AI Assist is not finished installing on this site. "
-		               "Ask your supplier to complete the setup."))
+		frappe.throw(
+			_("AI Assist is not finished installing on this site. Ask your supplier to complete the setup.")
+		)
 
 	import requests
 
@@ -184,8 +182,7 @@ def connect(email=None, company_name=None):
 		"company_name": company_name or frappe.defaults.get_user_default("Company"),
 	}
 	try:
-		r = requests.post(f"{url}/api/method/ai_assist_control.api.enrol",
-		                  json=payload, timeout=TIMEOUT)
+		r = requests.post(f"{url}/api/method/ai_assist_control.api.enrol", json=payload, timeout=TIMEOUT)
 	except Exception:
 		frappe.throw(_("Could not reach the licence server at {0}.").format(url))
 

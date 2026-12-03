@@ -28,17 +28,36 @@ class _Doc(dict):
 		return self.get(k)
 
 
-def _autoreply(mode="When They Send A Voice Note", kind="audio", as_user="Administrator",
-               blocked=False, fallback="", licence_ok=True, reply=ANSWER):
+def _autoreply(
+	mode="When They Send A Voice Note",
+	kind="audio",
+	as_user="Administrator",
+	blocked=False,
+	fallback="",
+	licence_ok=True,
+	reply=ANSWER,
+):
 	"""Drive autoreply over one message and report what went out, in order."""
 	seen = {"out": [], "spoken_as": None}
 
-	msg = _Doc(name="WAM-1", direction="Incoming", instance="sales", chat="CHAT-1",
-	           contact="919800000001", message_type=kind,
-	           body="" if kind == "audio" else "how much do customers owe",
-	           from_number="919800000001", to_number="919800000001")
-	inst = _Doc(name="sales", auto_reply=1, auto_reply_agent="analyst",
-	            auto_reply_fallback=fallback, voice_replies=mode)
+	msg = _Doc(
+		name="WAM-1",
+		direction="Incoming",
+		instance="sales",
+		chat="CHAT-1",
+		contact="919800000001",
+		message_type=kind,
+		body="" if kind == "audio" else "how much do customers owe",
+		from_number="919800000001",
+		to_number="919800000001",
+	)
+	inst = _Doc(
+		name="sales",
+		auto_reply=1,
+		auto_reply_agent="analyst",
+		auto_reply_fallback=fallback,
+		voice_replies=mode,
+	)
 
 	def _get_doc(doctype, *a, **kw):
 		return msg if doctype == "WhatsApp Message" else inst
@@ -51,23 +70,26 @@ def _autoreply(mode="When They Send A Voice Note", kind="audio", as_user="Admini
 		seen["out"].append(("voice", text))
 		seen["spoken_as"] = user
 
-	with mock.patch.object(wa.frappe, "get_doc", side_effect=_get_doc), \
-	     mock.patch.object(wa, "_is_direct_chat", return_value=True), \
-	     mock.patch.object(wa, "_was_group", return_value=False), \
-	     mock.patch("ai_assist.ai.licence.check",
-	                return_value={"ok": licence_ok, "message": "No licence."}), \
-	     mock.patch("ai_assist.ai.telemetry.set_context"), \
-	     mock.patch("ai_assist.ai.telemetry.clear_context"), \
-	     mock.patch.object(wa, "_contact_gate", return_value={
-	         "blocked": blocked, "user": as_user, "allow_create": 0, "allow_build": 0}), \
-	     mock.patch.object(wa, "_over_the_hourly_limit", return_value=False), \
-	     mock.patch.object(wa, "_once", return_value=True), \
-	     mock.patch.object(wa, "_voice_text", side_effect=_voice_text), \
-	     mock.patch.object(wa, "_compose_reply", return_value=reply), \
-	     mock.patch.object(wa, "_set_typing"), \
-	     mock.patch.object(wa, "_send_voice", side_effect=_send_voice), \
-	     mock.patch.object(wa, "_send_reply",
-	                       side_effect=lambda i, m, t: seen["out"].append(("text", t))):
+	with (
+		mock.patch.object(wa.frappe, "get_doc", side_effect=_get_doc),
+		mock.patch.object(wa, "_is_direct_chat", return_value=True),
+		mock.patch.object(wa, "_was_group", return_value=False),
+		mock.patch("ai_assist.ai.licence.check", return_value={"ok": licence_ok, "message": "No licence."}),
+		mock.patch("ai_assist.ai.telemetry.set_context"),
+		mock.patch("ai_assist.ai.telemetry.clear_context"),
+		mock.patch.object(
+			wa,
+			"_contact_gate",
+			return_value={"blocked": blocked, "user": as_user, "allow_create": 0, "allow_build": 0},
+		),
+		mock.patch.object(wa, "_over_the_hourly_limit", return_value=False),
+		mock.patch.object(wa, "_once", return_value=True),
+		mock.patch.object(wa, "_voice_text", side_effect=_voice_text),
+		mock.patch.object(wa, "_compose_reply", return_value=reply),
+		mock.patch.object(wa, "_set_typing"),
+		mock.patch.object(wa, "_send_voice", side_effect=_send_voice),
+		mock.patch.object(wa, "_send_reply", side_effect=lambda i, m, t: seen["out"].append(("text", t))),
+	):
 		wa.autoreply("WAM-1")
 	return seen
 
@@ -90,8 +112,8 @@ class TestWhenAnAnswerIsSpoken(unittest.TestCase):
 	def test_what_is_spoken_is_the_answer_without_their_own_words_read_back(self):
 		seen = _autoreply()
 		text, voice = seen["out"][0][1], seen["out"][1][1]
-		self.assertIn("how much do customers owe", text)   # shown, so a mishearing is caught
-		self.assertEqual(voice, ANSWER)                     # but not said back to them
+		self.assertIn("how much do customers owe", text)  # shown, so a mishearing is caught
+		self.assertEqual(voice, ANSWER)  # but not said back to them
 
 	def test_someone_who_typed_is_not_spoken_to(self):
 		seen = _autoreply(kind="text")
@@ -154,11 +176,13 @@ def _send_voice(spoken=None, speak_fails=False, node_fails=False):
 			raise frappe.ValidationError("node down")
 		return {"id": "WA-OUT-1"}
 
-	with mock.patch.object(brain, "speak", side_effect=_speak), \
-	     mock.patch.object(wa.frappe, "get_doc", side_effect=lambda d: _Row(d)), \
-	     mock.patch.object(wa.frappe.db, "commit"), \
-	     mock.patch.object(wa.frappe, "log_error"), \
-	     mock.patch.object(wa, "_node", side_effect=_node):
+	with (
+		mock.patch.object(brain, "speak", side_effect=_speak),
+		mock.patch.object(wa.frappe, "get_doc", side_effect=lambda d: _Row(d)),
+		mock.patch.object(wa.frappe.db, "commit"),
+		mock.patch.object(wa.frappe, "log_error"),
+		mock.patch.object(wa, "_node", side_effect=_node),
+	):
 		sent = wa._send_voice(inst, msg, ANSWER, "Administrator")
 	return sent, seen
 
@@ -178,14 +202,23 @@ class TestSendingTheVoice(unittest.TestCase):
 		self.assertTrue(sent)
 		action, instance, payload = seen["node"][0]
 		self.assertEqual((action, instance), ("send", "sales"))
-		self.assertEqual(payload, {"to": "919800000001", "type": "audio", "audio_b64": "T2dnUw==",
-		                           "mime": "audio/ogg; codecs=opus", "ptt": True})
+		self.assertEqual(
+			payload,
+			{
+				"to": "919800000001",
+				"type": "audio",
+				"audio_b64": "T2dnUw==",
+				"mime": "audio/ogg; codecs=opus",
+				"ptt": True,
+			},
+		)
 
 	def test_it_is_logged_without_a_body_so_history_holds_the_answer_once(self):
 		_sent, seen = _send_voice(AUDIO)
 		row = seen["rows"][0]
-		self.assertEqual((row["direction"], row["message_type"], row["status"]),
-		                 ("Outgoing", "audio", "Sent"))
+		self.assertEqual(
+			(row["direction"], row["message_type"], row["status"]), ("Outgoing", "audio", "Sent")
+		)
 		self.assertFalse(row.get("body"))
 		self.assertEqual(row["transcript"], ANSWER)
 
@@ -216,8 +249,7 @@ class TestSendingTheVoice(unittest.TestCase):
 class TestTheSettingIsThere(unittest.TestCase):
 	def test_each_number_chooses_and_the_default_is_never(self):
 		field = frappe.get_meta("WhatsApp Instance").get_field("voice_replies")
-		self.assertEqual(field.options.split("\n"),
-		                 [wa.VOICE_NEVER, wa.VOICE_FOR_VOICE, wa.VOICE_ALWAYS])
+		self.assertEqual(field.options.split("\n"), [wa.VOICE_NEVER, wa.VOICE_FOR_VOICE, wa.VOICE_ALWAYS])
 		self.assertEqual(field.default, wa.VOICE_NEVER)
 
 	def test_the_request_upstream_carries_text_and_who_is_asking_only(self):
@@ -227,8 +259,10 @@ class TestTheSettingIsThere(unittest.TestCase):
 			sent.update(method=method, payload=payload)
 			return {"audio": None}
 
-		with mock.patch.object(brain, "_call", side_effect=_call), \
-		     mock.patch.object(brain, "_who", return_value={"user": "a@example.com"}):
+		with (
+			mock.patch.object(brain, "_call", side_effect=_call),
+			mock.patch.object(brain, "_who", return_value={"user": "a@example.com"}),
+		):
 			brain.speak("Hello.")
 		self.assertEqual(sent["method"], "ai_assist_control.api.speak")
 		self.assertEqual(set(sent["payload"]), {"text", "context"})

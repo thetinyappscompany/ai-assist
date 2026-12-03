@@ -16,13 +16,11 @@ password store, where a field's value outlives the field.
 import frappe
 
 DOCTYPE = "AI Assist Settings"
-PLAIN = ("provider", "model", "fallback_provider", "fallback_model",
-         "vision_provider", "vision_model")
+PLAIN = ("provider", "model", "fallback_provider", "fallback_model", "vision_provider", "vision_model")
 KEYS = ("api_key", "fallback_api_key", "vision_api_key")
 
 
 def execute():
 	frappe.db.delete("Singles", {"doctype": DOCTYPE, "field": ("in", PLAIN + KEYS)})
-	frappe.db.delete("__Auth", {"doctype": DOCTYPE, "name": DOCTYPE,
-	                            "fieldname": ("in", KEYS)})
+	frappe.db.delete("__Auth", {"doctype": DOCTYPE, "name": DOCTYPE, "fieldname": ("in", KEYS)})
 	frappe.clear_document_cache(DOCTYPE, DOCTYPE)

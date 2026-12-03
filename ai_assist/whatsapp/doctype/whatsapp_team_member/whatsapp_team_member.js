@@ -9,7 +9,9 @@ frappe.ui.form.on("WhatsApp Team Member", {
 	refresh(frm) {
 		if (frm.is_new()) {
 			frm.dashboard.set_headline(
-				__("This number will be answered with the permissions of the user you choose, and nobody else's.")
+				__(
+					"This number will be answered with the permissions of the user you choose, and nobody else's."
+				)
 			);
 			return;
 		}
@@ -24,7 +26,9 @@ frappe.ui.form.on("WhatsApp Team Member", {
 				text = __("Paused. This number gets the holding text only.");
 			} else if (!user_on) {
 				colour = "red";
-				text = __("{0} is disabled in ERPNext, so this number is not answered.", [frm.doc.user]);
+				text = __("{0} is disabled in ERPNext, so this number is not answered.", [
+					frm.doc.user,
+				]);
 			}
 			// The number is this entry's name, so the form does not repeat it as
 			// a field. Say it here, where the eye lands first.

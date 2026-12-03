@@ -35,8 +35,9 @@ def _clean():
 
 
 def _user(enabled=1):
-	frappe.get_doc({"doctype": "User", "email": USER, "first_name": "Team",
-	                "send_welcome_email": 0, "enabled": enabled}).insert(ignore_permissions=True)
+	frappe.get_doc(
+		{"doctype": "User", "email": USER, "first_name": "Team", "send_welcome_email": 0, "enabled": enabled}
+	).insert(ignore_permissions=True)
 
 
 def _entry(**over):
@@ -93,7 +94,8 @@ class TestANumberIsStoredTheWayWhatsAppReportsIt(_Base):
 		# They have written to us from 919812300001. Someone adds 9812300001.
 		# Saved as typed it would never match, and would look fine on the list.
 		frappe.get_doc({"doctype": "WhatsApp Contact", "phone": "919812300001"}).insert(
-			ignore_permissions=True)
+			ignore_permissions=True
+		)
 		with self.assertRaises(frappe.ValidationError) as caught:
 			_entry(phone="98123 00001").insert()
 		self.assertIn("919812300001", str(caught.exception))
@@ -175,9 +177,14 @@ class TestTheAssistantCannotEditTheList(_Base):
 
 	def test_the_connector_refuses_before_it_gets_that_far(self):
 		for tool in ("create_record", "update_record"):
-			text, failed = execute.run(tool, {
-				"doctype": MEMBER, "name": "919812300001",
-				"data": {"member_name": "Me", "phone": "919812300001", "user": USER}})
+			text, failed = execute.run(
+				tool,
+				{
+					"doctype": MEMBER,
+					"name": "919812300001",
+					"data": {"member_name": "Me", "phone": "919812300001", "user": USER},
+				},
+			)
 			self.assertTrue(failed, tool)
 			self.assertIn("may not", json.loads(text)["error"])
 
@@ -198,9 +205,11 @@ class TestWhatTheAssistantIsTold(_Base):
 			return {"reply": "ok"}
 
 		msg = frappe._dict(name="WAM-1", body="create a task", contact="C-1", chat="CHAT-1")
-		with mock.patch("ai_assist.ai.agent.run_agent", side_effect=run_agent), \
-		     mock.patch.object(wa, "_chat_history", return_value=[]), \
-		     mock.patch.object(wa, "_agent_builds", return_value=False):
+		with (
+			mock.patch("ai_assist.ai.agent.run_agent", side_effect=run_agent),
+			mock.patch.object(wa, "_chat_history", return_value=[]),
+			mock.patch.object(wa, "_agent_builds", return_value=False),
+		):
 			wa._compose_reply(msg, "operator", gate)
 		return sent
 
@@ -215,15 +224,21 @@ class TestWhatTheAssistantIsTold(_Base):
 	def test_nothing_this_site_sends_can_grant_a_right(self):
 		# Both flags only ever take something away. There is no third.
 		sent = self._ask({"allow_create": True, "allow_build": True})
-		self.assertEqual({k for k in sent if k.startswith(("allow_", "deny_", "grant_"))},
-		                 {"allow_instant", "deny_drafts", "deny_build"})
+		self.assertEqual(
+			{k for k in sent if k.startswith(("allow_", "deny_", "grant_"))},
+			{"allow_instant", "deny_drafts", "deny_build"},
+		)
 
 
 class TestAnUpgradeKeepsWhatPeopleHad(_Base):
 	"""The old boxes on each contact become entries, with the same rights."""
 
-	COLUMNS = ("ai_enabled int(1) default 0", "ai_user varchar(140)",
-	           "allow_create int(1) default 0", "allow_build int(1) default 0")
+	COLUMNS = (
+		"ai_enabled int(1) default 0",
+		"ai_user varchar(140)",
+		"allow_create int(1) default 0",
+		"allow_build int(1) default 0",
+	)
 
 	def setUp(self):
 		super().setUp()
@@ -250,18 +265,25 @@ class TestAnUpgradeKeepsWhatPeopleHad(_Base):
 			frappe.client_cache.delete_value("table_columns::tabWhatsApp Contact")
 
 	def _old_contact(self, phone, user, enabled=1, create=0, build=0, name="Asha"):
-		frappe.get_doc({"doctype": "WhatsApp Contact", "phone": phone,
-		                "full_name": name}).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "WhatsApp Contact", "phone": phone, "full_name": name}).insert(
+			ignore_permissions=True
+		)
 		frappe.db.sql(
 			"""update `tabWhatsApp Contact` set ai_enabled=%s, ai_user=%s, allow_create=%s,
-			   allow_build=%s where phone=%s""", (enabled, user, create, build, phone))
+			   allow_build=%s where phone=%s""",
+			(enabled, user, create, build, phone),
+		)
 
 	def test_someone_who_was_answered_still_is_with_the_same_rights(self):
 		self._old_contact("919812300001", USER, create=1)
 		self._old_contact("919812300002", USER, create=0)
 		carry_over.execute()
-		one = frappe.db.get_value(MEMBER, "919812300001", ["user", "enabled", "allow_create", "allow_build", "member_name"])
-		two = frappe.db.get_value(MEMBER, "919812300002", ["user", "enabled", "allow_create", "allow_build", "member_name"])
+		one = frappe.db.get_value(
+			MEMBER, "919812300001", ["user", "enabled", "allow_create", "allow_build", "member_name"]
+		)
+		two = frappe.db.get_value(
+			MEMBER, "919812300002", ["user", "enabled", "allow_create", "allow_build", "member_name"]
+		)
 		self.assertEqual(one, (USER, 1, 1, 0, "Asha"))
 		self.assertEqual(two, (USER, 1, 0, 0, "Asha"), "no right is handed out by an upgrade")
 

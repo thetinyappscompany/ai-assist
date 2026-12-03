@@ -42,8 +42,7 @@ def transcribe(data, filename="voice.ogg", mime="audio/ogg", language=None):
 	from ai_assist.ai import brain
 
 	try:
-		out = brain.hear(base64.b64encode(data).decode(), filename=filename, mime=mime,
-		                 language=language)
+		out = brain.hear(base64.b64encode(data).decode(), filename=filename, mime=mime, language=language)
 	except Exception as e:
 		raise TranscriptionError(str(e)[:300])
 	return out.get("text") or ""

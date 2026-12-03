@@ -55,8 +55,11 @@ def member_for(phone):
 	if not number:
 		return None
 	return frappe.db.get_value(
-		DOCTYPE, {"phone": number, "enabled": 1},
-		["name", "member_name", "user", "allow_create", "allow_build", "speaks"], as_dict=True)
+		DOCTYPE,
+		{"phone": number, "enabled": 1},
+		["name", "member_name", "user", "allow_create", "allow_build", "speaks"],
+		as_dict=True,
+	)
 
 
 def _arrived_with_a_key():
@@ -90,15 +93,19 @@ class WhatsAppTeamMember(Document):
 	def _only_a_person_may_change_this(self):
 		if _arrived_with_a_key():
 			frappe.throw(
-				_("The WhatsApp team whitelist can only be changed by a person signed in to "
-				  "ERPNext. It cannot be changed through the assistant or an API key."),
-				frappe.PermissionError)
+				_(
+					"The WhatsApp team whitelist can only be changed by a person signed in to "
+					"ERPNext. It cannot be changed through the assistant or an API key."
+				),
+				frappe.PermissionError,
+			)
 
 	def _check_number(self):
 		self.phone = digits(self.phone)
 		if not (MIN_DIGITS <= len(self.phone) <= MAX_DIGITS):
-			frappe.throw(_("Enter the full WhatsApp number with its country code, "
-			               "for example 91 98765 43210."))
+			frappe.throw(
+				_("Enter the full WhatsApp number with its country code, for example 91 98765 43210.")
+			)
 		if not self.is_new():
 			return
 		# The commonest mistake is leaving the country code off. If somebody has
@@ -107,11 +114,16 @@ class WhatsAppTeamMember(Document):
 		seen = frappe.get_all(
 			"WhatsApp Contact",
 			filters={"phone": ("like", "%" + self.phone), "name": ("!=", self.phone)},
-			pluck="phone", limit=3)
+			pluck="phone",
+			limit=3,
+		)
 		if seen and not frappe.db.exists("WhatsApp Contact", {"phone": self.phone}):
-			frappe.throw(_("No message has come from {0}, but one has come from {1}. "
-			               "Numbers need the country code. Did you mean that one?").format(
-				self.phone, ", ".join(seen)))
+			frappe.throw(
+				_(
+					"No message has come from {0}, but one has come from {1}. "
+					"Numbers need the country code. Did you mean that one?"
+				).format(self.phone, ", ".join(seen))
+			)
 
 	def _check_user(self):
 		user = (self.user or "").strip()
@@ -123,13 +135,19 @@ class WhatsAppTeamMember(Document):
 			frappe.throw(_("Guest is nobody. Choose the person's own user."))
 		changed = self.is_new() or self.has_value_changed("user")
 		if changed and user == "Administrator":
-			frappe.throw(_(
-				"Administrator can do everything on this site, and on WhatsApp the only "
-				"thing standing in front of it would be a phone. Give this person their "
-				"own user with the roles their work needs."))
+			frappe.throw(
+				_(
+					"Administrator can do everything on this site, and on WhatsApp the only "
+					"thing standing in front of it would be a phone. Give this person their "
+					"own user with the roles their work needs."
+				)
+			)
 		if changed and not cint(frappe.db.get_value("User", user, "enabled")):
-			frappe.throw(_("{0} is disabled, so this number would not be answered. "
-			               "Enable the user first.").format(user))
+			frappe.throw(
+				_("{0} is disabled, so this number would not be answered. Enable the user first.").format(
+					user
+				)
+			)
 
 
 @frappe.whitelist()
@@ -137,6 +155,9 @@ def status_for(phone):
 	"""Whether a number is on the list, for the contact form to say so."""
 	frappe.only_for("System Manager")
 	row = frappe.db.get_value(
-		DOCTYPE, {"phone": digits(phone)},
-		["name", "member_name", "user", "enabled", "allow_create"], as_dict=True)
+		DOCTYPE,
+		{"phone": digits(phone)},
+		["name", "member_name", "user", "enabled", "allow_create"],
+		as_dict=True,
+	)
 	return row or {}

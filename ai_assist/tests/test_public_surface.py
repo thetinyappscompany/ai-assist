@@ -24,8 +24,25 @@ import unittest
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(APP)
 
-TEXT = (".py", ".js", ".json", ".html", ".css", ".md", ".txt", ".toml", ".yml",
-        ".yaml", ".go", ".mod", ".sh", ".cfg", ".ini", ".vue", ".ts")
+TEXT = (
+	".py",
+	".js",
+	".json",
+	".html",
+	".css",
+	".md",
+	".txt",
+	".toml",
+	".yml",
+	".yaml",
+	".go",
+	".mod",
+	".sh",
+	".cfg",
+	".ini",
+	".vue",
+	".ts",
+)
 SKIP_DIRS = {".git", "node_modules", "__pycache__", "dist", "venv", ".venv"}
 
 # Who we buy models and speech from. A name here tells a competitor the
@@ -35,20 +52,23 @@ VENDORS = re.compile(
 	r"sarvam|ai4bharat|indicconformer|nous)\b"
 	r"|api\.(anthropic|openai)\.com|generativelanguage\.googleapis"
 	r"|\b(claude-(opus|sonnet|haiku|fable)|gpt-[0-9o]|gemini-[0-9]|o[134]-(mini|preview))",
-	re.I)
+	re.I,
+)
 
 # The opening of an instruction to a model. A sentence written TO a model is a
 # prompt wherever it sits, and prompts are written upstream.
 PROMPTS = re.compile(
 	r"You are (AI Assist|an AI|a helpful|an? (expert|assistant))"
 	r"|\bHOW YOU WORK\b|\bYOUR SPECIALTY\b|\bSPECIALTY:"
-	r"|[\"']role[\"']\s*:\s*[\"']system[\"']")
+	r"|[\"']role[\"']\s*:\s*[\"']system[\"']"
+)
 
 # What a pasted credential looks like.
 SECRETS = re.compile(
 	r"gsk_[A-Za-z0-9]{20,}|sk-(ant-)?[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}"
 	r"|rzp_(live|test)_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{30,}"
-	r"|xox[abp]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY")
+	r"|xox[abp]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY"
+)
 
 # What we pay, and how a price is built from it.
 MONEY = re.compile(r"per_million|markup_percent|input_rate|output_rate", re.I)
@@ -101,19 +121,16 @@ class TestNothingOfTheBrainIsHere(unittest.TestCase):
 		self.assertTrue(any(p.endswith(os.path.join("ai", "brain.py")) for p in paths))
 
 	def test_no_model_vendor_is_named(self):
-		self.assertEqual(_hits(VENDORS), [],
-		                 "which model answers is decided, and named, upstream only")
+		self.assertEqual(_hits(VENDORS), [], "which model answers is decided, and named, upstream only")
 
 	def test_no_prompt_is_written_here(self):
-		self.assertEqual(_hits(PROMPTS), [],
-		                 "an instruction to a model belongs on the control plane")
+		self.assertEqual(_hits(PROMPTS), [], "an instruction to a model belongs on the control plane")
 
 	def test_no_credential_is_committed(self):
 		self.assertEqual(_hits(SECRETS), [])
 
 	def test_no_cost_price_is_worked_out_here(self):
-		self.assertEqual(_hits(MONEY), [],
-		                 "this site is told credits, never what an answer cost to produce")
+		self.assertEqual(_hits(MONEY), [], "this site is told credits, never what an answer cost to produce")
 
 	def test_the_old_brain_modules_stay_gone(self):
 		back = [p for p in MUST_NOT_EXIST if os.path.exists(os.path.join(REPO, p))]
