@@ -234,11 +234,17 @@ def read_document(image_data_url):
 	}, timeout=120)
 
 
-def hear(audio_b64, filename="voice.ogg", mime="audio/ogg"):
-	"""Have a voice note transcribed, with their key rather than one of ours."""
+def hear(audio_b64, filename="voice.ogg", mime="audio/ogg", language=None):
+	"""Have a voice note transcribed, with their key rather than one of ours.
+
+	`language` is what the speaker is known to use, sent only when known.
+	"""
+	who = _who()
+	if language:
+		who["language"] = str(language)[:40]
 	return _call("ai_assist_control.api.hear", {
 		"audio": audio_b64, "filename": filename, "mime": mime,
-		"context": json.dumps(_who()),
+		"context": json.dumps(who),
 	}, timeout=150)
 
 

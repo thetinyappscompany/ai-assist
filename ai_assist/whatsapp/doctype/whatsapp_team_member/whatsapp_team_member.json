@@ -12,6 +12,7 @@
   "column_break_1",
   "user",
   "enabled",
+  "speaks",
   "section_may",
   "allow_create",
   "column_break_2",
@@ -58,6 +59,13 @@
    "default": "1",
    "in_list_view": 1,
    "description": "Untick to pause this number without removing it."
+  },
+  {
+   "fieldname": "speaks",
+   "fieldtype": "Select",
+   "label": "Speaks (For Voice Notes)",
+   "options": "\nAssamese\nBengali\nBodo\nDogri\nGujarati\nHindi\nKannada\nKashmiri\nKonkani\nMaithili\nMalayalam\nManipuri\nMarathi\nNepali\nOdia\nPunjabi\nSanskrit\nSantali\nSindhi\nTamil\nTelugu\nUrdu",
+   "description": "Optional. The language this person mostly speaks, so their voice notes are heard in it. Most languages are recognised without this. Set it for Odia, Urdu, Sindhi, Konkani, Maithili, Dogri, Bodo, Manipuri, Santali and Kashmiri, and for anyone whose Marathi, Nepali or Assamese notes come out as Hindi or Bengali. Their English notes are still understood."
   },
   {
    "fieldname": "section_may",

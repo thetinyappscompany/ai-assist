@@ -27,8 +27,12 @@ def available():
 	return bool(licence.check().get("ok"))
 
 
-def transcribe(data, filename="voice.ogg", mime="audio/ogg"):
+def transcribe(data, filename="voice.ogg", mime="audio/ogg", language=None):
 	"""Return the spoken text, or "" when nothing intelligible was said.
+
+	`language` is the one the speaker is known to use, when their entry on the
+	team list says. It is a help to whoever listens, not an order: someone set
+	to Marathi who sends a note in English is still heard in English.
 
 	Raises TranscriptionError only when the service itself failed, so a caller
 	can tell "I could not hear you" apart from "transcription is broken".
@@ -38,7 +42,8 @@ def transcribe(data, filename="voice.ogg", mime="audio/ogg"):
 	from ai_assist.ai import brain
 
 	try:
-		out = brain.hear(base64.b64encode(data).decode(), filename=filename, mime=mime)
+		out = brain.hear(base64.b64encode(data).decode(), filename=filename, mime=mime,
+		                 language=language)
 	except Exception as e:
 		raise TranscriptionError(str(e)[:300])
 	return out.get("text") or ""

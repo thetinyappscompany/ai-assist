@@ -59,6 +59,27 @@ same in Hindi and Gujarati script, or a thumbs up.
 - **In the Desk nothing changes.** There the record opens in front of the
   person, so it is created at once, as before.
 
+## Voice notes in Indian languages
+
+People can speak to the number in English or in any Indian language, and mix
+the two. For most languages nothing needs setting up.
+
+Each entry on the list has an optional **Speaks (For Voice Notes)** field. Set
+it when a person's voice notes keep being heard as the wrong language:
+
+- Always set it for Odia, Urdu, Sindhi, Konkani, Maithili, Dogri, Bodo,
+  Manipuri, Santali and Kashmiri. These cannot be told apart by ear from a
+  neighbouring language.
+- Set it for Marathi, Nepali or Assamese only if that person's notes come out
+  as Hindi or Bengali.
+- Leave it empty for everyone else.
+
+It is a help, not a lock. Someone set to Marathi who sends a note in English or
+Tamil is still heard in English or Tamil.
+
+A spoken or typed yes is understood in these languages too, so a task read back
+for confirmation can be confirmed in the language it was asked in.
+
 ## Answering with a voice message
 
 Each WhatsApp number has **Answer With A Voice Message**, on the WhatsApp
@@ -72,7 +93,7 @@ Instance form under **Reply with AI**:
 
 - The text reply always goes first. The voice message is the same answer again.
 - It is spoken in the language of the answer, and the assistant answers in the
-  language it was asked in: English, Hindi, Gujarati and others.
+  language it was asked in: English or any Indian language.
 - Only short answers are spoken. A long list or a table is sent as text only.
 - What the person said is shown in the text so a mishearing can be caught. It
   is not read back aloud.

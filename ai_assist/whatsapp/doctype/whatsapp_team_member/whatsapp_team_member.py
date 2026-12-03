@@ -56,7 +56,7 @@ def member_for(phone):
 		return None
 	return frappe.db.get_value(
 		DOCTYPE, {"phone": number, "enabled": 1},
-		["name", "member_name", "user", "allow_create", "allow_build"], as_dict=True)
+		["name", "member_name", "user", "allow_create", "allow_build", "speaks"], as_dict=True)
 
 
 def _arrived_with_a_key():

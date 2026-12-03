@@ -617,6 +617,18 @@ def _set_typing(inst, to_number, on=True, ttl=90):
 		pass
 
 
+def _speaks(msg):
+	"""The language the sender's entry on the team list says they speak, or None."""
+	from ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member import member_for
+
+	try:
+		phone = frappe.db.get_value("WhatsApp Contact", msg.contact, "phone")
+		return ((member_for(phone) or {}).get("speaks") or "").strip() or None
+	except Exception:
+		# Never the reason a voice note goes unheard.
+		return None
+
+
 def _voice_text(msg):
 	"""Transcribe a voice note and store the transcript on the message.
 
@@ -638,7 +650,8 @@ def _voice_text(msg):
 	if isinstance(content, str):
 		content = content.encode()
 	try:
-		text = T.transcribe(content, filename=f"{msg.name}.ogg", mime=msg.media_mime or "audio/ogg")
+		text = T.transcribe(content, filename=f"{msg.name}.ogg", mime=msg.media_mime or "audio/ogg",
+		                    language=_speaks(msg))
 	except T.TranscriptionError as e:
 		frappe.log_error(title="WhatsApp transcription failed", message=str(e)[:500])
 		return ""
