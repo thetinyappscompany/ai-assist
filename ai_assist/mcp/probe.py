@@ -167,7 +167,7 @@ def _walk(write=0):
 		)
 		_step(
 			results,
-			f"Totals by party",
+			"Totals by party",
 			"aggregate",
 			{"doctype": doctype, "sum_fields": ["grand_total"], "group_by": "company", "limit": 5},
 			lambda d: f"{len(d.get('data') or [])} group(s)",

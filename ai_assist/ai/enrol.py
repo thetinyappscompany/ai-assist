@@ -60,7 +60,6 @@ def status(recheck=0):
 
 	from ai_assist.ai import licence
 
-	s = frappe.get_cached_doc("AI Assist Settings")
 	connected = already_connected()
 
 	state = {}

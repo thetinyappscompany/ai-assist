@@ -236,7 +236,9 @@
 		for (var k in p) s[k] = p[k];
 		try {
 			localStorage.setItem(PREFS_KEY, JSON.stringify(s));
-		} catch (e) {}
+		} catch (e) {
+			// Storage is full or switched off: the preference is not remembered.
+		}
 	}
 
 	/* ── server ─────────────────────────────────────────────────────────── */
@@ -244,7 +246,9 @@
 		try {
 			var msgs = JSON.parse(j._server_messages || "[]");
 			if (msgs.length) return el("div", null, JSON.parse(msgs[0]).message || "").textContent;
-		} catch (e) {}
+		} catch (e) {
+			// Not the JSON we expected: fall through to no message.
+		}
 		return "";
 	}
 
@@ -296,7 +300,9 @@
 		var saved = {};
 		try {
 			saved = JSON.parse(sessionStorage.getItem(CHATS_KEY) || "{}") || {};
-		} catch (e) {}
+		} catch (e) {
+			// Unreadable or blocked storage: start with empty conversations.
+		}
 		TAB_IDS.forEach(function (id) {
 			var s = saved[id] || {};
 			chats[id] = {
@@ -323,7 +329,10 @@
 			});
 			try {
 				sessionStorage.setItem(CHATS_KEY, JSON.stringify(out));
-			} catch (e2) {}
+			} catch (e2) {
+				// Still does not fit, or storage is off: the conversations stay in
+				// memory only.
+			}
 		}
 	}
 
@@ -1353,7 +1362,10 @@
 		document.documentElement.setAttribute("data-theme", next);
 		try {
 			localStorage.setItem(THEME_KEY, next);
-		} catch (e) {}
+		} catch (e) {
+			// Storage is full or switched off: the theme still changes, it is just
+			// not remembered.
+		}
 		renderThemeButton();
 	}
 

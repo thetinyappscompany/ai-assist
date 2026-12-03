@@ -13,6 +13,7 @@ submit branch. That is worth a test that fails loudly if anyone ever adds one.
 
 import json
 import unittest
+from typing import ClassVar
 from unittest import mock
 
 import frappe
@@ -55,7 +56,7 @@ def _post(payload, user="jane@example.com", **profile):
 
 class TestProtocol(unittest.TestCase):
 	def test_an_unauthenticated_caller_is_told_where_to_sign_in(self):
-		res, body = _post({"jsonrpc": "2.0", "id": 1, "method": "initialize"}, user="Guest")
+		res, _body = _post({"jsonrpc": "2.0", "id": 1, "method": "initialize"}, user="Guest")
 		self.assertEqual(res.status_code, 401)
 		# Without this header the client has no way to start the OAuth dance,
 		# and the connector simply fails to add.
@@ -63,18 +64,18 @@ class TestProtocol(unittest.TestCase):
 
 	def test_an_unauthenticated_caller_learns_nothing_else(self):
 		# Not whether the connector is on, not what it would expose.
-		res, body = _post({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, user="Guest", enabled=False)
+		res, _body = _post({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, user="Guest", enabled=False)
 		self.assertEqual(res.status_code, 401)
 
 	def test_initialize_agrees_on_a_version_we_speak(self):
-		res, body = _post(
+		_res, body = _post(
 			{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}}
 		)
 		self.assertEqual(body["result"]["protocolVersion"], "2025-03-26")
 		self.assertEqual(body["result"]["capabilities"]["tools"], {"listChanged": False})
 
 	def test_initialize_falls_back_to_our_newest(self):
-		res, body = _post(
+		_res, body = _post(
 			{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "1999-01-01"}}
 		)
 		self.assertEqual(body["result"]["protocolVersion"], mcp.PROTOCOL_VERSIONS[0])
@@ -91,50 +92,50 @@ class TestProtocol(unittest.TestCase):
 		self.assertEqual(res.status_code, 405)
 
 	def test_a_disabled_connector_says_so(self):
-		res, body = _post({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, enabled=False)
+		_res, body = _post({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, enabled=False)
 		self.assertEqual(body["error"]["code"], -32002)
 
 	def test_a_request_with_no_method_is_refused(self):
-		res, body = _post({"jsonrpc": "2.0", "id": 9})
+		_res, body = _post({"jsonrpc": "2.0", "id": 9})
 		self.assertEqual(body["error"]["code"], -32600)
 
 	def test_ping_answers_even_when_the_caller_is_barred(self):
 		# So a client that is not allowed in stays connected and keeps showing
 		# the reason, instead of dropping the connector and losing it.
-		res, body = _post({"jsonrpc": "2.0", "id": 10, "method": "ping"}, role="Accounts Manager")
+		_res, body = _post({"jsonrpc": "2.0", "id": 10, "method": "ping"}, role="Accounts Manager")
 		self.assertEqual(body["result"], {})
 
 	def test_unparseable_json_is_a_parse_error(self):
-		res, body = _post(b"{not json")
+		_res, body = _post(b"{not json")
 		self.assertEqual(body["error"]["code"], -32700)
 
 	def test_batches_are_refused_rather_than_half_handled(self):
-		res, body = _post([{"jsonrpc": "2.0", "id": 1, "method": "ping"}])
+		_res, body = _post([{"jsonrpc": "2.0", "id": 1, "method": "ping"}])
 		self.assertEqual(body["error"]["code"], -32600)
 
 	def test_an_unknown_method_is_an_unknown_method(self):
-		res, body = _post({"jsonrpc": "2.0", "id": 3, "method": "tools/invent"})
+		_res, body = _post({"jsonrpc": "2.0", "id": 3, "method": "tools/invent"})
 		self.assertEqual(body["error"]["code"], -32601)
 
 	def test_ping_answers(self):
-		res, body = _post({"jsonrpc": "2.0", "id": 4, "method": "ping"})
+		_res, body = _post({"jsonrpc": "2.0", "id": 4, "method": "ping"})
 		self.assertEqual(body["result"], {})
 
 	def test_the_role_gate_names_the_role_to_ask_for(self):
-		res, body = _post({"jsonrpc": "2.0", "id": 11, "method": "tools/list"}, role="Accounts Manager")
+		_res, body = _post({"jsonrpc": "2.0", "id": 11, "method": "tools/list"}, role="Accounts Manager")
 		self.assertEqual(body["error"]["code"], -32004)
 		self.assertIn("Accounts Manager", body["error"]["message"])
 
 	def test_the_hourly_limit_refuses_rather_than_slows(self):
 		with mock.patch.object(mcp, "_spent", return_value=True):
-			res, body = _post({"jsonrpc": "2.0", "id": 12, "method": "tools/list"}, rate_limit=5)
+			_res, body = _post({"jsonrpc": "2.0", "id": 12, "method": "tools/list"}, rate_limit=5)
 		self.assertEqual(body["error"]["code"], -32005)
 
 	def test_a_tool_outside_the_catalogue_is_never_executed(self):
 		called = []
 		with mock.patch.object(catalogue, "tools", return_value=[{"name": "aggregate"}]):
 			with mock.patch.object(execute, "run", side_effect=lambda *a: called.append(a) or ("", False)):
-				res, body = _post(
+				_res, body = _post(
 					{
 						"jsonrpc": "2.0",
 						"id": 5,
@@ -150,7 +151,7 @@ class TestProtocol(unittest.TestCase):
 		with mock.patch.object(catalogue, "tools", return_value=[{"name": "aggregate"}]):
 			with mock.patch.object(execute, "run", return_value=('{"error":"no such field"}', True)):
 				with mock.patch.object(mcp, "_log"):
-					res, body = _post(
+					_res, body = _post(
 						{
 							"jsonrpc": "2.0",
 							"id": 6,
@@ -228,7 +229,7 @@ class TestCatalogue(unittest.TestCase):
 class TestReadOnlyConnector(unittest.TestCase):
 	"""A site can hand out a connector that cannot write, whatever the roles say."""
 
-	TOOLS = [
+	TOOLS: ClassVar[list[dict]] = [
 		{"name": "aggregate", "annotations": {"readOnlyHint": True}},
 		{"name": "create_record", "annotations": {"readOnlyHint": False}},
 	]
@@ -240,7 +241,7 @@ class TestReadOnlyConnector(unittest.TestCase):
 
 	def test_asking_for_one_anyway_is_told_why_not(self):
 		with mock.patch.object(catalogue, "catalogue", return_value={"tools": self.TOOLS, "prompts": []}):
-			res, body = _post(
+			_res, body = _post(
 				{
 					"jsonrpc": "2.0",
 					"id": 1,
@@ -254,7 +255,7 @@ class TestReadOnlyConnector(unittest.TestCase):
 
 	def test_a_name_nobody_publishes_is_still_simply_unknown(self):
 		with mock.patch.object(catalogue, "catalogue", return_value={"tools": self.TOOLS, "prompts": []}):
-			res, body = _post(
+			_res, body = _post(
 				{
 					"jsonrpc": "2.0",
 					"id": 2,
@@ -311,7 +312,7 @@ class TestResults(unittest.TestCase):
 
 
 class TestPrompts(unittest.TestCase):
-	PROMPTS = [
+	PROMPTS: ClassVar[list[dict]] = [
 		{
 			"name": "who_owes_me",
 			"title": "Who owes me money",
@@ -337,7 +338,7 @@ class TestPrompts(unittest.TestCase):
 
 	def test_an_optional_argument_falls_back_to_its_default(self):
 		with mock.patch.object(catalogue, "prompts", return_value=self.PROMPTS):
-			res, body = _post(
+			_res, body = _post(
 				{
 					"jsonrpc": "2.0",
 					"id": 1,
@@ -349,7 +350,7 @@ class TestPrompts(unittest.TestCase):
 
 	def test_a_given_argument_wins(self):
 		with mock.patch.object(catalogue, "prompts", return_value=self.PROMPTS):
-			res, body = _post(
+			_res, body = _post(
 				{
 					"jsonrpc": "2.0",
 					"id": 2,
@@ -361,7 +362,7 @@ class TestPrompts(unittest.TestCase):
 
 	def test_a_missing_required_argument_is_refused(self):
 		with mock.patch.object(catalogue, "prompts", return_value=self.PROMPTS):
-			res, body = _post(
+			_res, body = _post(
 				{
 					"jsonrpc": "2.0",
 					"id": 3,
@@ -373,7 +374,7 @@ class TestPrompts(unittest.TestCase):
 
 	def test_an_unknown_prompt_is_refused(self):
 		with mock.patch.object(catalogue, "prompts", return_value=self.PROMPTS):
-			res, body = _post(
+			_res, body = _post(
 				{"jsonrpc": "2.0", "id": 4, "method": "prompts/get", "params": {"name": "nope"}}
 			)
 		self.assertEqual(body["error"]["code"], -32602)
@@ -381,14 +382,14 @@ class TestPrompts(unittest.TestCase):
 
 class TestResources(unittest.TestCase):
 	def test_both_resources_are_listed(self):
-		res, body = _post({"jsonrpc": "2.0", "id": 1, "method": "resources/list"})
+		_res, body = _post({"jsonrpc": "2.0", "id": 1, "method": "resources/list"})
 		self.assertEqual(
 			[r["uri"] for r in body["result"]["resources"]], ["erpnext://context", "erpnext://doctypes"]
 		)
 
 	def test_a_resource_reads_through_the_same_tool(self):
 		with mock.patch.object(execute, "run", return_value=('{"user": "a@b.c"}', False)):
-			res, body = _post(
+			_res, body = _post(
 				{
 					"jsonrpc": "2.0",
 					"id": 2,
@@ -399,7 +400,7 @@ class TestResources(unittest.TestCase):
 		self.assertEqual(body["result"]["contents"][0]["mimeType"], "application/json")
 
 	def test_an_unknown_uri_is_refused(self):
-		res, body = _post(
+		_res, body = _post(
 			{"jsonrpc": "2.0", "id": 3, "method": "resources/read", "params": {"uri": "erpnext://nope"}}
 		)
 		self.assertEqual(body["error"]["code"], -32602)
