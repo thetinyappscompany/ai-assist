@@ -52,8 +52,10 @@ def _autoreply(ai_enabled=1, as_user="Administrator", fallback=""):
 	     mock.patch("ai_assist.ai.licence.check", return_value={"ok": True}), \
 	     mock.patch("ai_assist.ai.telemetry.set_context"), \
 	     mock.patch("ai_assist.ai.telemetry.clear_context"), \
-	     mock.patch.object(wa.frappe.db, "get_value", return_value=(ai_enabled, as_user)), \
-	     mock.patch.object(wa.frappe.db, "exists", return_value=bool(as_user)), \
+	     mock.patch.object(wa, "_contact_gate", return_value={
+	         "blocked": False, "user": as_user if ai_enabled else None}), \
+	     mock.patch.object(wa, "_over_the_hourly_limit", return_value=False), \
+	     mock.patch.object(wa, "_once", return_value=True), \
 	     mock.patch.object(wa, "_voice_text", side_effect=_voice_text), \
 	     mock.patch.object(wa, "_compose_reply", side_effect=_compose), \
 	     mock.patch.object(wa, "_set_typing"), \

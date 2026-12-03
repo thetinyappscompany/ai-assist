@@ -17,7 +17,7 @@ import json
 import frappe
 import requests
 from frappe import _
-from frappe.utils import now_datetime
+from frappe.utils import cint, now_datetime
 
 DEFAULT_NODE_URL = "http://127.0.0.1:8088"
 NODE_TIMEOUT = 30
@@ -242,7 +242,13 @@ def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None
 	elif push_name and not frappe.db.get_value("WhatsApp Contact", contact, "push_name"):
 		frappe.db.set_value("WhatsApp Contact", contact, {"push_name": push_name, "full_name": push_name})
 
-	chat = frappe.db.get_value("WhatsApp Chat", {"contact": contact, "instance": instance}, "name")
+	# A group is its own conversation. Looked up by contact alone, a message a
+	# person posts in a group lands in that person's one-to-one chat, and from
+	# there it is indistinguishable from something they said to us directly.
+	where = {"contact": contact, "instance": instance, "is_group": 1 if is_group else 0}
+	if is_group:
+		where["group_subject"] = subject
+	chat = frappe.db.get_value("WhatsApp Chat", where, "name")
 	if not chat:
 		chat = frappe.get_doc({
 			"doctype": "WhatsApp Chat", "contact": contact, "instance": instance,
@@ -287,6 +293,18 @@ def incoming():
 	if not instance or not frappe.db.exists("WhatsApp Instance", instance):
 		frappe.throw(_("Unknown instance."))
 
+	# The same message can arrive twice: WhatsApp redelivers what it did not see
+	# acknowledged, and a signed event can be replayed by anything that saw it.
+	# Either way the second copy must not become a second answer, and certainly
+	# not a second draft invoice.
+	wa_id = (data.get("id") or "").strip()
+	if wa_id:
+		seen = frappe.db.get_value(
+			"WhatsApp Message",
+			{"instance": instance, "wa_message_id": wa_id, "direction": "Incoming"}, "name")
+		if seen:
+			return {"ok": True, "message": seen, "duplicate": True}
+
 	contact, chat = _resolve_inbox(
 		instance, data.get("from"), data.get("push_name"),
 		bool(data.get("is_group")), data.get("group_subject"),
@@ -330,10 +348,17 @@ def incoming():
 
 	# Forwarding happens in the background so a slow tenant site can never stall
 	# the gateway's receive loop.
-	frappe.enqueue(
-		"ai_assist.whatsapp.api.autoreply",
-		queue="short", message_name=msg.name, enqueue_after_commit=True,
-	)
+	#
+	# The assistant is only woken for something said to us, just now. A message
+	# posted in a group was said to the group. And one that sat on WhatsApp's
+	# servers while the session was down is an instruction from the past: "raise
+	# the invoice" from last night should be read by a person this morning, not
+	# carried out by a machine the moment the connection comes back.
+	if not data.get("is_group") and not _stale(data.get("timestamp")):
+		frappe.enqueue(
+			"ai_assist.whatsapp.api.autoreply",
+			queue="short", message_name=msg.name, enqueue_after_commit=True,
+		)
 	frappe.enqueue(
 		"ai_assist.whatsapp.api.forward_to_client",
 		queue="short",
@@ -341,6 +366,94 @@ def incoming():
 		enqueue_after_commit=True,
 	)
 	return {"ok": True, "message": msg.name}
+
+
+# How old a message may be and still be acted on.
+MAX_AGE_SECONDS = 15 * 60
+# One number may start this many assistant turns an hour. A person asks a few
+# dozen questions on a busy day. Two auto-responders answering each other ask
+# thousands, and every one is a model call and an outbound message from a
+# number WhatsApp is watching.
+TURNS_PER_HOUR = 40
+# The "someone will get back to you" text goes to a number once a day at most.
+FALLBACK_EVERY_SECONDS = 24 * 3600
+
+
+def _stale(timestamp):
+	"""True when the sender wrote this too long ago to act on it now."""
+	try:
+		sent = int(timestamp or 0)
+	except (TypeError, ValueError):
+		return False
+	if sent <= 0:
+		return False  # the node did not say; treat as fresh rather than drop it
+	import time
+
+	return (time.time() - sent) > MAX_AGE_SECONDS
+
+
+def _was_group(msg):
+	"""Whether the event itself said this came from a group.
+
+	Read from the stored event rather than from the chat it was filed under: the
+	filing is our own bookkeeping, and getting it wrong once is how a group
+	message came to be answered as if it were private.
+	"""
+	try:
+		return bool((json.loads(msg.get("raw") or "{}") or {}).get("is_group"))
+	except (TypeError, ValueError):
+		return False
+
+
+def _contact_gate(contact):
+	"""Who, if anyone, this number is answered as.
+
+	Returns {"blocked": bool, "user": name or None}. A phone number is the only
+	proof of identity WhatsApp gives us, so every way that proof can go stale is
+	checked on each message, not when the contact was set up:
+
+	- the contact has been blocked here;
+	- the assistant was never switched on for it, or no ERP user is named;
+	- the ERP user it names has since been disabled. Someone who has left the
+	  company keeps their phone, and their number would otherwise keep their
+	  sight of the books for as long as nobody remembered this form.
+	"""
+	row = frappe.db.get_value(
+		"WhatsApp Contact", contact, ["ai_enabled", "ai_user", "blocked"], as_dict=True) or {}
+	if cint(row.get("blocked")):
+		return {"blocked": True, "user": None}
+	user = (row.get("ai_user") or "").strip()
+	if not cint(row.get("ai_enabled")) or not user or user == "Guest":
+		return {"blocked": False, "user": None}
+	if not cint(frappe.db.get_value("User", user, "enabled")):
+		return {"blocked": False, "user": None}
+	return {"blocked": False, "user": user}
+
+
+def _once(key, seconds):
+	"""True the first time in `seconds`, False after. A broken cache says True."""
+	try:
+		cache = frappe.cache()
+		if cache.get_value(key):
+			return False
+		cache.set_value(key, 1, expires_in_sec=seconds)
+	except Exception:
+		pass
+	return True
+
+
+def _over_the_hourly_limit(contact):
+	"""Count this number's turns in the current hour; True once past the line."""
+	try:
+		key = f"ai_assist:wa:turns:{contact}:{now_datetime().strftime('%Y%m%d%H')}"
+		cache = frappe.cache()
+		used = cint(cache.get_value(key))
+		if used >= TURNS_PER_HOUR:
+			return True
+		cache.set_value(key, used + 1, expires_in_sec=3900)
+	except Exception:
+		pass
+	return False
 
 
 def autoreply(message_name):
@@ -362,7 +475,7 @@ def autoreply(message_name):
 	# auto-reply is an outbound message to a real person, so it does not rely on
 	# one filter. Anything that is not addressed to this instance's own number is
 	# not a conversation with us and gets no reply.
-	if not _is_direct_chat(msg):
+	if not _is_direct_chat(msg) or _was_group(msg):
 		return
 	inst = frappe.get_doc("WhatsApp Instance", msg.instance)
 	if not inst.get("auto_reply"):
@@ -379,21 +492,37 @@ def autoreply(message_name):
 		_send_reply(inst, msg, lic.get("message") or licence.NO_KEY_MESSAGE)
 		return
 
-	enabled, as_user = frappe.db.get_value(
-		"WhatsApp Contact", msg.contact, ["ai_enabled", "ai_user"]) or (0, None)
+	gate = _contact_gate(msg.contact)
+	if gate["blocked"]:
+		# Blocked means nothing goes back, the holding text included.
+		_set_typing(inst, msg.from_number, False)
+		return
+	as_user = gate["user"]
 	# A contact with no mapped ERP user gets no data. The node posts as Guest, so
 	# without this the agent would either answer as Guest (every read denied) or,
 	# worse, be handed an admin session by a message from any number on earth.
 	# Resolved before transcription as well as before the agent: a voice note
 	# costs a model call, and a number we will not answer must not be able to
 	# spend one.
-	if not (enabled and as_user and frappe.db.exists("User", as_user)):
+	if not as_user:
 		fallback = (inst.get("auto_reply_fallback") or "").strip()
-		if fallback:
+		# Once a day per number. Answering every message from every stranger
+		# makes this number a machine that messages people who did not ask, which
+		# is what WhatsApp bans numbers for, and anyone can make it happen.
+		if fallback and _once(f"ai_assist:wa:fallback:{msg.contact}", FALLBACK_EVERY_SECONDS):
 			_send_reply(inst, msg, fallback)
 		else:
 			# Nothing is going out, so leave no indicator running on their phone.
 			_set_typing(inst, msg.from_number, False)
+		return
+
+	if _over_the_hourly_limit(msg.contact):
+		_set_typing(inst, msg.from_number, False)
+		# Said once an hour, or the notice itself becomes the loop.
+		if _once(f"ai_assist:wa:limit-said:{msg.contact}", 3600):
+			_send_reply(inst, msg, _(
+				"That is a lot of messages in one hour, so I am pausing for a while. "
+				"Please try again later, or use AI Assist in ERPNext."))
 		return
 
 	# A voice note has no text until we make some, and making some is a call to
@@ -490,6 +619,10 @@ def _voice_text(msg):
 	except Exception as e:
 		frappe.log_error(title="WhatsApp voice file missing", message=str(e)[:300])
 		return ""
+	# File hands back text when the bytes happen to decode as text. Audio almost
+	# never does, and "almost" is not a reason to lose somebody's message.
+	if isinstance(content, str):
+		content = content.encode()
 	try:
 		text = T.transcribe(content, filename=f"{msg.name}.ogg", mime=msg.media_mime or "audio/ogg")
 	except T.TranscriptionError as e:
@@ -509,7 +642,11 @@ def _chat_history(msg, limit=12):
 	"""
 	rows = frappe.get_all(
 		"WhatsApp Message",
-		filters={"chat": msg.chat, "name": ("!=", msg.name), "message_type": "text"},
+		# Voice notes too: their transcript is in `body`. Left out, a person who
+		# speaks to this instead of typing has every earlier thing they said
+		# forgotten, including the request their "yes" is answering.
+		filters={"chat": msg.chat, "name": ("!=", msg.name),
+		         "message_type": ("in", ("text", "audio"))},
 		fields=["direction", "body"], order_by="creation desc", limit=limit,
 	)
 	out = []
@@ -667,7 +804,7 @@ def forward_to_client(message_name):
 
 
 # ── admin (gateway operators, normal Frappe auth) ────────────────────────────
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def pair(instance):
 	"""Start pairing: ask the node to connect and return a QR to scan."""
 	frappe.only_for("System Manager")
@@ -679,7 +816,7 @@ def pair(instance):
 	return res
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def logout(instance):
 	frappe.only_for("System Manager")
 	res = _node("logout", instance, {})
@@ -688,7 +825,7 @@ def logout(instance):
 	return res
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def client_credentials(instance):
 	"""Show an instance's credentials to a gateway operator (never to tenants)."""
 	frappe.only_for("System Manager")
@@ -713,7 +850,7 @@ def qr_data_url(code):
 	return "data:image/svg+xml;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def regenerate_credentials(instance):
 	"""Rotate a tenant's key+secret. The old pair stops working immediately, so
 	the client site must be updated at the same time."""
