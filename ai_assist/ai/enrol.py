@@ -47,7 +47,8 @@ def _configured():
 	return bool(_server_url())
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def status(recheck=0):
 	"""Everything the setup page draws itself from.
 
@@ -124,7 +125,8 @@ def _access_state():
 	}
 
 
-@frappe.whitelist(methods=["POST"])
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: missing-argument-type-hint
 def grant_access(base_url=None, api_key=None, api_secret=None):
 	"""Let the control plane read and write this site, as this site's users.
 
@@ -154,7 +156,8 @@ def grant_access(base_url=None, api_key=None, api_secret=None):
 	return out
 
 
-@frappe.whitelist(methods=["POST"])
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: missing-argument-type-hint
 def connect(email=None, company_name=None):
 	"""Ask the licence server for this site's key and store it."""
 	if not frappe.has_permission("AI Assist Settings", "write"):

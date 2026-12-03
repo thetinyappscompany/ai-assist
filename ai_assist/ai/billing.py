@@ -105,7 +105,8 @@ def create_order(credits=None):
 	return _call("ai_assist_control.api.credit_order", {"credits": credits}, post=True)
 
 
-@frappe.whitelist(methods=["POST"])
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: missing-argument-type-hint
 def confirm(razorpay_order_id=None, razorpay_payment_id=None, razorpay_signature=None):
 	"""Report a finished payment. The licence server decides if it counts."""
 	_guard()
@@ -127,7 +128,8 @@ def confirm(razorpay_order_id=None, razorpay_payment_id=None, razorpay_signature
 	return out
 
 
-@frappe.whitelist(methods=["POST"])
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: missing-argument-type-hint
 def simulate(order_id=None, fail=0):
 	"""Stand in for the checkout while there is no working gateway key."""
 	_guard()

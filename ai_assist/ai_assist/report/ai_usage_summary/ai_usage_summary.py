@@ -101,7 +101,8 @@ def get_data(filters):
 			where.append(f"`{f}` = %({f})s")
 			values[f] = filters.get(f)
 
-	rows = frappe.db.sql(
+	# Only column names from GROUP_SQL and the fixed list above are interpolated. Every value is bound.
+	rows = frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
 		f"""
 		select
 			{group} as grp,

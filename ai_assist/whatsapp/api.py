@@ -169,6 +169,9 @@ def _call_node(path, payload=None, method="POST"):
 
 
 # ── client-facing API (tenant ERPNext sites) ─────────────────────────────────
+# Open to guests on purpose: _client_instance() checks the instance's own credentials.
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+# nosemgrep: guest-whitelisted-method, missing-argument-type-hint
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def send(to=None, text=None, message_type="text", media_url=None, file_name=None):
 	"""Send a WhatsApp message from the caller's own instance."""
@@ -317,7 +320,8 @@ def _attach_media(msg, data):
 		frappe.log_error(title="WhatsApp media save failed", message=str(e)[:500])
 
 
-@frappe.whitelist(allow_guest=True, methods=["POST"])
+# Open to guests on purpose: _require_node() checks the node's secret or the supplier's signature.
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 def incoming():
 	"""A message arrived on some session. Log it, then hand it to the tenant."""
 	_require_node()

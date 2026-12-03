@@ -36,7 +36,8 @@ def url(name):
 # ─── reading, so the agent can ask the right questions ───────────────────────
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def describe(doctype):
 	"""What one doctype looks like right now, customisations included.
 
@@ -94,7 +95,8 @@ def describe(doctype):
 	}
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def inspect(target_doctype, target_name):
 	"""One metadata record as it stands, so a change can be proposed against
 	what is really there rather than what the model assumes."""
@@ -114,7 +116,8 @@ def inspect(target_doctype, target_name):
 # ─── staging ─────────────────────────────────────────────────────────────────
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def propose(title=None, summary=None, plan=None, steps=None, channel="Desk"):
 	"""Stage a change set. Nothing is applied and nothing is changed.
 
@@ -183,7 +186,8 @@ def propose(title=None, summary=None, plan=None, steps=None, channel="Desk"):
 	}
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def review(name):
 	"""The change set and its diff, for the review screen or for the agent to
 	read back in words."""
@@ -202,7 +206,8 @@ def review(name):
 	}
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def pending(limit=10):
 	"""Change sets waiting on somebody, newest first."""
 	engine.require_build_rights()

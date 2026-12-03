@@ -38,7 +38,8 @@ def _profile():
 	that only reads.
 	"""
 	row = (
-		frappe.db.get_value(
+		# One read for all five fields. They come back as text, and are cast just below.
+		frappe.db.get_value(  # nosemgrep: frappe-single-value-type-safety
 			SETTINGS,
 			SETTINGS,
 			[

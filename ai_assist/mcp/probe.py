@@ -55,7 +55,8 @@ def _skip(results, label, tool, why):
 	results.append({"step": label, "tool": tool, "ok": None, "detail": why})
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def run(write=0, as_user=None):
 	"""Every tool, once, against this site. Returns rows a person can read.
 

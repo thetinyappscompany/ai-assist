@@ -28,7 +28,8 @@ def execute():
 
 	optional = [c for c in ("allow_create", "allow_build") if frappe.db.has_column(CONTACT, c)]
 	columns = ", ".join(["name", "phone", "full_name", "push_name", "ai_user", *optional])
-	rows = frappe.db.sql(
+	# Only column names from the fixed list above are interpolated. Nothing here comes from a caller.
+	rows = frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
 		f"""select {columns} from `tabWhatsApp Contact`
 		    where ifnull(ai_enabled, 0) = 1 and ifnull(ai_user, '') != ''""",
 		as_dict=True,
