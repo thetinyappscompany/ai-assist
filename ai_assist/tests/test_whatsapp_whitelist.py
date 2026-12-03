@@ -234,11 +234,20 @@ class TestAnUpgradeKeepsWhatPeopleHad(_Base):
 			if not frappe.db.has_column("WhatsApp Contact", name):
 				frappe.db.sql_ddl(f"alter table `tabWhatsApp Contact` add column {column}")
 				self.added.append(name)
+		self._columns_changed()
 
 	def tearDown(self):
 		for name in self.added:
 			frappe.db.sql_ddl(f"alter table `tabWhatsApp Contact` drop column {name}")
+		self._columns_changed()
 		super().tearDown()
+
+	def _columns_changed(self):
+		# The list of a table's columns is remembered. A column added or dropped
+		# here, behind the framework's back, is not seen until that is forgotten:
+		# on a site that never had the old columns the patch found none and left.
+		if self.added:
+			frappe.client_cache.delete_value("table_columns::tabWhatsApp Contact")
 
 	def _old_contact(self, phone, user, enabled=1, create=0, build=0, name="Asha"):
 		frappe.get_doc({"doctype": "WhatsApp Contact", "phone": phone,
