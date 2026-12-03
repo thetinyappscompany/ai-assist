@@ -406,7 +406,9 @@
 	function saveState(s) {
 		try {
 			localStorage.setItem(LS_KEY, JSON.stringify(s));
-		} catch (e) {}
+		} catch (e) {
+			// Storage is full or switched off: the panel's state is not remembered.
+		}
 	}
 	function loadState() {
 		try {
@@ -514,7 +516,9 @@
 		var saved = {};
 		try {
 			saved = JSON.parse(sessionStorage.getItem(SS_KEY) || "{}");
-		} catch (e) {}
+		} catch (e) {
+			// Unreadable or blocked storage: start with empty conversations.
+		}
 		TAB_IDS.forEach(function (id) {
 			var s = saved[id] || {};
 			chats[id] = {
@@ -538,7 +542,9 @@
 		});
 		try {
 			sessionStorage.setItem(SS_KEY, JSON.stringify(out));
-		} catch (e) {}
+		} catch (e) {
+			// Storage is full or switched off: the conversations stay in memory only.
+		}
 	}
 
 	function slimResult(res) {
@@ -1406,7 +1412,10 @@
 			// Someone who has opened it today needs no hello.
 			try {
 				localStorage.setItem(NUDGE_KEY, new Date().toDateString());
-			} catch (e) {}
+			} catch (e) {
+				// Could not be remembered (storage full or off). Worst case, one more
+				// hello today.
+			}
 			var b = panel.querySelector('.aiassist-tabs button[data-tab="' + activeTab + '"]');
 			if (b) b.classList.remove("aiassist-unread");
 			renderChrome();
@@ -1466,7 +1475,10 @@
 			}
 			try {
 				localStorage.setItem(NUDGE_KEY, today);
-			} catch (e) {}
+			} catch (e) {
+				// Could not be remembered (storage full or off). Worst case, one more
+				// hello today.
+			}
 			showBubble("chat", "", "Need numbers? Ask me about today's sales.");
 			launcher.classList.add("aiassist-nudging");
 		}, delay);
