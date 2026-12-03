@@ -31,7 +31,15 @@ def _conf():
 	return licence._conf()
 
 
-def _call(method, payload, timeout=None):
+def _asking_user(payload):
+	"""Who a call was made for, read back out of what was sent."""
+	try:
+		return (json.loads(payload.get("context") or "{}") or {}).get("user") or None
+	except (TypeError, ValueError, AttributeError):
+		return None
+
+
+def _call(method, payload, timeout=None, _again=True):
 	import requests
 
 	c = _conf()
@@ -61,6 +69,23 @@ def _call(method, payload, timeout=None):
 		out = data.get("message")
 		if isinstance(out, dict) and out.get("error"):
 			msg = out["error"]
+
+		# The control plane holds no working key for this person. It will not
+		# answer them with anybody else's, so it says so and we hand it theirs.
+		# Our own note that they were registered is a day old at most and can be
+		# wrong: a key removed upstream leaves the note behind.
+		no_key = (isinstance(out, dict) and out.get("reconnect")) \
+			or data.get("exc_type") == "ErpNotConnected"
+		user = _asking_user(payload) if (no_key and _again) else None
+		if user:
+			forget_user(user)
+			try:
+				register_user(user)
+			except Exception:
+				user = None
+			if user:
+				return _call(method, payload, timeout=timeout, _again=False)
+
 		err = BrainError(msg)
 		err.payload = out if isinstance(out, dict) else {}
 		raise err
