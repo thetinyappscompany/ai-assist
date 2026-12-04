@@ -36,9 +36,8 @@ def url(name):
 # ─── reading, so the agent can ask the right questions ───────────────────────
 
 
-# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
-@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
-def describe(doctype):
+@frappe.whitelist()
+def describe(doctype: str):
 	"""What one doctype looks like right now, customisations included.
 
 	The agent reads this before proposing anything. Half of building well is
@@ -95,9 +94,8 @@ def describe(doctype):
 	}
 
 
-# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
-@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
-def inspect(target_doctype, target_name):
+@frappe.whitelist()
+def inspect(target_doctype: str, target_name: str):
 	"""One metadata record as it stands, so a change can be proposed against
 	what is really there rather than what the model assumes."""
 	engine.require_build_rights()
@@ -116,9 +114,14 @@ def inspect(target_doctype, target_name):
 # ─── staging ─────────────────────────────────────────────────────────────────
 
 
-# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
-@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
-def propose(title=None, summary=None, plan=None, steps=None, channel="Desk"):
+@frappe.whitelist()
+def propose(
+	title: str | None = None,
+	summary: str | None = None,
+	plan: str | None = None,
+	steps: str | list | None = None,
+	channel: str | None = "Desk",
+):
 	"""Stage a change set. Nothing is applied and nothing is changed.
 
 	Returns what the agent needs to tell the user in words: how many steps, how
@@ -186,9 +189,8 @@ def propose(title=None, summary=None, plan=None, steps=None, channel="Desk"):
 	}
 
 
-# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
-@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
-def review(name):
+@frappe.whitelist()
+def review(name: str):
 	"""The change set and its diff, for the review screen or for the agent to
 	read back in words."""
 	engine.require_build_rights()
@@ -206,9 +208,8 @@ def review(name):
 	}
 
 
-# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
-@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
-def pending(limit=10):
+@frappe.whitelist()
+def pending(limit: int | str | None = 10):
 	"""Change sets waiting on somebody, newest first."""
 	engine.require_build_rights()
 	return frappe.get_all(
@@ -224,15 +225,15 @@ def pending(limit=10):
 
 
 @frappe.whitelist()
-def apply(name, channel="Desk"):
+def apply(name: str, channel: str | None = "Desk"):
 	return engine.apply_build(name, channel=channel)
 
 
 @frappe.whitelist()
-def revert(name):
+def revert(name: str):
 	return engine.revert_build(name)
 
 
 @frappe.whitelist()
-def discard(name):
+def discard(name: str):
 	return engine.discard_build(name)

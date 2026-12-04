@@ -85,29 +85,32 @@ def account():
 
 
 @frappe.whitelist()
-def usage(days=30):
+def usage(days: int | str = 30):
 	"""Where the credits went: when, who, from where, what kind of answer, how many."""
 	_guard()
 	return _call("ai_assist_control.api.credit_usage", {"days": days})
 
 
 @frappe.whitelist()
-def quote(credits=None):
+def quote(credits: int | str | None = None):
 	"""Price a basket. Safe to call while the customer is still typing."""
 	_guard()
 	return _call("ai_assist_control.api.credit_quote", {"credits": credits})
 
 
 @frappe.whitelist(methods=["POST"])
-def create_order(credits=None):
+def create_order(credits: int | str | None = None):
 	"""Open an order and hand the browser what the checkout needs."""
 	_guard()
 	return _call("ai_assist_control.api.credit_order", {"credits": credits}, post=True)
 
 
-# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
-@frappe.whitelist(methods=["POST"])  # nosemgrep: missing-argument-type-hint
-def confirm(razorpay_order_id=None, razorpay_payment_id=None, razorpay_signature=None):
+@frappe.whitelist(methods=["POST"])
+def confirm(
+	razorpay_order_id: str | None = None,
+	razorpay_payment_id: str | None = None,
+	razorpay_signature: str | None = None,
+):
 	"""Report a finished payment. The licence server decides if it counts."""
 	_guard()
 	out = _call(
@@ -128,9 +131,8 @@ def confirm(razorpay_order_id=None, razorpay_payment_id=None, razorpay_signature
 	return out
 
 
-# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
-@frappe.whitelist(methods=["POST"])  # nosemgrep: missing-argument-type-hint
-def simulate(order_id=None, fail=0):
+@frappe.whitelist(methods=["POST"])
+def simulate(order_id: str | None = None, fail: int | str = 0):
 	"""Stand in for the checkout while there is no working gateway key."""
 	_guard()
 	return _call("ai_assist_control.api.credit_simulate", {"order_id": order_id, "fail": fail}, post=True)

@@ -98,7 +98,7 @@ def state():
 
 
 @frappe.whitelist(methods=["POST"])
-def set_enabled(enabled=1):
+def set_enabled(enabled: int | str = 1):
 	"""Open or close the door.
 
 	Opening it also switches on Frappe's OAuth discovery, because a connector
