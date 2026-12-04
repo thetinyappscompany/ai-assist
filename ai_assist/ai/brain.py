@@ -310,12 +310,17 @@ def ask(
 	allow_instant=False,
 	deny_drafts=False,
 	deny_build=False,
+	can_attach=False,
 ):
 	"""One turn. The question goes up; the answer, and what it cost, come down.
 
 	We send which agent is asking, not what that agent is allowed to do. The
 	only things we can say about permissions are `deny_drafts` and `deny_build`,
 	and both can only take a right away, never grant one.
+
+	`can_attach` is not a permission. It says the surface this answer is going
+	to can carry a file, so that a document is only ever promised where this
+	site is able to send one.
 	"""
 	user = user or frappe.session.user
 	register_user(user)
@@ -331,6 +336,7 @@ def ask(
 				"agent": agent,
 				"deny_drafts": 1 if deny_drafts else 0,
 				"deny_build": 1 if deny_build else 0,
+				"can_attach": 1 if can_attach else 0,
 				"extra_system": extra_system,
 			}
 		),

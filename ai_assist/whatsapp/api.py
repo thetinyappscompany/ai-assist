@@ -21,6 +21,10 @@ from frappe.utils import cint, now_datetime
 
 DEFAULT_NODE_URL = "http://127.0.0.1:8088"
 NODE_TIMEOUT = 30
+# A document sent as a PDF. One answer carries a few and no more, and one that
+# prints to more than this is not something to push to a phone.
+MAX_ATTACHMENTS = 3
+MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -617,6 +621,9 @@ def autoreply(message_name):
 
 	prev = frappe.session.user
 	_set_typing(inst, msg.from_number, True, ttl=90)
+	# Documents the answer wants sent with it. Passing the list is what says
+	# this channel can carry a file.
+	wanted = []
 	try:
 		frappe.set_user(as_user)
 		from ai_assist.ai import telemetry
@@ -628,7 +635,7 @@ def autoreply(message_name):
 			reference_doctype="WhatsApp Message",
 			reference_name=msg.name,
 		)
-		reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst", gate)
+		reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst", gate, attach=wanted)
 	finally:
 		frappe.set_user(prev)
 		telemetry.clear_context()
@@ -639,6 +646,10 @@ def autoreply(message_name):
 		if msg.get("transcript"):
 			reply = f"\u201c{msg.transcript}\u201d\n\n{reply}"
 		_send_reply(inst, msg, reply)
+		# The documents the answer said it was sending, each printed as the same
+		# person the answer was built for.
+		for doc in wanted[:MAX_ATTACHMENTS]:
+			_send_document(inst, msg, doc, as_user)
 		# The text has gone, so whatever happens to the voice the person has
 		# their answer. What is spoken is the answer alone: reading their own
 		# words back to them aloud is noise.
@@ -766,13 +777,17 @@ def _agent_builds(agent_id):
 		return False
 
 
-def _compose_reply(msg, agent_id, gate=None):
+def _compose_reply(msg, agent_id, gate=None, attach=None):
 	"""Registry first — instant and free — then the agent for anything else.
 
 	Both now happen in one call upstream: the control plane tries the
 	deterministic registry before it reaches for a model, and says which it
 	used. Unlike the Desk this asks for the free answer on every message, not
 	only the first, because a WhatsApp thread is mostly one-off questions.
+
+	`attach` is a list the caller owns. Whatever documents the answer wants
+	sent with it are added to it, as {doctype, name, print_format}. A caller
+	that passes none is a caller that cannot send a file, and is not offered one.
 	"""
 	text = (msg.body or "").strip()
 
@@ -795,7 +810,10 @@ def _compose_reply(msg, agent_id, gate=None):
 			allow_instant=not builds,
 			deny_drafts=not gates.get("allow_create"),
 			deny_build=not gates.get("allow_build"),
+			can_attach=attach is not None,
 		)
+		if attach is not None:
+			attach.extend(a for a in (out.get("attachments") or []) if isinstance(a, dict))
 		reply = (out.get("reply") or "").strip()
 		if out.get("instant"):
 			# WhatsApp bolds with one asterisk; markdown's two render literally.
@@ -831,6 +849,129 @@ def _send_reply(inst, msg, text):
 	except Exception as e:
 		out.db_set({"status": "Failed", "error": str(e)[:500]})
 	frappe.db.commit()
+
+
+class CannotAttach(Exception):
+	"""Why a document is not being sent, in words for the person who asked."""
+
+
+def _print_as(wanted, as_user):
+	"""One document as a PDF, printed with the permissions of the person asking.
+
+	Returns (file name, bytes). What may be printed is decided here, on this
+	site, by the same rules as the Print button: the person must be allowed to
+	read and to print this document, and a draft or a cancelled one prints only
+	if Print Settings allow it. What the answer upstream asked for is a request,
+	and nothing more than that.
+	"""
+	doctype = str(wanted.get("doctype") or "").strip()
+	name = str(wanted.get("name") or "").strip()
+	prev = frappe.session.user
+	try:
+		frappe.set_user(as_user)  # nosemgrep: frappe-setuser
+		meta = frappe.get_meta(doctype) if doctype and frappe.db.exists("DocType", doctype) else None
+		if not meta or meta.istable or meta.issingle or not name or not frappe.db.exists(doctype, name):
+			raise CannotAttach(_("I could not find {0} {1}.").format(doctype, name))
+		doc = frappe.get_doc(doctype, name)
+		if not (doc.has_permission("read") and doc.has_permission("print")):
+			raise CannotAttach(_("You do not have permission to print {0} {1}.").format(doctype, name))
+		settings = frappe.get_cached_doc("Print Settings")
+		if meta.is_submittable and (
+			(doc.docstatus == 0 and not cint(settings.allow_print_for_draft))
+			or (doc.docstatus == 2 and not cint(settings.allow_print_for_cancelled))
+		):
+			state = _("a draft") if doc.docstatus == 0 else _("cancelled")
+			raise CannotAttach(
+				_("{0} {1} is {2}, and this site does not print those.").format(doctype, name, state)
+			)
+		# A print format the answer named is used only if it is one of this
+		# document type's own; anything else prints in the usual format.
+		print_format = str(wanted.get("print_format") or "").strip()
+		if print_format and not frappe.db.exists(
+			"Print Format", {"name": print_format, "doc_type": doctype, "disabled": 0}
+		):
+			print_format = ""
+		pdf = frappe.get_print(doctype, name, print_format=print_format or None, as_pdf=True, doc=doc)
+	finally:
+		frappe.set_user(prev)  # nosemgrep: frappe-setuser
+	if not pdf:
+		raise CannotAttach(_("{0} {1} printed as an empty page.").format(doctype, name))
+	if len(pdf) > MAX_DOCUMENT_BYTES:
+		raise CannotAttach(_("{0} {1} is too large to send here.").format(doctype, name))
+	return name.replace("/", "-").replace("\\", "-") + ".pdf", pdf
+
+
+def _send_document(inst, msg, wanted, as_user):
+	"""Send one document as a PDF, after the text reply. Returns whether it went.
+
+	The text has already said a document is coming, so a failure here is told to
+	the person in a line of its own instead of being left as a promise.
+	"""
+	import base64
+
+	label = " ".join(str(wanted.get(k) or "") for k in ("doctype", "name")).strip()
+	try:
+		file_name, pdf = _print_as(wanted, as_user)
+	except CannotAttach as e:
+		_send_reply(inst, msg, str(e))
+		return False
+	except Exception as e:
+		frappe.log_error(title="WhatsApp document could not be printed", message=f"{label}: {str(e)[:500]}")
+		_send_reply(inst, msg, _("Sorry, I could not make the PDF of {0}.").format(label))
+		return False
+
+	out = frappe.get_doc(
+		{
+			"doctype": "WhatsApp Message",
+			"instance": inst.name,
+			"contact": msg.contact,
+			"chat": msg.chat,
+			"direction": "Outgoing",
+			"status": "Queued",
+			"to_number": msg.from_number,
+			"message_type": "document",
+			"media_mime": "application/pdf",
+			"file_name": file_name,
+		}
+	).insert(ignore_permissions=True)
+	try:
+		# Kept with the message, privately, so there is a record of exactly what
+		# was sent to whom.
+		f = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": file_name,
+				"attached_to_doctype": "WhatsApp Message",
+				"attached_to_name": out.name,
+				"is_private": 1,
+				"content": pdf,
+				"decode": False,
+			}
+		).insert(ignore_permissions=True)
+		out.db_set("media_url", f.file_url)
+	except Exception as e:
+		frappe.log_error(title="WhatsApp document copy not kept", message=str(e)[:500])
+	try:
+		res = _node(
+			"send",
+			inst.name,
+			{
+				"to": msg.from_number,
+				"type": "document",
+				"doc_b64": base64.b64encode(pdf).decode(),
+				"mime": "application/pdf",
+				"file_name": file_name,
+			},
+		)
+		out.db_set({"status": "Sent", "wa_message_id": (res or {}).get("id")})
+		sent = True
+	except Exception as e:
+		out.db_set({"status": "Failed", "error": str(e)[:500]})
+		sent = False
+	frappe.db.commit()
+	if not sent:
+		_send_reply(inst, msg, _("Sorry, I could not send the PDF of {0}.").format(label))
+	return sent
 
 
 VOICE_NEVER = "Never"

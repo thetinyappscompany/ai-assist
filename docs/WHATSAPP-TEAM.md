@@ -103,6 +103,26 @@ Instance form under **Reply with AI**:
 - If nothing is spoken although this is on, voice replies are not part of your
   plan yet. Ask your AI Assist provider.
 
+## Getting the document itself
+
+Someone on the list can ask for a document and get it as a PDF in the chat:
+"send me invoice ACC-SINV-2026-00012", "share the quotation for Sunrise
+Traders", "I need the PDF of that order".
+
+- The answer comes first as text, and the PDF arrives right after it.
+- It is printed as that person. They get it only if they may read and print
+  that document in the ERP, exactly as with the Print button. Someone in sales
+  who cannot open a purchase invoice cannot be sent one either.
+- A draft or a cancelled document is sent only if **Print Settings** allow
+  printing those.
+- It prints in the document's usual print format, with its letterhead. A
+  particular format can be asked for by name.
+- At most 3 documents come with one answer. Ask again for more.
+- A copy of every PDF sent is kept, privately, on its **WhatsApp Message**
+  record, so there is a record of what went to whom.
+- If a document cannot be sent, the reply says why in a line of its own.
+- Reports and statements are answered in text. Only documents are attached.
+
 ## Taking access away
 
 Any one of these stops a number at the next message:
