@@ -238,7 +238,7 @@ def boot():
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def quick_query(query_id: str, company: str | None = None):
 	"""Run one quick query. What it does is decided upstream; this just asks."""
 	from ai_assist.ai import brain
@@ -346,7 +346,7 @@ def _agent_builds(agent_id):
 	return False
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def desk_chat(
 	message: str,
 	history: str | list | None = None,
@@ -465,7 +465,7 @@ def desk_chat(
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def vision_extract(image: str):
 	"""Read an uploaded bill. The PDF is rendered here; the reading happens upstream."""
 	from ai_assist.ai import vision

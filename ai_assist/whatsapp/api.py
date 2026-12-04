@@ -913,7 +913,8 @@ def _send_voice(inst, msg, text, as_user):
 	return sent
 
 
-@frappe.whitelist(allow_guest=True, methods=["POST"])
+# Open to guests on purpose: _require_node() checks the node's secret or the supplier's signature.
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 def session_event():
 	"""Connection/heartbeat updates from the node (connected, disconnected, QR)."""
 	_require_node()
@@ -936,9 +937,9 @@ def session_event():
 	frappe.db.set_value("WhatsApp Instance", instance, update)
 	frappe.db.commit()
 
-	# Tell any open dashboard at once. Pairing is the case that matters: the QR
-	# is scanned on a phone, so nothing in the browser knows it worked, and
-	# without this the operator sits watching a dead dialog until they refresh.
+	# Tell whoever has this number's form open, and nobody else: the message
+	# carries the phone number. Pairing is the case that matters: the QR is
+	# scanned on a phone, so nothing in the browser knows it worked.
 	# after_commit, or a listener can reload and read the pre-commit row.
 	frappe.publish_realtime(
 		"wa_instance_status",
@@ -947,6 +948,8 @@ def session_event():
 			"status": update.get("status"),
 			"phone_number": update.get("phone_number"),
 		},
+		doctype="WhatsApp Instance",
+		docname=instance,
 		after_commit=True,
 	)
 	return {"ok": True}
