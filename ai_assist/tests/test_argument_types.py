@@ -292,8 +292,13 @@ class TestASwitchIsANumberOrItsDigit(unittest.TestCase):
 	cint, or passes it on, so it has to arrive as it was sent."""
 
 	def test_the_connector_test_reads_both(self):
+		# Who may run it is not what is being asked here, and whoever the test
+		# before this one signed in as should not decide the answer.
 		for sent in (0, 1, "0", "1"):
-			with mock.patch.object(probe, "_walk", return_value={"results": []}) as walked:
+			with (
+				mock.patch.object(probe.frappe, "has_permission", return_value=True),
+				mock.patch.object(probe, "_walk", return_value={"results": []}) as walked,
+			):
 				_post(probe.run, write=sent)
 			walked.assert_called_once_with(sent)
 
