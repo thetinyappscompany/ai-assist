@@ -16,6 +16,9 @@ app_include_js = "assist_widget.bundle.js"
 after_migrate = ["ai_assist.install.after_migrate"]
 after_install = ["ai_assist.install.after_migrate"]
 
+# Whether to offer this person the welcome guide: opened once for each, then never again.
+extend_bootinfo = ["ai_assist.guide.boot"]
+
 # Apps
 # ------------------
 

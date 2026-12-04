@@ -51,6 +51,10 @@ ONLY_READS = {
 	"builder/api.py:inspect",
 	"builder/api.py:pending",
 	"builder/api.py:review",
+	# The welcome guide reading where this site stands, and its linking window
+	# asking whether the scan has gone through.
+	"guide.py:state",
+	"guide.py:whatsapp_linked",
 	# The connector's own door: it takes a bearer token, never a browser session.
 	"mcp/__init__.py:serve",
 	"mcp/admin.py:state",

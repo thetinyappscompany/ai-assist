@@ -20,6 +20,8 @@
 	var SS_KEY = "ai_assist_widget_chats"; // conversations: this browser tab only
 	var NUDGE_KEY = "ai_assist_widget_nudged"; // the day the launcher last said hello
 	var MAX_LOG = 60;
+	var GUIDE_ROUTE = "ai-assist-guide"; // the welcome guide, a Desk page
+	var GUIDE_TAB = "guide"; // a bubble marked with this opens the guide, not a tab
 	var DOCK_PUSH_MIN = 1100; // below this width a docked window covers the page instead of pushing it
 	var HIDE_LAUNCHER_ON = ["point-of-sale"]; // full-screen pages with their own bottom-right buttons
 	// Frappe's own bottom-right tenants; the launcher steps left of them while they show.
@@ -1484,6 +1486,78 @@
 		}, delay);
 	}
 
+	/* ── the welcome guide ──────────────────────────────────────────────── */
+	// Somewhere a person chose to be: a record, a list, a report. They are not
+	// taken away from it; the guide is offered from the launcher instead.
+	function busyElsewhere() {
+		try {
+			var view = String((frappe.get_route() || [])[0] || "").toLowerCase();
+			return (
+				[
+					"form",
+					"list",
+					"report",
+					"query-report",
+					"print",
+					"tree",
+					"point-of-sale",
+				].indexOf(view) !== -1 || view === GUIDE_ROUTE
+			);
+		} catch (e) {
+			return true;
+		}
+	}
+
+	function offerGuide() {
+		try {
+			localStorage.setItem(NUDGE_KEY, new Date().toDateString());
+		} catch (e) {
+			// Could not be remembered. Worst case, one more hello today.
+		}
+		showBubble(
+			GUIDE_TAB,
+			"AI Assist is here",
+			"Ask your ERP here and on WhatsApp. Tap for the tour."
+		);
+		launcher.classList.add("aiassist-nudging");
+		// Offered once. Declining it is an answer too.
+		frappe.call({ method: "ai_assist.guide.seen" });
+	}
+
+	// The guide opens itself once for each person: whoever runs the site is
+	// taken to it right after the app is installed, everyone else is offered it.
+	function welcome() {
+		var g = window.frappe && frappe.boot && frappe.boot.ai_assist_guide;
+		if (!g || g.seen) return false;
+		setTimeout(
+			function () {
+				if (g.seen) return;
+				g.seen = true;
+				if (busyElsewhere()) {
+					if ((frappe.get_route() || [])[0] !== GUIDE_ROUTE) offerGuide();
+				} else if (g.admin) frappe.set_route(GUIDE_ROUTE);
+				else offerGuide();
+			},
+			g.admin ? 900 : 5000
+		);
+		return true;
+	}
+
+	// For pages of this app: open the assistant with a question typed in, not
+	// sent. The person presses Enter, so a click never spends anything.
+	window.aiAssist = {
+		ask: function (text, tab) {
+			var b = panel.querySelector('.aiassist-tabs button[data-tab="' + tab + '"]');
+			if (TABS[tab] && b && !b.hidden) setTab(tab);
+			togglePanel(true);
+			if (text) {
+				ta.value = String(text);
+				autosize();
+			}
+			ta.focus();
+		},
+	};
+
 	/* ── launchers ──────────────────────────────────────────────────────── */
 	function hideLauncherHere() {
 		try {
@@ -1536,6 +1610,10 @@
 		bubble.querySelector(".aiassist-bubble-go").addEventListener("click", function () {
 			var tab = bubble.getAttribute("data-tab");
 			hideBubble();
+			if (tab === GUIDE_TAB) {
+				frappe.set_route(GUIDE_ROUTE);
+				return;
+			}
 			if (TABS[tab]) setTab(tab);
 			togglePanel(true);
 		});
@@ -1621,7 +1699,7 @@
 		}).observe(document.body, { childList: true, subtree: true });
 		window.addEventListener("resize", syncLayout);
 		if (st.open) togglePanel(true);
-		scheduleNudge(30000, 4);
+		if (!welcome()) scheduleNudge(30000, 4);
 	}
 
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
