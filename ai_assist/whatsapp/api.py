@@ -856,13 +856,14 @@ def _send_voice(inst, msg, text, as_user):
 	prev = frappe.session.user
 	try:
 		# Asked as the same person the answer was built for, as the transcript is.
-		frappe.set_user(as_user)
+		# The `finally` below hands the job back to whoever it ran as.
+		frappe.set_user(as_user)  # nosemgrep: frappe-setuser
 		spoken = brain.speak(text) or {}
 	except Exception as e:
 		frappe.log_error(title="WhatsApp voice reply failed", message=str(e)[:500])
 		return False
 	finally:
-		frappe.set_user(prev)
+		frappe.set_user(prev)  # nosemgrep: frappe-setuser
 
 	audio = spoken.get("audio")
 	if not audio:
@@ -989,28 +990,33 @@ def forward_to_client(message_name):
 
 
 # ── admin (gateway operators, normal Frappe auth) ────────────────────────────
-@frappe.whitelist(methods=["POST"])
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: missing-argument-type-hint
 def pair(instance):
 	"""Start pairing: ask the node to connect and return a QR to scan."""
 	frappe.only_for("System Manager")
 	res = _node("connect", instance, {})
 	frappe.db.set_value("WhatsApp Instance", instance, {"status": "Pairing", "pair_code": res.get("qr")})
-	frappe.db.commit()
+	# The node has already started pairing, so what the form shows is saved whatever comes next.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	if res.get("qr"):
 		res["qr_image"] = qr_data_url(res["qr"])
 	return res
 
 
-@frappe.whitelist(methods=["POST"])
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: missing-argument-type-hint
 def logout(instance):
 	frappe.only_for("System Manager")
 	res = _node("logout", instance, {})
 	frappe.db.set_value("WhatsApp Instance", instance, {"status": "Disconnected", "phone_number": None})
-	frappe.db.commit()
+	# The node has already signed the phone out, so the record says so whatever comes next.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	return res
 
 
-@frappe.whitelist(methods=["POST"])
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: missing-argument-type-hint
 def client_credentials(instance):
 	"""Show an instance's credentials to a gateway operator (never to tenants)."""
 	frappe.only_for("System Manager")
@@ -1035,7 +1041,8 @@ def qr_data_url(code):
 	return "data:image/svg+xml;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-@frappe.whitelist(methods=["POST"])
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist(methods=["POST"])  # nosemgrep: missing-argument-type-hint
 def regenerate_credentials(instance):
 	"""Rotate a tenant's key+secret. The old pair stops working immediately, so
 	the client site must be updated at the same time."""
