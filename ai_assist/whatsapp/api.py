@@ -170,10 +170,15 @@ def _call_node(path, payload=None, method="POST"):
 
 # ── client-facing API (tenant ERPNext sites) ─────────────────────────────────
 # Open to guests on purpose: _client_instance() checks the instance's own credentials.
-# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
-# nosemgrep: guest-whitelisted-method, missing-argument-type-hint
+# nosemgrep: guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["POST"])
-def send(to=None, text=None, message_type="text", media_url=None, file_name=None):
+def send(
+	to: str | int | None = None,
+	text: str | None = None,
+	message_type: str | None = "text",
+	media_url: str | None = None,
+	file_name: str | None = None,
+):
 	"""Send a WhatsApp message from the caller's own instance."""
 	instance = _client_instance()
 	if not to:
@@ -990,7 +995,7 @@ def forward_to_client(message_name):
 
 # ── admin (gateway operators, normal Frappe auth) ────────────────────────────
 @frappe.whitelist(methods=["POST"])
-def pair(instance):
+def pair(instance: str):
 	"""Start pairing: ask the node to connect and return a QR to scan."""
 	frappe.only_for("System Manager")
 	res = _node("connect", instance, {})
@@ -1002,7 +1007,7 @@ def pair(instance):
 
 
 @frappe.whitelist(methods=["POST"])
-def logout(instance):
+def logout(instance: str):
 	frappe.only_for("System Manager")
 	res = _node("logout", instance, {})
 	frappe.db.set_value("WhatsApp Instance", instance, {"status": "Disconnected", "phone_number": None})
@@ -1011,7 +1016,7 @@ def logout(instance):
 
 
 @frappe.whitelist(methods=["POST"])
-def client_credentials(instance):
+def client_credentials(instance: str):
 	"""Show an instance's credentials to a gateway operator (never to tenants)."""
 	frappe.only_for("System Manager")
 	doc = frappe.get_doc("WhatsApp Instance", instance)
@@ -1036,7 +1041,7 @@ def qr_data_url(code):
 
 
 @frappe.whitelist(methods=["POST"])
-def regenerate_credentials(instance):
+def regenerate_credentials(instance: str):
 	"""Rotate a tenant's key+secret. The old pair stops working immediately, so
 	the client site must be updated at the same time."""
 	frappe.only_for("System Manager")
