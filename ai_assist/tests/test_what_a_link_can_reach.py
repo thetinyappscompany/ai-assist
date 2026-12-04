@@ -26,6 +26,12 @@ from ai_assist import api
 from ai_assist.builder import api as builder
 from ai_assist.mcp import probe
 
+
+def allowed(method):
+	"""The HTTP verbs Frappe lets `method` be called with. A list or a tuple, by Frappe version."""
+	return list(frappe.allowed_http_methods_for_whitelisted_func[method])
+
+
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Every method a GET may reach, and why that is safe: it reads, or it is not
@@ -94,16 +100,12 @@ class TestWhatALinkCanReach(unittest.TestCase):
 
 	def test_a_link_cannot_stage_apply_undo_or_drop_a_change(self):
 		for method in (builder.propose, builder.apply, builder.revert, builder.discard):
-			self.assertEqual(
-				frappe.allowed_http_methods_for_whitelisted_func[method], ["POST"], method.__name__
-			)
+			self.assertEqual(allowed(method), ["POST"], method.__name__)
 
 	def test_a_link_cannot_ask_the_assistant_anything(self):
 		# A question is acted on with the reader's own rights, and spends their credits.
 		for method in (api.desk_chat, api.quick_query, api.vision_extract):
-			self.assertEqual(
-				frappe.allowed_http_methods_for_whitelisted_func[method], ["POST"], method.__name__
-			)
+			self.assertEqual(allowed(method), ["POST"], method.__name__)
 
 	def test_a_link_cannot_run_the_connector_check_as_somebody(self):
-		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[probe.run], ["POST"])
+		self.assertEqual(allowed(probe.run), ["POST"])
