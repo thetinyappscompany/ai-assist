@@ -150,9 +150,8 @@ class WhatsAppTeamMember(Document):
 			)
 
 
-# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
-@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
-def status_for(phone):
+@frappe.whitelist()
+def status_for(phone: str):
 	"""Whether a number is on the list, for the contact form to say so."""
 	frappe.only_for("System Manager")
 	row = frappe.db.get_value(
