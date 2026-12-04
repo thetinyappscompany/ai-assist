@@ -38,6 +38,19 @@ bench get-app https://github.com/thetinyappscompany/ai-assist --branch version-1
 bench install-app ai_assist
 ```
 
+### After installing
+
+Open the Desk. Whoever administers the site is taken once to **AI Assist → Start Here**, a guide that shows what
+is left to do and does each step from its own button:
+
+1. **Connect this site.** One form, and the trial credits are loaded.
+2. **Link your WhatsApp number.** Scan one code with the phone that holds the business number, as for WhatsApp Web.
+3. **Add your team.** Only the numbers on this list are answered. Each person is answered with their own permissions.
+4. **Ask your first question**, on WhatsApp or from the round button at the bottom right of any Desk page.
+
+Everybody else is offered the same guide once, as a tour of what they can ask and where. It stays in the AI Assist
+menu for later. See [docs/WHATSAPP-TEAM.md](docs/WHATSAPP-TEAM.md) for the team list.
+
 ### Contributing
 
 This app uses `pre-commit` for code formatting and linting. Please [install pre-commit](https://pre-commit.com/#installation) and enable it for this repository:
