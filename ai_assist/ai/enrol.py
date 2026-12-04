@@ -47,9 +47,8 @@ def _configured():
 	return bool(_server_url())
 
 
-# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
-@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
-def status(recheck=0):
+@frappe.whitelist()
+def status(recheck: int | str = 0):
 	"""Everything the setup page draws itself from.
 
 	Deliberately returns no key, no token and no server address. The page tells
@@ -125,9 +124,8 @@ def _access_state():
 	}
 
 
-# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
-@frappe.whitelist(methods=["POST"])  # nosemgrep: missing-argument-type-hint
-def grant_access(base_url=None, api_key=None, api_secret=None):
+@frappe.whitelist(methods=["POST"])
+def grant_access(base_url: str | None = None, api_key: str | None = None, api_secret: str | None = None):
 	"""Let the control plane read and write this site, as this site's users.
 
 	It answers questions about this site's data, so it has to be able to read
@@ -156,9 +154,8 @@ def grant_access(base_url=None, api_key=None, api_secret=None):
 	return out
 
 
-# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
-@frappe.whitelist(methods=["POST"])  # nosemgrep: missing-argument-type-hint
-def connect(email=None, company_name=None):
+@frappe.whitelist(methods=["POST"])
+def connect(email: str | None = None, company_name: str | None = None):
 	"""Ask the licence server for this site's key and store it."""
 	if not frappe.has_permission("AI Assist Settings", "write"):
 		frappe.throw(_("Only an administrator can connect this site."), frappe.PermissionError)
