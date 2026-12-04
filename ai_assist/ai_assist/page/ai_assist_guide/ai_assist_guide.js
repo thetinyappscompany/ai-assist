@@ -57,8 +57,12 @@ const AIG_ICONS = {
 	plug: AIG_ICON(
 		'<path d="M9 3v5M15 3v5"/><path d="M7 8h10v3a5 5 0 0 1-10 0V8z"/><path d="M12 16v5"/>'
 	),
-	shield: AIG_ICON('<path d="M12 3l7 3v5.5c0 4.3-2.9 7.6-7 9.5-4.1-1.9-7-5.2-7-9.5V6l7-3z"/><path d="M9 12l2.2 2.2L15 10.4"/>'),
-	lock: AIG_ICON('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+	shield: AIG_ICON(
+		'<path d="M12 3l7 3v5.5c0 4.3-2.9 7.6-7 9.5-4.1-1.9-7-5.2-7-9.5V6l7-3z"/><path d="M9 12l2.2 2.2L15 10.4"/>'
+	),
+	lock: AIG_ICON(
+		'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
+	),
 	users: AIG_ICON(
 		'<circle cx="9" cy="8.5" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5.6a3.2 3.2 0 0 1 0 5.8"/><path d="M17.5 14.5A6 6 0 0 1 21 20"/>'
 	),
@@ -71,8 +75,7 @@ const AIG_ICONS = {
 		'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>'
 	),
 	play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor"/></svg>',
-	ticks:
-		'<svg viewBox="0 0 18 12" width="15" height="10" aria-hidden="true"><path d="M1 6.5l3 3L10.5 2M7 9.2l.4.3L14 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+	ticks: '<svg viewBox="0 0 18 12" width="15" height="10" aria-hidden="true"><path d="M1 6.5l3 3L10.5 2M7 9.2l.4.3L14 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
 // ── the phone's example conversations ────────────────────────────────────
@@ -108,7 +111,9 @@ const AIG_SCENES = [
 			{ me: 1, voice: "0:03" },
 			{
 				html:
-					`<span class="aig-heard">${__("You said")}: “sabse bada order kiska tha?”</span>` +
+					`<span class="aig-heard">${__(
+						"You said"
+					)}: “sabse bada order kiska tha?”</span>` +
 					`${__("Sabse bada order")} <b>Mehta & Sons</b> ${__("ka tha: ₹38,900.")}`,
 			},
 		],
@@ -120,7 +125,9 @@ const AIG_SCENES = [
 		steps: [
 			{ me: 1, text: __("Send me the invoice for Sunrise Traders") },
 			{
-				html: `${__("Here is")} <b>ACC-SINV-2026-00012</b> ${__("for Sunrise Traders, ₹86,400.")}`,
+				html: `${__("Here is")} <b>ACC-SINV-2026-00012</b> ${__(
+					"for Sunrise Traders, ₹86,400."
+				)}`,
 			},
 			{ file: "ACC-SINV-2026-00012.pdf", meta: __("1 page · PDF · 84 kB") },
 			{ me: 1, text: __("Thanks 👍") },
@@ -134,7 +141,9 @@ const AIG_SCENES = [
 			{ me: 1, text: __("Make a quotation for Sunrise: 20 widgets at 450") },
 			{
 				html:
-					`${__("I will create a")} <b>${__("Quotation")}</b> ${__("for Sunrise Traders:")}` +
+					`${__("I will create a")} <b>${__("Quotation")}</b> ${__(
+						"for Sunrise Traders:"
+					)}` +
 					`<div class="aig-rows"><span>20 × Widget</span><span>₹450</span><span>${__(
 						"Total"
 					)}</span><span>₹9,000</span></div>` +
@@ -142,7 +151,9 @@ const AIG_SCENES = [
 			},
 			{ me: 1, text: __("yes") },
 			{
-				html: `${__("Done. Draft")} <b>SAL-QTN-2026-00031</b> ${__("is ready for you to check and submit.")}`,
+				html: `${__("Done. Draft")} <b>SAL-QTN-2026-00031</b> ${__(
+					"is ready for you to check and submit."
+				)}`,
 			},
 		],
 	},
@@ -161,7 +172,11 @@ class AIAssistGuide {
 
 	async load() {
 		if (!this.state) {
-			this.$body.html(`<div class="aig"><div class="aig-loading">${__("Getting things ready")}…</div></div>`);
+			this.$body.html(
+				`<div class="aig"><div class="aig-loading">${__(
+					"Getting things ready"
+				)}…</div></div>`
+			);
 		}
 		try {
 			const { message } = await frappe.call({ method: "ai_assist.guide.state" });
@@ -296,7 +311,9 @@ class AIAssistGuide {
 						  ])
 					: svc.connected
 					? __("Connected, but it cannot answer yet. Setup & Status says why.")
-					: __("One form, under a minute. Your free trial credits are loaded as soon as it connects."),
+					: __(
+							"One form, under a minute. Your free trial credits are loaded as soon as it connects."
+					  ),
 				state: ready ? "done" : svc.connected ? "warn" : "todo",
 				act: "open-setup",
 				cta: svc.connected ? __("Open Setup & Status") : __("Connect now"),
@@ -310,7 +327,9 @@ class AIAssistGuide {
 						: __("{0} is linked, but the assistant is switched off for it.", [
 								wa.number || __("Your number"),
 						  ])
-					: __("Scan one code with the phone that holds your business number, as you would for WhatsApp Web."),
+					: __(
+							"Scan one code with the phone that holds your business number, as you would for WhatsApp Web."
+					  ),
 				state: wa.linked ? (wa.replies ? "done" : "warn") : "todo",
 				act: wa.linked ? "turn-on" : "link-wa",
 				cta: wa.linked ? __("Switch it on") : __("Link WhatsApp"),
@@ -324,7 +343,9 @@ class AIAssistGuide {
 						? wa.team === 1
 							? __("1 person can ask on WhatsApp. Add everyone who should.")
 							: __("{0} people can ask on WhatsApp.", [wa.team])
-						: __("The assistant answers only the numbers on your list, each as their own ERP user. Start with your own."),
+						: __(
+								"The assistant answers only the numbers on your list, each as their own ERP user. Start with your own."
+						  ),
 				state: wa.team > 0 ? "done" : "todo",
 				act: "add-member",
 				cta: wa.team > 0 ? __("Add another") : __("Add a person"),
@@ -336,7 +357,9 @@ class AIAssistGuide {
 				title: __("AI Assist is switched on"),
 				text: ready
 					? __("It is connected and ready for your questions.")
-					: __("Your administrator is still setting it up. You will be able to ask as soon as that is done."),
+					: __(
+							"Your administrator is still setting it up. You will be able to ask as soon as that is done."
+					  ),
 				state: ready ? "done" : "wait",
 			});
 			steps.push({
@@ -346,7 +369,9 @@ class AIAssistGuide {
 					? wa.number
 						? __("You can message {0} from your phone.", [wa.number])
 						: __("You are on the list. The company number is being linked.")
-					: __("Ask your administrator to add your WhatsApp number. Until then you can ask from any Desk page."),
+					: __(
+							"Ask your administrator to add your WhatsApp number. Until then you can ask from any Desk page."
+					  ),
 				state: wa.on_team ? "done" : "wait",
 			});
 		}
@@ -363,7 +388,9 @@ class AIAssistGuide {
 			act: wa.link ? "ask-wa" : "ask-desk",
 			cta: wa.link ? __("Ask on WhatsApp") : __("Ask here"),
 			q: __("Today's activity"),
-			more: wa.link ? { act: "ask-desk", label: __("Ask here instead"), q: __("Today's activity") } : null,
+			more: wa.link
+				? { act: "ask-desk", label: __("Ask here instead"), q: __("Today's activity") }
+				: null,
 			needs: ready ? "" : s.admin ? __("Connect this site first") : __("Waiting for setup"),
 		});
 
@@ -389,14 +416,20 @@ class AIAssistGuide {
 						<h2>${all ? __("You are all set") : __("Get going")}</h2>
 						<p>${
 							all
-								? __("Everything is in place. Your team can ask from WhatsApp and from the Desk.")
+								? __(
+										"Everything is in place. Your team can ask from WhatsApp and from the Desk."
+								  )
 								: this.state.admin
-								? __("A few steps from installed to answering your team on WhatsApp.")
+								? __(
+										"A few steps from installed to answering your team on WhatsApp."
+								  )
 								: __("Where things stand for you.")
 						}</p>
 					</div>
 					<div class="aig-progress" role="img" aria-label="${__("{0} of {1} done", [done, total])}">
-						<div class="aig-progress-bar"><span style="width:${Math.round((done / total) * 100)}%"></span></div>
+						<div class="aig-progress-bar"><span style="width:${Math.round(
+							(done / total) * 100
+						)}%"></span></div>
 						<small>${__("{0} of {1} done", [done, total])}</small>
 					</div>
 				</div>
@@ -409,18 +442,26 @@ class AIAssistGuide {
 							<span class="aig-step-mark">${st.state === "done" ? AIG_ICONS.check : i + 1}</span>
 							<div class="aig-step-body">
 								<div class="aig-step-title">${this.esc(st.title)}${
-								chip[st.state] ? `<span class="aig-chip ${st.state}">${chip[st.state]}</span>` : ""
-							}${st.next ? `<span class="aig-chip next">${__("Next")}</span>` : ""}</div>
+								chip[st.state]
+									? `<span class="aig-chip ${st.state}">${chip[st.state]}</span>`
+									: ""
+							}${
+								st.next ? `<span class="aig-chip next">${__("Next")}</span>` : ""
+							}</div>
 								<div class="aig-step-text">${this.esc(st.text)}</div>
 							</div>
 							<div class="aig-step-act">
 								${
 									locked
-										? `<span class="aig-locked">${AIG_ICONS.lock}${this.esc(st.needs)}</span>`
+										? `<span class="aig-locked">${AIG_ICONS.lock}${this.esc(
+												st.needs
+										  )}</span>`
 										: st.act && (st.state !== "done" || st.id === "team")
-										? `<button class="aig-btn ${st.next ? "aig-btn-primary" : ""}" data-act="${
-												st.act
-										  }" ${st.q ? `data-q="${this.esc(st.q)}"` : ""}>${this.esc(st.cta)}</button>`
+										? `<button class="aig-btn ${
+												st.next ? "aig-btn-primary" : ""
+										  }" data-act="${st.act}" ${
+												st.q ? `data-q="${this.esc(st.q)}"` : ""
+										  }>${this.esc(st.cta)}</button>`
 										: ""
 								}
 								${
@@ -448,7 +489,9 @@ class AIAssistGuide {
 				hue: "violet",
 				where: both,
 				title: __("Ask in your own words"),
-				text: __("Sales, stock, money owed, who bought what. You get the answer and the documents behind it."),
+				text: __(
+					"Sales, stock, money owed, who bought what. You get the answer and the documents behind it."
+				),
 				q: __("Outstanding receivables"),
 			},
 			{
@@ -456,7 +499,9 @@ class AIAssistGuide {
 				hue: "amber",
 				where: both,
 				title: __("Instant answers"),
-				text: __("The everyday questions come back in under a second: today's activity, low stock, what is overdue."),
+				text: __(
+					"The everyday questions come back in under a second: today's activity, low stock, what is overdue."
+				),
 				q: __("Today's activity"),
 			},
 			{
@@ -464,7 +509,9 @@ class AIAssistGuide {
 				hue: "green",
 				where: both,
 				title: __("Speak, don't type"),
-				text: __("Send a voice note in English, Hindi, Gujarati, Marathi, Tamil and more. Mix them if you like."),
+				text: __(
+					"Send a voice note in English, Hindi, Gujarati, Marathi, Tamil and more. Mix them if you like."
+				),
 				q: "",
 				hint: __("On WhatsApp: hold the mic and ask."),
 			},
@@ -473,7 +520,9 @@ class AIAssistGuide {
 				hue: "rose",
 				where: __("WhatsApp"),
 				title: __("Get the document itself"),
-				text: __("“Send me invoice 123.” The PDF arrives in the chat, in your usual print format, if you may print it."),
+				text: __(
+					"“Send me invoice 123.” The PDF arrives in the chat, in your usual print format, if you may print it."
+				),
 				q: "",
 				hint: __("On WhatsApp: “Send me the invoice for …”"),
 			},
@@ -482,7 +531,9 @@ class AIAssistGuide {
 				hue: "mint",
 				where: both,
 				title: __("Have a draft made"),
-				text: __("Quotations, invoices, orders, payments. It prepares the draft; a person checks and submits it."),
+				text: __(
+					"Quotations, invoices, orders, payments. It prepares the draft; a person checks and submits it."
+				),
 				q: __("Create a sales invoice"),
 				tab: "cowork",
 			},
@@ -491,7 +542,9 @@ class AIAssistGuide {
 				hue: "sky",
 				where: __("Desk"),
 				title: __("Read a bill or receipt"),
-				text: __("Upload a photo or PDF of a supplier bill and get it filled in as a draft, ready to check."),
+				text: __(
+					"Upload a photo or PDF of a supplier bill and get it filled in as a draft, ready to check."
+				),
 				q: "",
 				tab: "cowork",
 				hint: __("In CoWork: press the paperclip."),
@@ -504,7 +557,9 @@ class AIAssistGuide {
 				hue: "violet",
 				where: __("Administrators"),
 				title: __("Change the ERP by asking"),
-				text: __("A field, a workflow, a report. Builder stages the change for you to review, apply and take back."),
+				text: __(
+					"A field, a workflow, a report. Builder stages the change for you to review, apply and take back."
+				),
 				q: __("Add a field to Sales Invoice"),
 				tab: "builder",
 			});
@@ -514,7 +569,9 @@ class AIAssistGuide {
 				hue: "sky",
 				where: __("Administrators"),
 				title: __("Use your ERP from Claude or ChatGPT"),
-				text: __("Connect this site to the assistant you already use. It runs on your site and uses no credits."),
+				text: __(
+					"Connect this site to the assistant you already use. It runs on your site and uses no credits."
+				),
 				act: "open-setup",
 				cta: __("Open the connector"),
 			});
@@ -524,7 +581,9 @@ class AIAssistGuide {
 				<div class="aig-head">
 					<div>
 						<h2>${__("What you can do")}</h2>
-						<p>${__("One assistant that knows your ERP. Press “Try it” and the question is typed in for you.")}</p>
+						<p>${__(
+							"One assistant that knows your ERP. Press “Try it” and the question is typed in for you."
+						)}</p>
 					</div>
 				</div>
 				<div class="aig-grid">
@@ -541,11 +600,15 @@ class AIAssistGuide {
 							<div class="aig-tile-foot">
 								${
 									c.act
-										? `<button class="aig-try" data-act="${c.act}">${this.esc(c.cta)}${AIG_ICONS.arrow}</button>`
+										? `<button class="aig-try" data-act="${c.act}">${this.esc(
+												c.cta
+										  )}${AIG_ICONS.arrow}</button>`
 										: c.q
-										? `<button class="aig-try" data-act="ask-desk" data-tab="${c.tab || "chat"}" data-q="${this.esc(
-												c.q
-										  )}">${__("Try it")}: “${this.esc(c.q)}”${AIG_ICONS.arrow}</button>`
+										? `<button class="aig-try" data-act="ask-desk" data-tab="${
+												c.tab || "chat"
+										  }" data-q="${this.esc(c.q)}">${__(
+												"Try it"
+										  )}: “${this.esc(c.q)}”${AIG_ICONS.arrow}</button>`
 										: `<span class="aig-hint">${this.esc(c.hint || "")}</span>`
 								}
 							</div>
@@ -564,13 +627,19 @@ class AIAssistGuide {
 				<div class="aig-number">${this.esc(wa.number)}</div>
 				<button class="aig-btn aig-btn-wa" data-act="ask-wa">${__("Say hello")}</button>`
 			: this.state.admin
-			? `<p>${__("Your team asks from the app they already have open all day. Link your number to switch it on.")}</p>
+			? `<p>${__(
+					"Your team asks from the app they already have open all day. Link your number to switch it on."
+			  )}</p>
 				<button class="aig-btn aig-btn-wa" data-act="${wa.linked ? "add-member" : "link-wa"}">${
 					wa.linked ? __("Add a person") : __("Link WhatsApp")
 			  }</button>`
 			: wa.on_team
-			? `<p>${__("Your number is on the list. As soon as the company number is linked, you can ask from the app you already have open all day.")}</p>`
-			: `<p>${__("Once your administrator adds your number, you can ask from the app you already have open all day.")}</p>`;
+			? `<p>${__(
+					"Your number is on the list. As soon as the company number is linked, you can ask from the app you already have open all day."
+			  )}</p>`
+			: `<p>${__(
+					"Once your administrator adds your number, you can ask from the app you already have open all day."
+			  )}</p>`;
 		return `
 			<section class="aig-section">
 				<div class="aig-head"><div>
@@ -586,13 +655,17 @@ class AIAssistGuide {
 					<div class="aig-place">
 						<span class="aig-place-icon">${AIG_ICONS.desk}</span>
 						<h3>${__("On every Desk page")}</h3>
-						<p>${__("The round button at the bottom right of any page. It can open the right list or report for you.")}</p>
+						<p>${__(
+							"The round button at the bottom right of any page. It can open the right list or report for you."
+						)}</p>
 						<button class="aig-btn" data-act="ask-desk" data-q="">${__("Open it")}<kbd>Alt + A</kbd></button>
 					</div>
 					<div class="aig-place">
 						<span class="aig-place-icon">${AIG_ICONS.expand}</span>
 						<h3>${__("As a full page")}</h3>
-						<p>${__("Room for longer work, with the ready-made questions for each department down the side.")}</p>
+						<p>${__(
+							"Room for longer work, with the ready-made questions for each department down the side."
+						)}</p>
 						<a class="aig-btn" href="/assist" target="_blank" rel="noopener">${__("Open the full page")}</a>
 					</div>
 				</div>
@@ -602,10 +675,26 @@ class AIAssistGuide {
 
 	safe_html() {
 		const items = [
-			["shield", __("Your permissions, always"), __("A question is answered with the permissions of whoever asked it, never more.")],
-			["pencil", __("Drafts, not submissions"), __("Invoices, payments and orders are made as drafts. A person submits them.")],
-			["users", __("Only your team on WhatsApp"), __("A number that is not on your list gets no answers, however it asks.")],
-			["chat", __("It asks before it creates"), __("On WhatsApp it reads back what it is about to create and waits for your yes.")],
+			[
+				"shield",
+				__("Your permissions, always"),
+				__("A question is answered with the permissions of whoever asked it, never more."),
+			],
+			[
+				"pencil",
+				__("Drafts, not submissions"),
+				__("Invoices, payments and orders are made as drafts. A person submits them."),
+			],
+			[
+				"users",
+				__("Only your team on WhatsApp"),
+				__("A number that is not on your list gets no answers, however it asks."),
+			],
+			[
+				"chat",
+				__("It asks before it creates"),
+				__("On WhatsApp it reads back what it is about to create and waits for your yes."),
+			],
 		];
 		return `
 			<section class="aig-section">
@@ -616,9 +705,11 @@ class AIAssistGuide {
 					${items
 						.map(
 							(it) =>
-								`<div class="aig-safe-item"><span>${AIG_ICONS[it[0]]}</span><div><b>${this.esc(
-									it[1]
-								)}</b><p>${this.esc(it[2])}</p></div></div>`
+								`<div class="aig-safe-item"><span>${
+									AIG_ICONS[it[0]]
+								}</span><div><b>${this.esc(it[1])}</b><p>${this.esc(
+									it[2]
+								)}</p></div></div>`
 						)
 						.join("")}
 				</div>
@@ -661,7 +752,8 @@ class AIAssistGuide {
 		if (name === "open-team") return frappe.set_route("List", "WhatsApp Team Member");
 		if (name === "scroll-tour") {
 			const el = document.getElementById("aig-tour");
-			if (el) el.scrollIntoView({ behavior: this.reduced ? "auto" : "smooth", block: "start" });
+			if (el)
+				el.scrollIntoView({ behavior: this.reduced ? "auto" : "smooth", block: "start" });
 			return;
 		}
 		if (name === "ask-desk") return this.ask_here(q, tab);
@@ -680,14 +772,27 @@ class AIAssistGuide {
 
 	hello_dialog() {
 		const wa = this.state.whatsapp || {};
-		const d = new frappe.ui.Dialog({ title: __("Ask on WhatsApp"), fields: [{ fieldtype: "HTML", fieldname: "body" }] });
+		const d = new frappe.ui.Dialog({
+			title: __("Ask on WhatsApp"),
+			fields: [{ fieldtype: "HTML", fieldname: "body" }],
+		});
 		d.fields_dict.body.$wrapper.html(`
 			<div class="aig-dialog">
-				${wa.qr ? `<img class="aig-qr" src="${wa.qr}" width="200" height="200" alt="${__("Code that opens the chat")}">` : ""}
+				${
+					wa.qr
+						? `<img class="aig-qr" src="${wa.qr}" width="200" height="200" alt="${__(
+								"Code that opens the chat"
+						  )}">`
+						: ""
+				}
 				<div class="aig-number">${this.esc(wa.number)}</div>
 				<p>${__("Scan with your phone's camera to open the chat, or save the number as a contact.")}</p>
-				<a class="aig-btn aig-btn-wa" href="${this.esc(wa.link)}" target="_blank" rel="noopener">${__("Open WhatsApp on this computer")}</a>
-				<p class="aig-small">${__("Then ask anything. Try “Today's activity”, or hold the mic and say it.")}</p>
+				<a class="aig-btn aig-btn-wa" href="${this.esc(wa.link)}" target="_blank" rel="noopener">${__(
+			"Open WhatsApp on this computer"
+		)}</a>
+				<p class="aig-small">${__(
+					"Then ask anything. Try “Today's activity”, or hold the mic and say it."
+				)}</p>
 			</div>`);
 		d.show();
 	}
@@ -696,7 +801,14 @@ class AIAssistGuide {
 		$b.prop("disabled", true);
 		let res;
 		try {
-			res = (await frappe.call({ method: "ai_assist.guide.link_whatsapp", freeze: true, freeze_message: __("Starting") + "…" })).message || {};
+			res =
+				(
+					await frappe.call({
+						method: "ai_assist.guide.link_whatsapp",
+						freeze: true,
+						freeze_message: __("Starting") + "…",
+					})
+				).message || {};
 		} catch (e) {
 			$b.prop("disabled", false);
 			return;
@@ -719,7 +831,9 @@ class AIAssistGuide {
 		});
 		d.fields_dict.body.$wrapper.html(`
 			<div class="aig-dialog">
-				<img class="aig-qr" src="${res.qr_image}" width="232" height="232" alt="${__("Code to scan with WhatsApp")}">
+				<img class="aig-qr" src="${res.qr_image}" width="232" height="232" alt="${__(
+			"Code to scan with WhatsApp"
+		)}">
 				<ol class="aig-howto">
 					<li>${__("Open WhatsApp on the phone with your business number.")}</li>
 					<li>${__("Go to Settings → Linked Devices → Link a Device.")}</li>
@@ -730,7 +844,13 @@ class AIAssistGuide {
 		d.show();
 		const poll = setInterval(async () => {
 			try {
-				const r = (await frappe.call({ method: "ai_assist.guide.whatsapp_linked", args: { instance: res.instance } })).message || {};
+				const r =
+					(
+						await frappe.call({
+							method: "ai_assist.guide.whatsapp_linked",
+							args: { instance: res.instance },
+						})
+					).message || {};
 				if (r.connected) {
 					clearInterval(poll);
 					d.hide();
@@ -751,8 +871,14 @@ class AIAssistGuide {
 		if (!inst) return;
 		$b.prop("disabled", true);
 		try {
-			await frappe.call({ method: "ai_assist.guide.answer_with_ai", args: { instance: inst } });
-			frappe.show_alert({ message: __("The assistant now answers this number"), indicator: "green" });
+			await frappe.call({
+				method: "ai_assist.guide.answer_with_ai",
+				args: { instance: inst },
+			});
+			frappe.show_alert({
+				message: __("The assistant now answers this number"),
+				indicator: "green",
+			});
 		} finally {
 			this.load();
 		}
@@ -762,7 +888,13 @@ class AIAssistGuide {
 		const d = new frappe.ui.Dialog({
 			title: __("Add a person to the WhatsApp list"),
 			fields: [
-				{ fieldtype: "Data", fieldname: "member_name", label: __("Name"), reqd: 1, default: frappe.session.user_fullname },
+				{
+					fieldtype: "Data",
+					fieldname: "member_name",
+					label: __("Name"),
+					reqd: 1,
+					default: frappe.session.user_fullname,
+				},
 				{
 					fieldtype: "Data",
 					fieldname: "phone",
@@ -784,7 +916,9 @@ class AIAssistGuide {
 					fieldname: "allow_create",
 					label: __("Can give tasks"),
 					default: 1,
-					description: __("On: drafts are made for them when they ask. Off: questions only."),
+					description: __(
+						"On: drafts are made for them when they ask. Off: questions only."
+					),
 				},
 			],
 			primary_action_label: __("Add"),
@@ -793,10 +927,15 @@ class AIAssistGuide {
 				try {
 					await frappe.call({
 						method: "frappe.client.insert",
-						args: { doc: Object.assign({ doctype: "WhatsApp Team Member", enabled: 1 }, v) },
+						args: {
+							doc: Object.assign({ doctype: "WhatsApp Team Member", enabled: 1 }, v),
+						},
 					});
 					d.hide();
-					frappe.show_alert({ message: __("{0} can now ask on WhatsApp", [this.esc(v.member_name)]), indicator: "green" });
+					frappe.show_alert({
+						message: __("{0} can now ask on WhatsApp", [this.esc(v.member_name)]),
+						indicator: "green",
+					});
 					this.load();
 				} catch (e) {
 					d.enable_primary_action();
@@ -820,7 +959,9 @@ class AIAssistGuide {
 		const now = "10:42";
 		const meta = `<span class="aig-meta">${now}${st.me ? AIG_ICONS.ticks : ""}</span>`;
 		if (st.voice) {
-			const bars = [5, 9, 14, 8, 12, 17, 10, 6, 13, 16, 9, 5, 11, 15, 8, 12, 6, 10, 14, 7, 4, 9, 6]
+			const bars = [
+				5, 9, 14, 8, 12, 17, 10, 6, 13, 16, 9, 5, 11, 15, 8, 12, 6, 10, 14, 7, 4, 9, 6,
+			]
 				.map((h) => `<i style="height:${h}px"></i>`)
 				.join("");
 			return `<div class="aig-b me aig-voice"><span class="aig-play">${AIG_ICONS.play}</span><span class="aig-wave">${bars}</span><span class="aig-len">${st.voice}</span>${meta}</div>`;
@@ -831,7 +972,9 @@ class AIAssistGuide {
 			)}</b><small>${this.esc(st.meta)}</small></span>${meta}</div>`;
 		}
 		const inner = st.html || this.esc(st.text);
-		return `<div class="aig-b ${st.me ? "me" : "bot"}"><span class="aig-b-text">${inner}</span>${meta}</div>`;
+		return `<div class="aig-b ${
+			st.me ? "me" : "bot"
+		}"><span class="aig-b-text">${inner}</span>${meta}</div>`;
 	}
 
 	demo_show(index, restart) {
@@ -840,7 +983,9 @@ class AIAssistGuide {
 		if (!$thread.length) return;
 		this.scene = index % AIG_SCENES.length;
 		const scene = AIG_SCENES[this.scene];
-		this.$body.find(".aig-scene").each((i, el) => el.setAttribute("aria-selected", i === this.scene));
+		this.$body
+			.find(".aig-scene")
+			.each((i, el) => el.setAttribute("aria-selected", i === this.scene));
 		this.$body.find(".aig-caption-text").text(scene.caption);
 		$thread.empty();
 
@@ -854,7 +999,9 @@ class AIAssistGuide {
 		scene.steps.forEach((st) => {
 			if (!st.me) {
 				this.later(() => {
-					$thread.append(`<div class="aig-b bot aig-typing"><i></i><i></i><i></i></div>`);
+					$thread.append(
+						`<div class="aig-b bot aig-typing"><i></i><i></i><i></i></div>`
+					);
 				}, at);
 				at += 950;
 			}

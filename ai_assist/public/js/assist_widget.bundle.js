@@ -1493,9 +1493,15 @@
 		try {
 			var view = String((frappe.get_route() || [])[0] || "").toLowerCase();
 			return (
-				["form", "list", "report", "query-report", "print", "tree", "point-of-sale"].indexOf(
-					view
-				) !== -1 || view === GUIDE_ROUTE
+				[
+					"form",
+					"list",
+					"report",
+					"query-report",
+					"print",
+					"tree",
+					"point-of-sale",
+				].indexOf(view) !== -1 || view === GUIDE_ROUTE
 			);
 		} catch (e) {
 			return true;
