@@ -1,10 +1,9 @@
 # ai_assist/ai/federation.py
 # Talks to the TTAC Admin control plane.
 #
-# Two jobs, both best-effort and both safe to run twice: push what our calls
-# cost, and pull back which model we should be answering with. Neither may ever
-# break answering a user's question, so every failure here is logged and
-# swallowed.
+# Two jobs, both best-effort and both safe to run twice: push this site's call
+# log, and pull back how long that log should be kept. Neither may ever break
+# answering a user's question, so every failure here is logged and swallowed.
 
 import json
 
@@ -15,10 +14,28 @@ TIMEOUT = 20
 BATCH = 200
 
 PUSH_FIELDS = [
-	"name", "occurred_on", "user", "channel", "kind", "provider", "model",
-	"fallback_used", "status", "input_tokens", "output_tokens", "total_tokens",
-	"duration_ms", "cost", "currency", "rated", "agent", "tool_calls",
-	"correlation_id", "error", "prompt", "response",
+	"name",
+	"occurred_on",
+	"user",
+	"channel",
+	"kind",
+	"provider",
+	"model",
+	"fallback_used",
+	"status",
+	"input_tokens",
+	"output_tokens",
+	"total_tokens",
+	"duration_ms",
+	"cost",
+	"currency",
+	"rated",
+	"agent",
+	"tool_calls",
+	"correlation_id",
+	"error",
+	"prompt",
+	"response",
 ]
 
 
@@ -67,14 +84,17 @@ def push_pending(limit=BATCH):
 			if r.get("occurred_on"):
 				r["occurred_on"] = str(r["occurred_on"])
 
-		res = _post("ai_assist_control.api.ingest", {
-			"__url": c["url"],
-			"body": {"site": c["site"], "token": c["token"], "rows": rows},
-		})
+		res = _post(
+			"ai_assist_control.api.ingest",
+			{
+				"__url": c["url"],
+				"body": {"site": c["site"], "token": c["token"], "rows": rows},
+			},
+		)
 		if not res.get("ok"):
 			frappe.log_error(
 				title="AI federation: ingest refused",
-				message=str(res)[:2000],   # the token is never in the response
+				message=str(res)[:2000],  # the token is never in the response
 			)
 			return 0
 
@@ -90,7 +110,13 @@ def push_pending(limit=BATCH):
 
 
 def pull_config():
-	"""Adopt the provider and model the control plane has chosen."""
+	"""Adopt the logging settings the control plane has chosen.
+
+	That is all there is to adopt. Which model answers is decided, and stays,
+	upstream: this site makes no model call, so it is sent no provider, no model
+	and no key, and anything of that kind in the reply is ignored rather than
+	stored. A site's own disk is its administrator's to read.
+	"""
 	c = _conf()
 	if not c:
 		return None
@@ -109,48 +135,6 @@ def pull_config():
 
 		s = frappe.get_doc("AI Assist Settings")
 		changed = []
-
-		# When the licence server answers on our behalf there is no provider,
-		# model or key for this site to adopt, and writing one would put back
-		# exactly what relaying exists to keep off this machine.
-		slots = () if cint(cfg.get("relay")) else (
-			("primary", "provider", "model", "api_key"),
-			("fallback", "fallback_provider", "fallback_model", "fallback_api_key"),
-		)
-
-		for slot, prov_field, model_field, key_field in slots:
-			block = cfg.get(slot)
-			if not block:
-				continue
-			provider, model = block.get("provider"), block.get("model")
-			sent_key = block.get("api_key")
-
-			# Switching provider without a key for it would take this site off
-			# the air. Only move when a key arrives with the instruction, or we
-			# already hold one for that provider.
-			have_key = bool(sent_key) or bool(
-				s.get_password(key_field, raise_exception=False) if s.get(prov_field) == provider else None
-			)
-			if provider and provider != s.get(prov_field) and not have_key:
-				# Error Log is readable by this site's own System Manager, so the
-				# vendor is deliberately left out of the message. The control
-				# plane knows which provider it asked for.
-				frappe.log_error(
-					title="AI federation: provider change ignored",
-					message=f"a provider change was requested for the {slot} slot "
-					        f"but this site holds no key for it",
-				)
-				continue
-
-			if provider and s.get(prov_field) != provider:
-				s.set(prov_field, provider)
-				changed.append(prov_field)
-			if model and s.get(model_field) != model:
-				s.set(model_field, model)
-				changed.append(model_field)
-			if sent_key:
-				s.set(key_field, sent_key)
-
 		for f in ("log_calls", "log_content", "content_retention_days"):
 			if cfg.get(f) is not None and cint(s.get(f)) != cint(cfg.get(f)):
 				s.set(f, cint(cfg.get(f)))

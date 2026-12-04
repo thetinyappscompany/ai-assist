@@ -31,5 +31,4 @@ def purge_old_content(days=None):
 		(cutoff,),
 	)
 	frappe.db.commit()
-	return getattr(rows, "rowcount", 0) or frappe.db.sql(
-		"select row_count()")[0][0]
+	return getattr(rows, "rowcount", 0) or frappe.db.sql("select row_count()")[0][0]

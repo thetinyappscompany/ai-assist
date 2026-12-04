@@ -29,7 +29,13 @@ def get_columns(filters):
 	group = filters.get("group_by") or "User"
 	operator = _is_operator()
 	first = {
-		"User": {"fieldname": "grp", "label": _("User"), "fieldtype": "Link", "options": "User", "width": 220},
+		"User": {
+			"fieldname": "grp",
+			"label": _("User"),
+			"fieldtype": "Link",
+			"options": "User",
+			"width": 220,
+		},
 		"Model": {"fieldname": "grp", "label": _("Model"), "fieldtype": "Data", "width": 220},
 		"Channel": {"fieldname": "grp", "label": _("Channel"), "fieldtype": "Data", "width": 140},
 		"Day": {"fieldname": "grp", "label": _("Day"), "fieldtype": "Date", "width": 120},
@@ -40,7 +46,13 @@ def get_columns(filters):
 		{"fieldname": "turns", "label": _("Questions"), "fieldtype": "Int", "width": 100},
 		{"fieldname": "calls", "label": _("Calls"), "fieldtype": "Int", "width": 90},
 		{"fieldname": "failed", "label": _("Failed"), "fieldtype": "Int", "width": 90},
-		{"fieldname": "credits", "label": _("Credits Used"), "fieldtype": "Float", "precision": 2, "width": 120},
+		{
+			"fieldname": "credits",
+			"label": _("Credits Used"),
+			"fieldtype": "Float",
+			"precision": 2,
+			"width": 120,
+		},
 		{"fieldname": "avg_ms", "label": _("Avg Call (ms)"), "fieldtype": "Int", "width": 120},
 	]
 	if operator:
@@ -49,7 +61,13 @@ def get_columns(filters):
 			{"fieldname": "input_tokens", "label": _("Input Tokens"), "fieldtype": "Int", "width": 120},
 			{"fieldname": "output_tokens", "label": _("Output Tokens"), "fieldtype": "Int", "width": 130},
 			{"fieldname": "cost", "label": _("Cost"), "fieldtype": "Float", "precision": 6, "width": 110},
-			{"fieldname": "cost_per_turn", "label": _("Cost / Question"), "fieldtype": "Float", "precision": 6, "width": 130},
+			{
+				"fieldname": "cost_per_turn",
+				"label": _("Cost / Question"),
+				"fieldtype": "Float",
+				"precision": 6,
+				"width": 130,
+			},
 		]
 		cols.append({"fieldname": "unrated", "label": _("Unpriced Calls"), "fieldtype": "Int", "width": 130})
 	return cols
@@ -83,7 +101,8 @@ def get_data(filters):
 			where.append(f"`{f}` = %({f})s")
 			values[f] = filters.get(f)
 
-	rows = frappe.db.sql(
+	# Only column names from GROUP_SQL and the fixed list above are interpolated. Every value is bound.
+	rows = frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
 		f"""
 		select
 			{group} as grp,
@@ -97,7 +116,7 @@ def get_data(filters):
 			avg(duration_ms) as avg_ms,
 			sum(case when rated = 0 then 1 else 0 end) as unrated
 		from `tabAI Call Log`
-		where {' and '.join(where)}
+		where {" and ".join(where)}
 		group by {group}
 		order by cost desc, calls desc
 		""",

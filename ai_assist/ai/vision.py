@@ -92,9 +92,12 @@ def pdf_first_page_to_data_url(pdf_b64):
 	if png is None:
 		png = _render_poppler(data)
 	if not png:
-		frappe.throw(_(
-			"This site can't turn a PDF into a picture yet. Send a photo or screenshot of "
-			"the bill instead, or ask whoever runs the site to install pypdfium2."))
+		frappe.throw(
+			_(
+				"This site can't turn a PDF into a picture yet. Send a photo or screenshot of "
+				"the bill instead, or ask whoever runs the site to install pypdfium2."
+			)
+		)
 	return "data:image/png;base64," + base64.b64encode(png).decode()
 
 

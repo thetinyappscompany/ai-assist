@@ -62,16 +62,20 @@ RESOURCES = [
 		"uri": "erpnext://context",
 		"name": "This site",
 		"title": "Site, user and financial year",
-		"description": ("Who you are signed in as, the default company and every company "
-		                "you can see, today's date and the open financial year."),
+		"description": (
+			"Who you are signed in as, the default company and every company "
+			"you can see, today's date and the open financial year."
+		),
 		"mimeType": "application/json",
 	},
 	{
 		"uri": "erpnext://doctypes",
 		"name": "Document types",
 		"title": "What this site keeps",
-		"description": ("Every kind of document on this site that you have permission to "
-		                "read, including the ones added for this business."),
+		"description": (
+			"Every kind of document on this site that you have permission to "
+			"read, including the ones added for this business."
+		),
 		"mimeType": "application/json",
 	},
 ]
@@ -90,8 +94,7 @@ INSTRUCTIONS = (
 
 
 def _json(payload, status=200, headers=None):
-	r = Response(json.dumps(payload, default=str), status=status,
-	             mimetype="application/json")
+	r = Response(json.dumps(payload, default=str), status=status, mimetype="application/json")
 	for k, v in (headers or {}).items():
 		r.headers[k] = v
 	return r
@@ -102,8 +105,7 @@ def _result(rid, result):
 
 
 def _error(rid, code, message, status=200):
-	return _json({"jsonrpc": "2.0", "id": rid,
-	              "error": {"code": code, "message": message}}, status=status)
+	return _json({"jsonrpc": "2.0", "id": rid, "error": {"code": code, "message": message}}, status=status)
 
 
 def _challenge():
@@ -116,10 +118,10 @@ def _challenge():
 	"""
 	url = frappe.utils.get_url("/.well-known/oauth-protected-resource")
 	return _json(
-		{"jsonrpc": "2.0", "id": None,
-		 "error": {"code": -32001, "message": "Authorisation required."}},
+		{"jsonrpc": "2.0", "id": None, "error": {"code": -32001, "message": "Authorisation required."}},
 		status=401,
-		headers={"WWW-Authenticate": f'Bearer resource_metadata="{url}"'})
+		headers={"WWW-Authenticate": f'Bearer resource_metadata="{url}"'},
+	)
 
 
 def _gate():
@@ -131,21 +133,33 @@ def _gate():
 	"""
 	p = catalogue._profile()
 	if not p["enabled"]:
-		return (-32002, _(
-			"The AI Assist connector is switched off on this site. An administrator "
-			"can turn it on from AI Assist setup."))
+		return (
+			-32002,
+			_(
+				"The AI Assist connector is switched off on this site. An administrator "
+				"can turn it on from AI Assist setup."
+			),
+		)
 
 	if p["role"] and p["role"] not in frappe.get_roles():
 		# Deliberately names the role. The person reading this is an employee
 		# who needs to ask someone for it, not an attacker learning something.
-		return (-32004, _(
-			"Your account is not allowed to use the AI Assist connector. Ask an "
-			"administrator for the {0} role.").format(p["role"]))
+		return (
+			-32004,
+			_(
+				"Your account is not allowed to use the AI Assist connector. Ask an "
+				"administrator for the {0} role."
+			).format(p["role"]),
+		)
 
 	if p["rate_limit"] and _spent(p["rate_limit"]):
-		return (-32005, _(
-			"That is {0} connector calls in the last hour, which is this site's "
-			"limit. It clears as the hour rolls on.").format(p["rate_limit"]))
+		return (
+			-32005,
+			_(
+				"That is {0} connector calls in the last hour, which is this site's "
+				"limit. It clears as the hour rolls on."
+			).format(p["rate_limit"]),
+		)
 	return None
 
 
@@ -176,7 +190,8 @@ def _negotiate(asked):
 	return PROTOCOL_VERSIONS[0]
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+# Open to guests on purpose: without a session the caller gets the sign-in challenge and nothing else.
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 def serve():
 	"""One MCP request.
 
@@ -185,8 +200,7 @@ def serve():
 	on or what it would expose.
 	"""
 	if frappe.request.method == "GET":
-		return _error(None, -32000, "This endpoint takes POST only.",
-		              status=405)
+		return _error(None, -32000, "This endpoint takes POST only.", status=405)
 
 	if frappe.session.user in (None, "", "Guest"):
 		return _challenge()
@@ -222,20 +236,23 @@ def serve():
 		return _error(rid, refusal[0], refusal[1])
 
 	if method == "initialize":
-		return _result(rid, {
-			"protocolVersion": _negotiate((params.get("protocolVersion") or "").strip()),
-			"capabilities": {
-				"tools": {"listChanged": False},
-				"prompts": {"listChanged": False},
-				"resources": {"listChanged": False, "subscribe": False},
+		return _result(
+			rid,
+			{
+				"protocolVersion": _negotiate((params.get("protocolVersion") or "").strip()),
+				"capabilities": {
+					"tools": {"listChanged": False},
+					"prompts": {"listChanged": False},
+					"resources": {"listChanged": False, "subscribe": False},
+				},
+				"serverInfo": {
+					"name": SERVER_NAME,
+					"title": "AI Assist",
+					"version": __version__,
+				},
+				"instructions": INSTRUCTIONS,
 			},
-			"serverInfo": {
-				"name": SERVER_NAME,
-				"title": "AI Assist",
-				"version": __version__,
-			},
-			"instructions": INSTRUCTIONS,
-		})
+		)
 
 	if method == "ping":
 		return _result(rid, {})
@@ -251,8 +268,7 @@ def serve():
 
 	if method == "prompts/list":
 		try:
-			return _result(rid, {"prompts": [_prompt_summary(p)
-			                                 for p in catalogue.prompts()]})
+			return _result(rid, {"prompts": [_prompt_summary(p) for p in catalogue.prompts()]})
 		except catalogue.NoCatalogue as e:
 			return _error(rid, -32003, str(e))
 
@@ -289,10 +305,21 @@ def _call(rid, params):
 	# that is missing here may simply be one this site does not offer. Say which,
 	# or the model will keep trying.
 	if name not in offered:
-		if name in {t.get("name") for t in (catalogue.catalogue().get("tools") or [])}:
-			return _error(rid, -32006, _(
-				"{0} is not available: this connector is read-only. Nothing on this "
-				"site can be created or changed through it.").format(name))
+		# Asked a second time, and a second time it may have nothing to say. A
+		# tool we cannot place is then simply unknown, which is the answer below.
+		try:
+			published = {t.get("name") for t in (catalogue.catalogue().get("tools") or [])}
+		except catalogue.NoCatalogue:
+			published = set()
+		if name in published:
+			return _error(
+				rid,
+				-32006,
+				_(
+					"{0} is not available: this connector is read-only. Nothing on this "
+					"site can be created or changed through it."
+				).format(name),
+			)
 		return _error(rid, -32602, f"Unknown tool {name}.")
 
 	limited = _limited_doctype(args)
@@ -316,7 +343,8 @@ def _call(rid, params):
 	return _result(rid, out)
 
 
-def _limited_doctype(args):
+# `args` is the arguments object of a tool call, named the way the protocol names it.
+def _limited_doctype(args):  # nosemgrep: overusing-args
 	"""Why this site will not let the connector near that doctype, or None.
 
 	An allowlist is a blunter instrument than permissions and that is the point:
@@ -330,7 +358,8 @@ def _limited_doctype(args):
 	if not asked or asked in allowed:
 		return None
 	return _("This connector is limited to {0}, so it cannot read or change {1}.").format(
-		", ".join(allowed), asked)
+		", ".join(allowed), asked
+	)
 
 
 def _parsed(text):
@@ -354,13 +383,15 @@ def _content(text):
 	parsed = _parsed(text) or {}
 	url, doctype, docname = parsed.get("url"), parsed.get("doctype"), parsed.get("name")
 	if url and doctype and docname:
-		blocks.append({
-			"type": "resource_link",
-			"uri": url,
-			"name": f"{doctype} {docname}",
-			"description": _("Open {0} {1} in ERPNext").format(doctype, docname),
-			"mimeType": "text/html",
-		})
+		blocks.append(
+			{
+				"type": "resource_link",
+				"uri": url,
+				"name": f"{doctype} {docname}",
+				"description": _("Open {0} {1} in ERPNext").format(doctype, docname),
+				"mimeType": "text/html",
+			}
+		)
 	return blocks
 
 
@@ -377,8 +408,7 @@ def _prompt_summary(p):
 		"title": p.get("title"),
 		"description": p.get("description"),
 		"arguments": [
-			{"name": a.get("name"), "description": a.get("description"),
-			 "required": bool(a.get("required"))}
+			{"name": a.get("name"), "description": a.get("description"), "required": bool(a.get("required"))}
 			for a in (p.get("arguments") or [])
 		],
 	}
@@ -413,10 +443,13 @@ def _prompt(rid, params):
 		# not the caller's, and it should read like one.
 		return _error(rid, -32603, f"This prompt is misconfigured: missing {e}.")
 
-	return _result(rid, {
-		"description": found.get("description"),
-		"messages": [{"role": "user", "content": {"type": "text", "text": text}}],
-	})
+	return _result(
+		rid,
+		{
+			"description": found.get("description"),
+			"messages": [{"role": "user", "content": {"type": "text", "text": text}}],
+		},
+	)
 
 
 def _read_resource(rid, params):
@@ -430,8 +463,7 @@ def _read_resource(rid, params):
 		return _error(rid, -32602, f"Unknown resource {uri}.")
 	if failed:
 		return _error(rid, -32603, "That could not be read.")
-	return _result(rid, {"contents": [
-		{"uri": uri, "mimeType": "application/json", "text": text}]})
+	return _result(rid, {"contents": [{"uri": uri, "mimeType": "application/json", "text": text}]})
 
 
 def _log(name, args, text, failed, duration_ms):

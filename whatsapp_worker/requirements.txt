@@ -1,2 +1,0 @@
-neonize>=0.5.2
-requests>=2.32

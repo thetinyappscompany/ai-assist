@@ -1,0 +1,135 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:phone",
+ "creation": "2026-12-03 00:00:00.000000",
+ "description": "The people this site's WhatsApp numbers take questions and tasks from. A number that is not on this list gets the holding text and nothing else.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "member_name",
+  "phone",
+  "column_break_1",
+  "user",
+  "enabled",
+  "speaks",
+  "section_may",
+  "allow_create",
+  "column_break_2",
+  "allow_build",
+  "section_notes",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "member_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Who this is, as you would say it."
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "WhatsApp Number",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "set_only_once": 1,
+   "description": "With the country code, for example 91 98765 43210. Spaces, + and dashes are fine. To change a number, remove this entry and add a new one."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Acts As (ERP User)",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Every answer and every task uses this user's permissions, never more. Give each person their own user. Disabling the user in ERPNext stops their number at once."
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Active",
+   "default": "1",
+   "in_list_view": 1,
+   "description": "Untick to pause this number without removing it."
+  },
+  {
+   "fieldname": "speaks",
+   "fieldtype": "Select",
+   "label": "Speaks (For Voice Notes)",
+   "options": "\nAssamese\nBengali\nBodo\nDogri\nGujarati\nHindi\nKannada\nKashmiri\nKonkani\nMaithili\nMalayalam\nManipuri\nMarathi\nNepali\nOdia\nPunjabi\nSanskrit\nSantali\nSindhi\nTamil\nTelugu\nUrdu",
+   "description": "Optional. The language this person mostly speaks, so their voice notes are heard in it. Most languages are recognised without this. Set it for Odia, Urdu, Sindhi, Konkani, Maithili, Dogri, Bodo, Manipuri, Santali and Kashmiri, and for anyone whose Marathi, Nepali or Assamese notes come out as Hindi or Bengali. Their English notes are still understood."
+  },
+  {
+   "fieldname": "section_may",
+   "fieldtype": "Section Break",
+   "label": "What They May Do"
+  },
+  {
+   "fieldname": "allow_create",
+   "fieldtype": "Check",
+   "label": "Can Give Tasks",
+   "default": "1",
+   "in_list_view": 1,
+   "description": "On: the assistant creates what this person asks for, as the user above. Invoices, payments and orders are created as drafts for someone to submit. Customers, items and tasks are live as soon as they are created. Off: this person can ask questions and nothing more."
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "allow_build",
+   "fieldtype": "Check",
+   "label": "Can Change How The ERP Works",
+   "default": "0",
+   "description": "Off unless you mean it. On: this person can ask Builder to stage changes to fields, approvals, views and reports. A staged change still has to be applied, and only the simplest kind can be applied from WhatsApp at all."
+  },
+  {
+   "fieldname": "section_notes",
+   "fieldtype": "Section Break",
+   "label": "Notes",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "WhatsApp",
+ "name": "WhatsApp Team Member",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1,
+   "export": 1,
+   "report": 1
+  }
+ ],
+ "search_fields": "member_name,user",
+ "show_title_field_in_link": 1,
+ "sort_field": "member_name",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "member_name",
+ "track_changes": 1
+}

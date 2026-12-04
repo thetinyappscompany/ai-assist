@@ -55,7 +55,8 @@ def _skip(results, label, tool, why):
 	results.append({"step": label, "tool": tool, "ok": None, "detail": why})
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def run(write=0, as_user=None):
 	"""Every tool, once, against this site. Returns rows a person can read.
 
@@ -66,14 +67,12 @@ def run(write=0, as_user=None):
 	read, because it is impersonation however carefully it is used.
 	"""
 	if not frappe.has_permission(SETTINGS, "read"):
-		frappe.throw(_("Only an administrator can test the connector."),
-		             frappe.PermissionError)
+		frappe.throw(_("Only an administrator can test the connector."), frappe.PermissionError)
 
 	restore = None
 	if as_user and as_user != frappe.session.user:
 		if not frappe.has_permission(SETTINGS, "write"):
-			frappe.throw(_("Only an administrator can test as another user."),
-			             frappe.PermissionError)
+			frappe.throw(_("Only an administrator can test as another user."), frappe.PermissionError)
 		if not frappe.db.exists("User", as_user):
 			frappe.throw(_("There is no user {0} on this site.").format(as_user))
 		restore = frappe.session.user
@@ -90,12 +89,18 @@ def _walk(write=0):
 	results = []
 
 	# ── what the client is told first ────────────────────────────────────────
-	ctx = _step(results, "Site context", "get_context", {},
-	            lambda d: "{0}, {1} compan{2}, fiscal year {3}".format(
-	                d.get("default_company") or "NO DEFAULT COMPANY",
-	                len(d.get("companies") or []),
-	                "y" if len(d.get("companies") or []) == 1 else "ies",
-	                (d.get("fiscal_year") or {}).get("name") or "none found"))
+	ctx = _step(
+		results,
+		"Site context",
+		"get_context",
+		{},
+		lambda d: "{0}, {1} compan{2}, fiscal year {3}".format(
+			d.get("default_company") or "NO DEFAULT COMPANY",
+			len(d.get("companies") or []),
+			"y" if len(d.get("companies") or []) == 1 else "ies",
+			(d.get("fiscal_year") or {}).get("name") or "none found",
+		),
+	)
 	company = (ctx or {}).get("default_company")
 	if not company:
 		results[-1]["ok"] = False
@@ -103,84 +108,154 @@ def _walk(write=0):
 
 	# ── dates ────────────────────────────────────────────────────────────────
 	for period in ("last month", "this fiscal year", "last 30 days"):
-		_step(results, f"Period: {period}", "resolve_period", {"period": period},
-		      lambda d: f"{d.get('from_date')} to {d.get('to_date')} ({d.get('basis')})")
+		_step(
+			results,
+			f"Period: {period}",
+			"resolve_period",
+			{"period": period},
+			lambda d: f"{d.get('from_date')} to {d.get('to_date')} ({d.get('basis')})",
+		)
 
 	# ── what this site contains ──────────────────────────────────────────────
-	_step(results, "Find document types", "list_doctypes", {"search": "invoice"},
-	      lambda d: "{0} found: {1}".format(
-	          d.get("returned"),
-	          ", ".join(r["doctype"] for r in (d.get("data") or [])[:4]) or "none"))
-	reports = _step(results, "Find reports", "list_reports", {"search": "receivable"},
-	                lambda d: "{0} found: {1}".format(
-	                    d.get("returned"),
-	                    ", ".join(r["report"] for r in (d.get("data") or [])[:3]) or "none"))
+	_step(
+		results,
+		"Find document types",
+		"list_doctypes",
+		{"search": "invoice"},
+		lambda d: "{0} found: {1}".format(
+			d.get("returned"), ", ".join(r["doctype"] for r in (d.get("data") or [])[:4]) or "none"
+		),
+	)
+	reports = _step(
+		results,
+		"Find reports",
+		"list_reports",
+		{"search": "receivable"},
+		lambda d: "{0} found: {1}".format(
+			d.get("returned"), ", ".join(r["report"] for r in (d.get("data") or [])[:3]) or "none"
+		),
+	)
 
 	# ── reads, against whatever this site actually has ───────────────────────
 	doctype = _readable_transaction()
 	if not doctype:
-		_skip(results, "Reads", "list_documents",
-		      "No sales or purchase document is readable by this account.")
+		_skip(
+			results, "Reads", "list_documents", "No sales or purchase document is readable by this account."
+		)
 	else:
-		rows = _step(results, f"List {doctype}", "list_documents",
-		             {"doctype": doctype, "fields": ["name", "company"], "limit": 3},
-		             lambda d: f"{d.get('returned')} row(s)")
-		_step(results, f"Count {doctype}", "count_documents", {"doctype": doctype},
-		      lambda d: f"{d.get('count')} in total")
-		_step(results, f"Total {doctype}", "aggregate",
-		      {"doctype": doctype, "sum_fields": ["grand_total"],
-		       "filters": [["docstatus", "=", 1]]},
-		      lambda d: "{0} submitted, {1} total".format(
-		          d.get("count"), (d.get("totals") or {}).get("grand_total")))
-		_step(results, f"Totals by party", "aggregate",
-		      {"doctype": doctype, "sum_fields": ["grand_total"],
-		       "group_by": "company", "limit": 5},
-		      lambda d: f"{len(d.get('data') or [])} group(s)")
-		_step(results, f"Fields of {doctype}", "get_doctype_fields", {"doctype": doctype},
-		      lambda d: "{0} fields, {1} required".format(
-		          len(d.get("fields") or []), len(d.get("required") or [])))
+		rows = _step(
+			results,
+			f"List {doctype}",
+			"list_documents",
+			{"doctype": doctype, "fields": ["name", "company"], "limit": 3},
+			lambda d: f"{d.get('returned')} row(s)",
+		)
+		_step(
+			results,
+			f"Count {doctype}",
+			"count_documents",
+			{"doctype": doctype},
+			lambda d: f"{d.get('count')} in total",
+		)
+		_step(
+			results,
+			f"Total {doctype}",
+			"aggregate",
+			{"doctype": doctype, "sum_fields": ["grand_total"], "filters": [["docstatus", "=", 1]]},
+			lambda d: "{0} submitted, {1} total".format(
+				d.get("count"), (d.get("totals") or {}).get("grand_total")
+			),
+		)
+		_step(
+			results,
+			"Totals by party",
+			"aggregate",
+			{"doctype": doctype, "sum_fields": ["grand_total"], "group_by": "company", "limit": 5},
+			lambda d: f"{len(d.get('data') or [])} group(s)",
+		)
+		_step(
+			results,
+			f"Fields of {doctype}",
+			"get_doctype_fields",
+			{"doctype": doctype},
+			lambda d: "{0} fields, {1} required".format(
+				len(d.get("fields") or []), len(d.get("required") or [])
+			),
+		)
 		first = ((rows or {}).get("data") or [{}])[0].get("name")
 		if first:
-			_step(results, f"Read one {doctype}", "get_document",
-			      {"doctype": doctype, "name": first}, lambda d: first)
-			_step(results, "Printable link", "open_in_erpnext",
-			      {"view": "print", "doctype": doctype, "name": first},
-			      lambda d: d.get("url"))
+			_step(
+				results,
+				f"Read one {doctype}",
+				"get_document",
+				{"doctype": doctype, "name": first},
+				lambda d: first,
+			)
+			_step(
+				results,
+				"Printable link",
+				"open_in_erpnext",
+				{"view": "print", "doctype": doctype, "name": first},
+				lambda d: d.get("url"),
+			)
 		else:
-			_skip(results, f"Read one {doctype}", "get_document",
-			      "This site has no such document yet.")
+			_skip(results, f"Read one {doctype}", "get_document", "This site has no such document yet.")
 
-	_step(results, "Search by name", "search_link",
-	      {"doctype": "Customer", "text": "a"},
-	      lambda d: f"{len(d or [])} match(es)")
-	_step(results, "Desk link", "open_in_erpnext",
-	      {"view": "list", "doctype": doctype or "ToDo", "filters": {"status": "Open"}},
-	      lambda d: d.get("url"))
+	_step(
+		results,
+		"Search by name",
+		"search_link",
+		{"doctype": "Customer", "text": "a"},
+		lambda d: f"{len(d or [])} match(es)",
+	)
+	_step(
+		results,
+		"Desk link",
+		"open_in_erpnext",
+		{"view": "list", "doctype": doctype or "ToDo", "filters": {"status": "Open"}},
+		lambda d: d.get("url"),
+	)
 
 	report = ((reports or {}).get("data") or [{}])[0].get("report")
 	if report:
-		_step(results, f"Run {report}", "run_report",
-		      {"report_name": report,
-		       "filters": {"company": company, "report_date": frappe.utils.nowdate()}},
-		      lambda d: "{0} column(s), {1} row(s)".format(
-		          len(d.get("columns") or []), len(d.get("rows") or [])))
+		_step(
+			results,
+			f"Run {report}",
+			"run_report",
+			{"report_name": report, "filters": {"company": company, "report_date": frappe.utils.nowdate()}},
+			lambda d: "{0} column(s), {1} row(s)".format(
+				len(d.get("columns") or []), len(d.get("rows") or [])
+			),
+		)
 	else:
 		_skip(results, "Run a report", "run_report", "No matching report on this site.")
 
 	# ── writes ───────────────────────────────────────────────────────────────
 	if not frappe.utils.cint(write):
-		_skip(results, "Create, comment, edit", "create_record",
-		      "Not tested. Pass write=1 to create a throwaway ToDo and delete it.")
+		_skip(
+			results,
+			"Create, comment, edit",
+			"create_record",
+			"Not tested. Pass write=1 to create a throwaway ToDo and delete it.",
+		)
 	elif profile["read_only"]:
-		_skip(results, "Create, comment, edit", "create_record",
-		      "This connector is read-only, so the write tools are not offered.")
+		_skip(
+			results,
+			"Create, comment, edit",
+			"create_record",
+			"This connector is read-only, so the write tools are not offered.",
+		)
 	elif not frappe.has_permission("ToDo", "create"):
 		# Not a fault. The walk needs something harmless to create, and this
 		# account cannot create even that, so there is nothing to report but
 		# which role would let it.
-		_skip(results, "Create, comment, edit", "create_record",
-		      "This account cannot create a ToDo, so the write path was not walked. "
-		      "The write tools themselves are offered.")
+		_skip(
+			results,
+			"Create, comment, edit",
+			"create_record",
+			"This account cannot create a ToDo, so the write path was not walked. "
+			"The write tools themselves are offered.",
+		)
 	else:
 		_write_pass(results)
 
@@ -216,33 +291,49 @@ def _TEST_TODO():
 
 def _write_pass(results):
 	"""Create something meaningless, poke it, and take it away again."""
-	made = _step(results, "Create a record", "create_record",
-	             {"doctype": "ToDo", "data": _TEST_TODO()},
-	             lambda d: f"{d.get('doctype')} {d.get('name')}")
+	made = _step(
+		results,
+		"Create a record",
+		"create_record",
+		{"doctype": "ToDo", "data": _TEST_TODO()},
+		lambda d: f"{d.get('doctype')} {d.get('name')}",
+	)
 	name = (made or {}).get("name")
 	if not name:
 		_skip(results, "Comment and edit", "add_comment", "Nothing was created to edit.")
 		return
 
-	_step(results, "Comment on it", "add_comment",
-	      {"doctype": "ToDo", "name": name, "comment": "Written by the connector self-test."},
-	      lambda d: "comment added")
-	_step(results, "Edit it", "update_record",
-	      {"doctype": "ToDo", "name": name, "data": {"priority": "Low"}},
-	      lambda d: "priority set")
+	_step(
+		results,
+		"Comment on it",
+		"add_comment",
+		{"doctype": "ToDo", "name": name, "comment": "Written by the connector self-test."},
+		lambda d: "comment added",
+	)
+	_step(
+		results,
+		"Edit it",
+		"update_record",
+		{"doctype": "ToDo", "name": name, "data": {"priority": "Low"}},
+		lambda d: "priority set",
+	)
 
 	# The same arguments again, which a timed-out client would send.
-	again = _step(results, "Refuse a double", "create_record",
-	              {"doctype": "ToDo", "data": _TEST_TODO()},
-	              lambda d: ("deduplicated, no second record"
-	                         if d.get("deduplicated") else "A SECOND RECORD WAS CREATED"))
+	again = _step(
+		results,
+		"Refuse a double",
+		"create_record",
+		{"doctype": "ToDo", "data": _TEST_TODO()},
+		lambda d: (
+			"deduplicated, no second record" if d.get("deduplicated") else "A SECOND RECORD WAS CREATED"
+		),
+	)
 	if again and not again.get("deduplicated"):
 		results[-1]["ok"] = False
 		_tidy(again.get("name"))
 
 	_tidy(name)
-	results.append({"step": "Clean up", "tool": "-", "ok": True,
-	                "detail": "The test records were deleted."})
+	results.append({"step": "Clean up", "tool": "-", "ok": True, "detail": "The test records were deleted."})
 
 
 def _tidy(name):
@@ -257,8 +348,7 @@ def _tidy(name):
 
 def _readable_transaction():
 	"""The first document type worth testing reads against, that this user can read."""
-	for doctype in ("Sales Invoice", "Purchase Invoice", "Sales Order",
-	                "Delivery Note", "Quotation", "ToDo"):
+	for doctype in ("Sales Invoice", "Purchase Invoice", "Sales Order", "Delivery Note", "Quotation", "ToDo"):
 		if frappe.db.exists("DocType", doctype) and frappe.has_permission(doctype, "read"):
 			return doctype
 	return None

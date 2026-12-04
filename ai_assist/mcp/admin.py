@@ -31,15 +31,13 @@ def _require_admin():
 	# The same gate the setup page already uses to decide what to draw, so the
 	# button is never offered to somebody the server will then refuse.
 	if not frappe.has_permission(SETTINGS, "write"):
-		frappe.throw(_("Only an administrator can change the connector."),
-		             frappe.PermissionError)
+		frappe.throw(_("Only an administrator can change the connector."), frappe.PermissionError)
 
 
 def _state():
 	from ai_assist.mcp import catalogue
 
-	missing = [f for f in OAUTH_FLAGS
-	           if not frappe.db.get_single_value("OAuth Settings", f)]
+	missing = [f for f in OAUTH_FLAGS if not frappe.db.get_single_value("OAuth Settings", f)]
 	profile = catalogue._profile()
 
 	tools = None
@@ -81,11 +79,13 @@ def _limits(profile):
 def _calls_today():
 	"""How much the connector was used today, which is the question an admin asks."""
 	try:
-		return frappe.db.count("AI Call Log", {
-			"channel": "MCP",
-			"occurred_on": (">=", frappe.utils.get_datetime(
-				frappe.utils.today() + " 00:00:00")),
-		})
+		return frappe.db.count(
+			"AI Call Log",
+			{
+				"channel": "MCP",
+				"occurred_on": (">=", frappe.utils.get_datetime(frappe.utils.today() + " 00:00:00")),
+			},
+		)
 	except Exception:
 		return None
 

@@ -91,14 +91,16 @@ class AIAssistAccount {
 					<div class="ai-big ${expired || a.balance <= 0 ? "ai-danger" : ""}">${num(a.balance)}</div>
 					<div class="ai-muted ai-spacer">${__("Valid Upto")}</div>
 					<div class="ai-mid ${expired ? "ai-danger" : ""}">${
-						a.valid_upto ? frappe.datetime.str_to_user(a.valid_upto) : "-"
-					}</div>
+			a.valid_upto ? frappe.datetime.str_to_user(a.valid_upto) : "-"
+		}</div>
 					<div class="ai-muted ai-spacer">${__("Used This Month")}</div>
 					<div class="ai-mid">${num(a.used_this_month || 0)}</div>
 					${expired ? `<div class="ai-note ai-danger">${__("These credits have expired.")}</div>` : ""}
 					${
 						!expired && low
-							? `<div class="ai-note ai-warn">${__("Running low. Top up before it stops answering.")}</div>`
+							? `<div class="ai-note ai-warn">${__(
+									"Running low. Top up before it stops answering."
+							  )}</div>`
 							: ""
 					}
 					<button class="btn btn-primary ai-buy">${__("Purchase Credits")}</button>
@@ -124,12 +126,12 @@ class AIAssistAccount {
 		`);
 
 		this.$body.find(".ai-buy").on("click", () => this.go("purchase-credits"));
-		this.$body.find(".ai-act[data-go]").on("click", (e) =>
-			this.go($(e.currentTarget).data("go"))
-		);
-		this.$body.find(".ai-act[data-route]").on("click", (e) =>
-			frappe.set_route($(e.currentTarget).data("route"))
-		);
+		this.$body
+			.find(".ai-act[data-go]")
+			.on("click", (e) => this.go($(e.currentTarget).data("go")));
+		this.$body
+			.find(".ai-act[data-route]")
+			.on("click", (e) => frappe.set_route($(e.currentTarget).data("route")));
 	}
 
 	last_purchase_html(rows) {
@@ -203,7 +205,9 @@ class AIAssistAccount {
 					</tr></thead>
 					<tbody>${body}</tbody>
 				</table>`
-						: `<div class="ai-muted" style="padding:1rem 0">${__("No credits used yet.")}</div>`
+						: `<div class="ai-muted" style="padding:1rem 0">${__(
+								"No credits used yet."
+						  )}</div>`
 				}
 				<a class="ai-back">${__("Back to account")}</a>
 			</div>
@@ -213,7 +217,9 @@ class AIAssistAccount {
 
 	history_html(rows) {
 		if (!rows || !rows.length) {
-			return `<div class="ai-muted" style="padding:1rem 0">${__("Nothing bought yet.")}</div>`;
+			return `<div class="ai-muted" style="padding:1rem 0">${__(
+				"Nothing bought yet."
+			)}</div>`;
 		}
 		const body = rows
 			.map(
@@ -225,9 +231,11 @@ class AIAssistAccount {
 				<td>${frappe.utils.escape_html(r.method || "-")}</td>
 				<td>${
 					r.invoice_url
-						? `<a href="${frappe.utils.escape_html(r.invoice_url)}" target="_blank">${
-								frappe.utils.escape_html(r.invoice_no || __("Invoice"))
-						  }</a>`
+						? `<a href="${frappe.utils.escape_html(
+								r.invoice_url
+						  )}" target="_blank">${frappe.utils.escape_html(
+								r.invoice_no || __("Invoice")
+						  )}</a>`
 						: frappe.utils.escape_html(r.invoice_no || "-")
 				}</td>
 			</tr>`
@@ -273,8 +281,8 @@ class AIAssistAccount {
 						money(p.pack_rupees || step / (p.credits_per_rupee || 1), 0),
 					])}</div>
 					<button class="btn btn-primary ai-proceed" ${a.payments_ok === false ? "disabled" : ""}>${__(
-						"Proceed to Payment"
-					)}</button>
+			"Proceed to Payment"
+		)}</button>
 					${
 						a.payments_ok === false
 							? `<div class="ai-note ai-warn">${__(
@@ -286,21 +294,26 @@ class AIAssistAccount {
 				</div>
 				<div class="ai-card">
 					<div class="ai-h2">${__("Simple, predictable pricing")}</div>
-					<div class="ai-mid">${__("{0} = {1} credits", [money(1000, 0), num(1000 * (p.credits_per_rupee || 100))])}</div>
+					<div class="ai-mid">${__("{0} = {1} credits", [
+						money(1000, 0),
+						num(1000 * (p.credits_per_rupee || 100)),
+					])}</div>
 					<p class="ai-muted ai-note">${__(
 						"Credits are spent as you use AI Assist. A short question costs less than a long one, so you only pay for the work you actually ask for."
 					)}${
-						p.quick_answer_credits
-							? " " + __("A ready-made report answer costs {0} credits.", [num(p.quick_answer_credits)])
-							: ""
-					}</p>
+			p.quick_answer_credits
+				? " " +
+				  __("A ready-made report answer costs {0} credits.", [
+						num(p.quick_answer_credits),
+				  ])
+				: ""
+		}</p>
 					<div class="ai-h3">${__("About how many questions")}</div>
 					<div class="ai-estimates ai-muted">${__("Enter an amount to see an estimate.")}</div>
 					<div class="ai-h3">${__("Validity")}</div>
-					<div class="ai-muted">${__(
-						"Credits last {0} months. Buying more extends the whole balance.",
-						[num(p.validity_months)]
-					)}</div>
+					<div class="ai-muted">${__("Credits last {0} months. Buying more extends the whole balance.", [
+						num(p.validity_months),
+					])}</div>
 				</div>
 			</div>
 		`);
@@ -335,20 +348,22 @@ class AIAssistAccount {
 				<div class="ai-row"><span>${__("Net Amount")}</span><span>${money(q.net_total)}</span></div>
 				${
 					q.tax_percent
-						? `<div class="ai-row"><span>${__("GST @ {0}%", [q.tax_percent])}</span><span>${money(
-								q.tax
-						  )}</span></div>`
+						? `<div class="ai-row"><span>${__("GST @ {0}%", [
+								q.tax_percent,
+						  ])}</span><span>${money(q.tax)}</span></div>`
 						: ""
 				}
 				<div class="ai-row ai-total"><span>${__("Amount Payable")}</span><span>${money(
-					q.grand_total
-				)}</span></div>
+				q.grand_total
+			)}</span></div>
 			`);
 		} catch (e) {
 			this.state.quote = null;
-			$out.html(`<div class="ai-note ai-danger">${frappe.utils.escape_html(
-				(e && e.message) || __("Enter a valid number of credits.")
-			)}</div>`);
+			$out.html(
+				`<div class="ai-note ai-danger">${frappe.utils.escape_html(
+					(e && e.message) || __("Enter a valid number of credits.")
+				)}</div>`
+			);
 		}
 	}
 
@@ -390,23 +405,23 @@ class AIAssistAccount {
 				<div class="ai-card">
 					<div class="ai-h2">${__("Order Summary")}</div>
 					<div class="ai-row"><span>${__("Site")}</span><span>${frappe.utils.escape_html(
-						a.company_name || o.order.order_id ? a.company_name || frappe.boot.sitename : ""
-					)}</span></div>
+			a.company_name || o.order.order_id ? a.company_name || frappe.boot.sitename : ""
+		)}</span></div>
 					<div class="ai-row"><span>${__("Credits")}</span><span>${num(q.credits)}</span></div>
 					<div class="ai-row"><span>${__("Valid Upto")}</span><span>${frappe.datetime.str_to_user(
-						q.valid_upto
-					)}</span></div>
+			q.valid_upto
+		)}</span></div>
 					<div class="ai-row"><span>${__("Net Amount")}</span><span>${money(q.net_total)}</span></div>
 					${
 						q.tax_percent
-							? `<div class="ai-row"><span>${__("GST @ {0}%", [q.tax_percent])}</span><span>${money(
-									q.tax
-							  )}</span></div>`
+							? `<div class="ai-row"><span>${__("GST @ {0}%", [
+									q.tax_percent,
+							  ])}</span><span>${money(q.tax)}</span></div>`
 							: ""
 					}
 					<div class="ai-row ai-total"><span>${__("Amount Payable")}</span><span>${money(
-						q.grand_total
-					)}</span></div>
+			q.grand_total
+		)}</span></div>
 					<div class="ai-note ai-muted">${__("Order")} ${frappe.utils.escape_html(o.order.order_id)}</div>
 					<a class="ai-back">${__("Change the amount")}</a>
 				</div>
@@ -425,12 +440,20 @@ class AIAssistAccount {
 	// waits for the credits to land.
 	render_pay_page(o) {
 		$("#ai-pay-slot").html(
-			`<button class="btn btn-primary ai-pay-now">${__("Pay {0}", [money(o.quote.grand_total)])}</button>
+			`<button class="btn btn-primary ai-pay-now">${__("Pay {0}", [
+				money(o.quote.grand_total),
+			])}</button>
 			<div class="ai-note ai-muted ai-pay-wait" style="display:none">
-				${__("Finish the payment in the tab that just opened. This page updates by itself once it clears.")}
+				${__(
+					"Finish the payment in the tab that just opened. This page updates by itself once it clears."
+				)}
 				<div style="margin-top:8px"><a class="ai-pay-check">${__("I have paid, check now")}</a></div>
 			</div>
-			${o.order.test_mode ? `<div class="ai-note ai-warn">${__("Test mode. No money moves.")}</div>` : ""}`
+			${
+				o.order.test_mode
+					? `<div class="ai-note ai-warn">${__("Test mode. No money moves.")}</div>`
+					: ""
+			}`
 		);
 		$(".ai-pay-now").on("click", () => {
 			// Opened straight from the click, or a popup blocker eats it.
@@ -447,8 +470,10 @@ class AIAssistAccount {
 		clearInterval(this.pay_timer);
 		const started = Date.now();
 		this.pay_timer = setInterval(() => {
-			const here = frappe.get_route_str() === "ai-assist-account/payment" && this.state.order === o;
-			if (!here || Date.now() - started > 20 * 60 * 1000) return clearInterval(this.pay_timer);
+			const here =
+				frappe.get_route_str() === "ai-assist-account/payment" && this.state.order === o;
+			if (!here || Date.now() - started > 20 * 60 * 1000)
+				return clearInterval(this.pay_timer);
 			if (!document.hidden) this.check_payment(o, false);
 		}, 5000);
 	}
@@ -468,7 +493,10 @@ class AIAssistAccount {
 		}
 		clearInterval(this.pay_timer);
 		this.state.order = null;
-		frappe.show_alert({ message: __("{0} credits added.", [num(paid.credits, 2)]), indicator: "green" }, 7);
+		frappe.show_alert(
+			{ message: __("{0} credits added.", [num(paid.credits, 2)]), indicator: "green" },
+			7
+		);
 		this.go("");
 	}
 
@@ -552,7 +580,8 @@ class AIAssistAccount {
 			description: __("{0} credits", [num(o.quote.credits)]),
 			handler: (resp) => this.settle(resp),
 			modal: {
-				ondismiss: () => frappe.show_alert({ message: __("Payment cancelled"), indicator: "orange" }),
+				ondismiss: () =>
+					frappe.show_alert({ message: __("Payment cancelled"), indicator: "orange" }),
 			},
 		});
 		rzp.on("payment.failed", (r) =>

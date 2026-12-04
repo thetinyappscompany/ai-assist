@@ -7,3 +7,5 @@
 ai_assist.patches.v1_0.drop_ai_assist_agent
 ai_assist.patches.v1_0.set_connector_rate_limit
 ai_assist.patches.v1_0.drop_gateway_billing
+ai_assist.patches.v1_0.forget_local_model_settings
+ai_assist.patches.v1_0.whatsapp_team_whitelist

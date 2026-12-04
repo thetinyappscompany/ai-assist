@@ -1,0 +1,10 @@
+# Commits that only reformat code, so `git blame` can look past them.
+# GitHub's blame view reads this file on its own. Locally, once per clone:
+#
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+#
+# A hash listed here only stays true if its commit reaches the default branch
+# unchanged: merge with a merge commit, not a squash or a rebase.
+
+# style: run the formatters over the whole app
+f47a7c21a410d77f30267ea8a1e3d9967db3cf37

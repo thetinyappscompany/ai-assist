@@ -11,25 +11,19 @@ from frappe.utils import cint, nowdate
 
 
 def _friendly_ai_error(e):
+	"""The sentence to show for a turn that failed.
+
+	Anything raised by the licence check or by the control plane already carries
+	a sentence written for a person, so it is passed on as it is. Everything
+	else happened on this site, and a traceback is not an answer.
+	"""
+	from ai_assist.ai.brain import BrainError
 	from ai_assist.ai.licence import LicenceError
 
-	# A licence failure already carries a sentence written for a person; it must
-	# not be rewritten as a provider problem the operator cannot act on.
-	if isinstance(e, LicenceError):
+	if isinstance(e, (LicenceError, BrainError)):
 		return str(e)
-	msg = str(e)
-	if "tier_not_allowed" in msg or ("403" in msg and "subscription" in msg.lower()):
-		return ("The configured AI model isn't available on this API key's plan. Set a "
-			"free-tier model (e.g. 'mistral-small-latest') or a different provider/key in "
-			"AI Assist Settings.")
-	if "NameResolutionError" in msg or "Max retries exceeded" in msg or "Connection" in msg:
-		return ("Couldn't reach the AI provider. Your internet/VPN connection dropped for a "
-			"moment. Check the connection and try again.")
-	if "429" in msg or "rate" in msg.lower():
-		return "The AI provider is rate-limiting right now. Wait a moment and try again. (Tip: switch to Groq or DeepSeek in AI Assist Settings for higher limits.)"
-	if "401" in msg or "invalid" in msg.lower() and "key" in msg.lower():
-		return "The AI key looks invalid. Check AI Assist Settings."
-	return "AI error: " + msg[:200]
+	frappe.log_error(title="AI Assist turn failed")
+	return _("AI Assist could not answer just now. Please try again.")
 
 
 def _company(value=None):
@@ -60,20 +54,105 @@ DEPARTMENTS = [
 # CoWork's quick entries. The prompt is typed into the box for the person to
 # finish; the Operator asks for anything it still needs.
 COWORK_TASKS = [
-	{"id": "cw_payment_entry", "label": "Payment Entry", "department": "accounts", "doctype": "Payment Entry", "prompt": "Record a payment received from "},
-	{"id": "cw_sales_invoice", "label": "Sales Invoice", "department": "accounts", "doctype": "Sales Invoice", "prompt": "Create a sales invoice for "},
-	{"id": "cw_purchase_invoice", "label": "Purchase Invoice", "department": "accounts", "doctype": "Purchase Invoice", "prompt": "Create a purchase invoice from "},
-	{"id": "cw_quick_quotation", "label": "Quotation", "department": "sales", "doctype": "Quotation", "prompt": "Make a quotation for "},
-	{"id": "cw_new_customer", "label": "New Customer", "department": "sales", "doctype": "Customer", "prompt": "Add a new customer called "},
-	{"id": "cw_new_lead", "label": "New Lead", "department": "sales", "doctype": "Lead", "prompt": "Add a new lead: "},
-	{"id": "cw_purchase_receipt", "label": "Purchase Receipt", "department": "purchase", "doctype": "Purchase Receipt", "prompt": "Create a purchase receipt from "},
-	{"id": "cw_new_supplier", "label": "New Supplier", "department": "purchase", "doctype": "Supplier", "prompt": "Add a new supplier called "},
-	{"id": "cw_material_request", "label": "Material Request", "department": "purchase", "doctype": "Material Request", "prompt": "Raise a material request for "},
-	{"id": "cw_stock_transfer", "label": "Stock Transfer", "department": "inventory", "doctype": "Stock Entry", "prompt": "Transfer "},
-	{"id": "cw_new_item", "label": "New Item", "department": "inventory", "doctype": "Item", "prompt": "Create an item called "},
-	{"id": "cw_stock_check", "label": "Stock Check", "department": "inventory", "doctype": "Bin", "ptype": "read", "prompt": "How much stock do we have of "},
-	{"id": "cw_leave_request", "label": "Leave Request", "department": "hr", "doctype": "Leave Application", "prompt": "Apply for leave from "},
-	{"id": "cw_expense_claim", "label": "Expense Claim", "department": "hr", "doctype": "Expense Claim", "prompt": "Claim an expense of "},
+	{
+		"id": "cw_payment_entry",
+		"label": "Payment Entry",
+		"department": "accounts",
+		"doctype": "Payment Entry",
+		"prompt": "Record a payment received from ",
+	},
+	{
+		"id": "cw_sales_invoice",
+		"label": "Sales Invoice",
+		"department": "accounts",
+		"doctype": "Sales Invoice",
+		"prompt": "Create a sales invoice for ",
+	},
+	{
+		"id": "cw_purchase_invoice",
+		"label": "Purchase Invoice",
+		"department": "accounts",
+		"doctype": "Purchase Invoice",
+		"prompt": "Create a purchase invoice from ",
+	},
+	{
+		"id": "cw_quick_quotation",
+		"label": "Quotation",
+		"department": "sales",
+		"doctype": "Quotation",
+		"prompt": "Make a quotation for ",
+	},
+	{
+		"id": "cw_new_customer",
+		"label": "New Customer",
+		"department": "sales",
+		"doctype": "Customer",
+		"prompt": "Add a new customer called ",
+	},
+	{
+		"id": "cw_new_lead",
+		"label": "New Lead",
+		"department": "sales",
+		"doctype": "Lead",
+		"prompt": "Add a new lead: ",
+	},
+	{
+		"id": "cw_purchase_receipt",
+		"label": "Purchase Receipt",
+		"department": "purchase",
+		"doctype": "Purchase Receipt",
+		"prompt": "Create a purchase receipt from ",
+	},
+	{
+		"id": "cw_new_supplier",
+		"label": "New Supplier",
+		"department": "purchase",
+		"doctype": "Supplier",
+		"prompt": "Add a new supplier called ",
+	},
+	{
+		"id": "cw_material_request",
+		"label": "Material Request",
+		"department": "purchase",
+		"doctype": "Material Request",
+		"prompt": "Raise a material request for ",
+	},
+	{
+		"id": "cw_stock_transfer",
+		"label": "Stock Transfer",
+		"department": "inventory",
+		"doctype": "Stock Entry",
+		"prompt": "Transfer ",
+	},
+	{
+		"id": "cw_new_item",
+		"label": "New Item",
+		"department": "inventory",
+		"doctype": "Item",
+		"prompt": "Create an item called ",
+	},
+	{
+		"id": "cw_stock_check",
+		"label": "Stock Check",
+		"department": "inventory",
+		"doctype": "Bin",
+		"ptype": "read",
+		"prompt": "How much stock do we have of ",
+	},
+	{
+		"id": "cw_leave_request",
+		"label": "Leave Request",
+		"department": "hr",
+		"doctype": "Leave Application",
+		"prompt": "Apply for leave from ",
+	},
+	{
+		"id": "cw_expense_claim",
+		"label": "Expense Claim",
+		"department": "hr",
+		"doctype": "Expense Claim",
+		"prompt": "Claim an expense of ",
+	},
 ]
 
 
@@ -81,6 +160,15 @@ def _can(doctype, ptype="read"):
 	if not doctype:
 		return True
 	return bool(frappe.db.exists("DocType", doctype)) and frappe.has_permission(doctype, ptype)
+
+
+def _can_build():
+	from ai_assist.builder import engine
+
+	try:
+		return bool(engine.can_build() and engine.settings()["enabled"])
+	except Exception:
+		return False
 
 
 @frappe.whitelist()
@@ -103,8 +191,11 @@ def boot():
 	settings = frappe.get_cached_doc("AI Assist Settings")
 	known = {d["id"] for d in DEPARTMENTS}
 	# A department added upstream after this release still shows, under its own id.
-	extra = [{"id": d, "label": d.replace("_", " ").title(), "doctype": None}
-		for d in by_dept if d and d not in known]
+	extra = [
+		{"id": d, "label": d.replace("_", " ").title(), "doctype": None}
+		for d in by_dept
+		if d and d not in known
+	]
 	departments = [
 		{"id": d["id"], "label": d["label"], "queries": by_dept[d["id"]]}
 		for d in DEPARTMENTS + extra
@@ -122,6 +213,9 @@ def boot():
 	return {
 		"user": {"name": user.name, "full_name": user.full_name or user.name, "image": user.user_image},
 		"is_manager": "System Manager" in frappe.get_roles(),
+		# Whether to draw the Builder tab. What Builder may actually do is checked
+		# again, on this site, every time a change is staged or applied.
+		"can_build": _can_build(),
 		"companies": companies,
 		"company": company,
 		"departments": departments,
@@ -130,13 +224,22 @@ def boot():
 		"labels": {q["id"]: q["label"] for q in catalog},
 		"query_departments": {q["id"]: q.get("department") or "" for q in catalog},
 		"catalog_error": catalog_error,
-		"tasks": [{"id": t["id"], "label": t["label"], "prompt": t["prompt"], "department": t["department"],
-			"group": dept_label.get(t["department"], "")}
-			for t in COWORK_TASKS if _can(t["doctype"], t.get("ptype", "create"))],
+		"tasks": [
+			{
+				"id": t["id"],
+				"label": t["label"],
+				"prompt": t["prompt"],
+				"department": t["department"],
+				"group": dept_label.get(t["department"], ""),
+			}
+			for t in COWORK_TASKS
+			if _can(t["doctype"], t.get("ptype", "create"))
+		],
 	}
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def quick_query(query_id, company=None):
 	"""Run one quick query. What it does is decided upstream; this just asks."""
 	from ai_assist.ai import brain
@@ -145,8 +248,7 @@ def quick_query(query_id, company=None):
 		out = brain.quick_run(query_id, company=_company(company))
 	except brain.BrainError as e:
 		return {"success": False, "error": str(e)}
-	return {"success": True, "result": out.get("result") or {},
-		"credits_used": out.get("credits_spent") or 0}
+	return {"success": True, "result": out.get("result") or {}, "credits_used": out.get("credits_spent") or 0}
 
 
 # ─── Chat and CoWork (one endpoint, two agents) ───────────────────────────────
@@ -158,8 +260,12 @@ DISCARD_RE = re.compile(r"^\s*(discard|cancel|delete it|forget it)\s*!?\.?\s*$",
 def _remember(kind, content):
 	try:
 		doc = frappe.get_doc(
-			{"doctype": "AI Assist Memory", "user": frappe.session.user, "kind": kind,
-				"content": str(content)[:500]}
+			{
+				"doctype": "AI Assist Memory",
+				"user": frappe.session.user,
+				"kind": kind,
+				"content": str(content)[:500],
+			}
 		)
 		doc.insert(ignore_permissions=True)
 		frappe.db.commit()
@@ -203,11 +309,20 @@ def list_agents():
 		# empty picker, so the widget opens and says something useful — and say
 		# why it is alone. A picker that is quietly short reads as a missing
 		# feature, when what it means is that this site is not talking to us.
-		rows = [{"agent_id": "analyst", "label": "Analyst",
-		         "description": "Answers questions about your data and opens the right lists and reports.",
-		         "allow_drafts": 0}]
-		return {"success": True, "agents": rows, "degraded": True,
-		        "reason": reason or _("AI Assist could not be reached, so only the read-only agent is offered.")}
+		rows = [
+			{
+				"agent_id": "analyst",
+				"label": "Analyst",
+				"description": "Answers questions about your data and opens the right lists and reports.",
+				"allow_drafts": 0,
+			}
+		]
+		return {
+			"success": True,
+			"agents": rows,
+			"degraded": True,
+			"reason": reason or _("AI Assist could not be reached, so only the read-only agent is offered."),
+		}
 	return {"success": True, "agents": rows}
 
 
@@ -232,7 +347,8 @@ def _agent_builds(agent_id):
 	return False
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def desk_chat(message, history=None, agent="analyst", state=None):
 	"""The widget's and the /assist page's endpoint. Which agent is asking
 	travels up; what that agent may do is decided upstream."""
@@ -250,8 +366,12 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 	# the moment a question needs a model.
 	lic = licence.check()
 	if not lic.get("ok"):
-		return {"success": True, "reply": lic.get("message") or licence.NO_KEY_MESSAGE,
-			"state": state or {"phase": "idle"}, "history": history or []}
+		return {
+			"success": True,
+			"reply": lic.get("message") or licence.NO_KEY_MESSAGE,
+			"state": state or {"phase": "idle"},
+			"history": history or [],
+		}
 
 	# One Desk question can cost several model roundtrips; a shared correlation id
 	# is what lets the log add them up per turn instead of per call.
@@ -263,14 +383,21 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 		try:
 			doc = frappe.get_doc(draft["doctype"], draft["docname"])
 			doc.submit()
-			_remember("creation", f"{nowdate()}: submitted {draft['doctype']} \"{draft['docname']}\"")
-			link = draft.get("link") or f"/app/{draft['doctype'].replace(' ', '-').lower()}/{draft['docname']}"
-			return {"success": True, "reply": f"Submitted. **{draft['docname']}** is now live.",
-				"state": {"phase": "idle"}, "history": [],
-				"actions": [{"type": "form", "doctype": draft["doctype"], "name": draft["docname"]}]}
+			_remember("creation", f'{nowdate()}: submitted {draft["doctype"]} "{draft["docname"]}"')
+			return {
+				"success": True,
+				"reply": f"Submitted. **{draft['docname']}** is now live.",
+				"state": {"phase": "idle"},
+				"history": [],
+				"actions": [{"type": "form", "doctype": draft["doctype"], "name": draft["docname"]}],
+			}
 		except Exception as e:
-			return {"success": True, "reply": f"Couldn't submit {draft['docname']}: {str(e)[:200]}",
-				"state": state, "history": history or []}
+			return {
+				"success": True,
+				"reply": f"Couldn't submit {draft['docname']}: {str(e)[:200]}",
+				"state": state,
+				"history": history or [],
+			}
 	if can_draft and draft and DISCARD_RE.match(msg):
 		try:
 			doc = frappe.get_doc(draft["doctype"], draft["docname"])
@@ -278,8 +405,12 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 				doc.delete()
 		except Exception:
 			pass
-		return {"success": True, "reply": f"Discarded. Draft {draft['docname']} deleted.",
-			"state": {"phase": "idle"}, "history": []}
+		return {
+			"success": True,
+			"reply": f"Discarded. Draft {draft['docname']} deleted.",
+			"state": {"phase": "idle"},
+			"history": [],
+		}
 
 	mem = _memories()
 	extra = ""
@@ -291,16 +422,27 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 		# would hijack the conversation.
 		# Builder is never a one-liner: an instant canned answer in the middle of
 		# "what should I call the field" would throw the conversation away.
-		out = run_agent(msg, history=history or [], extra_system=extra,
-			allow_instant=not history and not draft and not _agent_builds(agent))
+		out = run_agent(
+			msg,
+			history=history or [],
+			extra_system=extra,
+			allow_instant=not history and not draft and not _agent_builds(agent),
+		)
 	except Exception as e:
-		return {"success": True, "reply": _friendly_ai_error(e),
-			"state": state or {"phase": "idle"}, "history": history or []}
+		return {
+			"success": True,
+			"reply": _friendly_ai_error(e),
+			"state": state or {"phase": "idle"},
+			"history": history or [],
+		}
 
 	new_state = {"phase": "idle"}
 	if out.get("last_draft"):
 		new_state = {"phase": "drafted", "draft": out["last_draft"]}
-		_remember("creation", f"{nowdate()}: drafted {out['last_draft']['doctype']} \"{out['last_draft']['docname']}\"")
+		_remember(
+			"creation",
+			f'{nowdate()}: drafted {out["last_draft"]["doctype"]} "{out["last_draft"]["docname"]}"',
+		)
 	# Both screens turn actions into links of their own — strip redundant "View in Desk" ones.
 	reply = out["reply"]
 	if out.get("actions"):
@@ -308,10 +450,16 @@ def desk_chat(message, history=None, agent="analyst", state=None):
 		reply = re.sub(r"(?im)^[\s>*-]*view in desk[\s.!]*$", "", reply).strip()
 	# An instant answer carries the rows it was read from; the widget shows the
 	# first few under the reply, the page the whole table.
-	return {"success": True, "reply": reply, "state": new_state,
-		"history": out["history"], "actions": out.get("actions") or [],
-		"draft": out.get("last_draft"), "result": out.get("result"),
-		"build": out.get("last_build")}
+	return {
+		"success": True,
+		"reply": reply,
+		"state": new_state,
+		"history": out["history"],
+		"actions": out.get("actions") or [],
+		"draft": out.get("last_draft"),
+		"result": out.get("result"),
+		"build": out.get("last_build"),
+	}
 
 
 @frappe.whitelist()

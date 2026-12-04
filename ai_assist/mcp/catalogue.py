@@ -37,9 +37,22 @@ def _profile():
 	who may post a journal entry at their desk can still be handed a connector
 	that only reads.
 	"""
-	row = frappe.db.get_value(SETTINGS, SETTINGS, [
-		"mcp_enabled", "mcp_read_only", "mcp_role", "mcp_doctypes", "mcp_rate_limit",
-	], as_dict=True) or {}
+	row = (
+		# One read for all five fields. They come back as text, and are cast just below.
+		frappe.db.get_value(  # nosemgrep: frappe-single-value-type-safety
+			SETTINGS,
+			SETTINGS,
+			[
+				"mcp_enabled",
+				"mcp_read_only",
+				"mcp_role",
+				"mcp_doctypes",
+				"mcp_rate_limit",
+			],
+			as_dict=True,
+		)
+		or {}
+	)
 	raw = (row.get("mcp_doctypes") or "").strip()
 	return {
 		"enabled": bool(cint(row.get("mcp_enabled"))),
@@ -63,8 +76,7 @@ def _stored():
 		stored = {"tools": stored, "prompts": []}
 	if not (stored or {}).get("tools"):
 		return None, None
-	return stored, frappe.db.get_single_value(
-		SETTINGS, "mcp_catalogue_on", cache=False)
+	return stored, frappe.db.get_single_value(SETTINGS, "mcp_catalogue_on", cache=False)
 
 
 def _fresh(fetched_on):
@@ -75,10 +87,13 @@ def _fresh(fetched_on):
 
 
 def _store(fetched):
-	frappe.db.set_single_value(SETTINGS, {
-		"mcp_catalogue": json.dumps(fetched),
-		"mcp_catalogue_on": now_datetime(),
-	})
+	frappe.db.set_single_value(
+		SETTINGS,
+		{
+			"mcp_catalogue": json.dumps(fetched),
+			"mcp_catalogue_on": now_datetime(),
+		},
+	)
 	frappe.db.commit()
 
 
@@ -97,8 +112,7 @@ def catalogue(refresh=False):
 			# Stale beats empty. The tools have not changed under us; we just
 			# could not confirm that, and the customer does not need to hear it.
 			return stored
-		raise NoCatalogue(
-			str(e) or _("This site is not connected to AI Assist yet.")) from e
+		raise NoCatalogue(str(e) or _("This site is not connected to AI Assist yet.")) from e
 
 	if not (fetched or {}).get("tools"):
 		if stored:

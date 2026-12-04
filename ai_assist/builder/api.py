@@ -35,7 +35,9 @@ def url(name):
 
 # ─── reading, so the agent can ask the right questions ───────────────────────
 
-@frappe.whitelist()
+
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def describe(doctype):
 	"""What one doctype looks like right now, customisations included.
 
@@ -47,11 +49,20 @@ def describe(doctype):
 	if not frappe.db.exists("DocType", doctype):
 		frappe.throw(_("There is no {0} on this site.").format(doctype))
 	meta = frappe.get_meta(doctype)
-	fields = [{
-		"fieldname": f.fieldname, "label": f.label, "fieldtype": f.fieldtype,
-		"options": f.options, "reqd": f.reqd, "hidden": f.hidden,
-		"read_only": f.read_only, "custom": bool(getattr(f, "is_custom_field", 0)),
-	} for f in meta.fields if f.fieldtype not in ("Column Break", "Section Break", "Tab Break")]
+	fields = [
+		{
+			"fieldname": f.fieldname,
+			"label": f.label,
+			"fieldtype": f.fieldtype,
+			"options": f.options,
+			"reqd": f.reqd,
+			"hidden": f.hidden,
+			"read_only": f.read_only,
+			"custom": bool(getattr(f, "is_custom_field", 0)),
+		}
+		for f in meta.fields
+		if f.fieldtype not in ("Column Break", "Section Break", "Tab Break")
+	]
 	return {
 		"doctype": doctype,
 		"is_submittable": bool(meta.is_submittable),
@@ -60,21 +71,32 @@ def describe(doctype):
 		"title_field": meta.title_field,
 		"fields": fields,
 		"custom_fields": frappe.get_all(
-			"Custom Field", filters={"dt": doctype},
-			fields=["name", "fieldname", "label", "fieldtype", "insert_after"]),
+			"Custom Field",
+			filters={"dt": doctype},
+			fields=["name", "fieldname", "label", "fieldtype", "insert_after"],
+		),
 		"property_setters": frappe.get_all(
-			"Property Setter", filters={"doc_type": doctype},
-			fields=["name", "field_name", "property", "value"], limit=50),
+			"Property Setter",
+			filters={"doc_type": doctype},
+			fields=["name", "field_name", "property", "value"],
+			limit=50,
+		),
 		"workflows": frappe.get_all(
-			"Workflow", filters={"document_type": doctype},
-			fields=["name", "workflow_state_field", "is_active"]),
+			"Workflow",
+			filters={"document_type": doctype},
+			fields=["name", "workflow_state_field", "is_active"],
+		),
 		"notifications": frappe.get_all(
-			"Notification", filters={"document_type": doctype},
-			fields=["name", "subject", "event", "enabled"], limit=20),
+			"Notification",
+			filters={"document_type": doctype},
+			fields=["name", "subject", "event", "enabled"],
+			limit=20,
+		),
 	}
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def inspect(target_doctype, target_name):
 	"""One metadata record as it stands, so a change can be proposed against
 	what is really there rather than what the model assumes."""
@@ -83,13 +105,19 @@ def inspect(target_doctype, target_name):
 		frappe.throw(_("Builder does not read {0}.").format(target_doctype))
 	if not frappe.db.exists(target_doctype, target_name):
 		return {"exists": False, "doctype": target_doctype, "name": target_name}
-	return {"exists": True, "doctype": target_doctype, "name": target_name,
-	        "data": engine._clean(frappe.get_doc(target_doctype, target_name))}
+	return {
+		"exists": True,
+		"doctype": target_doctype,
+		"name": target_name,
+		"data": engine._clean(frappe.get_doc(target_doctype, target_name)),
+	}
 
 
 # ─── staging ─────────────────────────────────────────────────────────────────
 
-@frappe.whitelist()
+
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def propose(title=None, summary=None, plan=None, steps=None, channel="Desk"):
 	"""Stage a change set. Nothing is applied and nothing is changed.
 
@@ -128,15 +156,18 @@ def propose(title=None, summary=None, plan=None, steps=None, channel="Desk"):
 		if risk == catalogue.CODE and not conf["allow_code"]:
 			frappe.throw(_("{0} runs code, and code is switched off for this site.").format(target))
 		risks.append(risk)
-		build.append("steps", {
-			"action": action,
-			"target_doctype": target,
-			"target_name": name,
-			"payload": json.dumps(payload, default=str, indent=1),
-			"note": (row.get("note") or "")[:300],
-			"risk": risk,
-			"state": "Pending",
-		})
+		build.append(
+			"steps",
+			{
+				"action": action,
+				"target_doctype": target,
+				"target_name": name,
+				"payload": json.dumps(payload, default=str, indent=1),
+				"note": (row.get("note") or "")[:300],
+				"risk": risk,
+				"state": "Pending",
+			},
+		)
 
 	build.risk = catalogue.worst(risks)
 	build.insert()
@@ -155,31 +186,42 @@ def propose(title=None, summary=None, plan=None, steps=None, channel="Desk"):
 	}
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def review(name):
 	"""The change set and its diff, for the review screen or for the agent to
 	read back in words."""
 	engine.require_build_rights()
 	build = frappe.get_doc("AI Build", name)
 	return {
-		"name": build.name, "title": build.title, "status": build.status,
-		"risk": build.risk, "summary": build.summary, "plan": build.plan,
-		"url": url(build.name), "error": build.error,
+		"name": build.name,
+		"title": build.title,
+		"status": build.status,
+		"risk": build.risk,
+		"summary": build.summary,
+		"plan": build.plan,
+		"url": url(build.name),
+		"error": build.error,
 		"steps": engine.diff(build),
 	}
 
 
-@frappe.whitelist()
+# No type hints yet. Frappe enforces them per request, so they arrive as their own change.
+@frappe.whitelist()  # nosemgrep: missing-argument-type-hint
 def pending(limit=10):
 	"""Change sets waiting on somebody, newest first."""
 	engine.require_build_rights()
 	return frappe.get_all(
-		"AI Build", filters={"status": ["in", ("Ready", "Failed")]},
+		"AI Build",
+		filters={"status": ["in", ("Ready", "Failed")]},
 		fields=["name", "title", "risk", "status", "creation"],
-		order_by="creation desc", limit=int(limit or 10))
+		order_by="creation desc",
+		limit=int(limit or 10),
+	)
 
 
 # ─── deciding ────────────────────────────────────────────────────────────────
+
 
 @frappe.whitelist()
 def apply(name, channel="Desk"):

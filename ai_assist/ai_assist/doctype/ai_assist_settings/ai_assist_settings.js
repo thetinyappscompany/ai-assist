@@ -13,9 +13,7 @@ frappe.ui.form.on("AI Assist Settings", {
 	refresh(frm) {
 		const connected = !!frm.doc.control_site && !frm.is_new();
 
-		frm.add_custom_button(__("Setup & Status"), () =>
-			frappe.set_route("ai-assist-setup")
-		);
+		frm.add_custom_button(__("Setup & Status"), () => frappe.set_route("ai-assist-setup"));
 
 		// Until the site is connected nothing answers at all, so that case
 		// gets the banner rather than a button someone has to go looking for.
@@ -30,7 +28,9 @@ frappe.ui.form.on("AI Assist Settings", {
 			// The provider boxes are gone on a connected site. Saying so beats
 			// leaving someone to wonder whether something broke.
 			frm.dashboard.set_headline(
-				__("The AI model for this site is supplied with your plan and kept up to date for you.") +
+				__(
+					"The AI model for this site is supplied with your plan and kept up to date for you."
+				) +
 					' <a href="/app/ai-assist-setup">' +
 					__("Setup & Status") +
 					"</a>."

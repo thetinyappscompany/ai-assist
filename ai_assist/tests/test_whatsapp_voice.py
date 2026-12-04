@@ -28,11 +28,17 @@ def _autoreply(ai_enabled=1, as_user="Administrator", fallback=""):
 	"""Drive autoreply over one voice note and report what it did."""
 	seen = {"heard_as": None, "transcribed": 0, "replies": [], "composed": 0}
 
-	msg = _Doc(name="WAM-1", direction="Incoming", instance="khan",
-	           contact="2206084445", message_type="audio", body="",
-	           from_number="2206084445", to_number="2206084445")
-	inst = _Doc(name="khan", auto_reply=1, auto_reply_agent="analyst",
-	            auto_reply_fallback=fallback)
+	msg = _Doc(
+		name="WAM-1",
+		direction="Incoming",
+		instance="khan",
+		contact="2206084445",
+		message_type="audio",
+		body="",
+		from_number="2206084445",
+		to_number="2206084445",
+	)
+	inst = _Doc(name="khan", auto_reply=1, auto_reply_agent="analyst", auto_reply_fallback=fallback)
 
 	def _get_doc(doctype, *a, **kw):
 		return msg if doctype == "WhatsApp Message" else inst
@@ -47,18 +53,22 @@ def _autoreply(ai_enabled=1, as_user="Administrator", fallback=""):
 		seen["composed"] += 1
 		return ""
 
-	with mock.patch.object(wa.frappe, "get_doc", side_effect=_get_doc), \
-	     mock.patch.object(wa, "_is_direct_chat", return_value=True), \
-	     mock.patch("ai_assist.ai.licence.check", return_value={"ok": True}), \
-	     mock.patch("ai_assist.ai.telemetry.set_context"), \
-	     mock.patch("ai_assist.ai.telemetry.clear_context"), \
-	     mock.patch.object(wa.frappe.db, "get_value", return_value=(ai_enabled, as_user)), \
-	     mock.patch.object(wa.frappe.db, "exists", return_value=bool(as_user)), \
-	     mock.patch.object(wa, "_voice_text", side_effect=_voice_text), \
-	     mock.patch.object(wa, "_compose_reply", side_effect=_compose), \
-	     mock.patch.object(wa, "_set_typing"), \
-	     mock.patch.object(wa, "_send_reply",
-	                       side_effect=lambda i, m, t: seen["replies"].append(t)):
+	with (
+		mock.patch.object(wa.frappe, "get_doc", side_effect=_get_doc),
+		mock.patch.object(wa, "_is_direct_chat", return_value=True),
+		mock.patch("ai_assist.ai.licence.check", return_value={"ok": True}),
+		mock.patch("ai_assist.ai.telemetry.set_context"),
+		mock.patch("ai_assist.ai.telemetry.clear_context"),
+		mock.patch.object(
+			wa, "_contact_gate", return_value={"blocked": False, "user": as_user if ai_enabled else None}
+		),
+		mock.patch.object(wa, "_over_the_hourly_limit", return_value=False),
+		mock.patch.object(wa, "_once", return_value=True),
+		mock.patch.object(wa, "_voice_text", side_effect=_voice_text),
+		mock.patch.object(wa, "_compose_reply", side_effect=_compose),
+		mock.patch.object(wa, "_set_typing"),
+		mock.patch.object(wa, "_send_reply", side_effect=lambda i, m, t: seen["replies"].append(t)),
+	):
 		wa.autoreply("WAM-1")
 	return seen
 

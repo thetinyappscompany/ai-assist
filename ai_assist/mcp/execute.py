@@ -67,6 +67,9 @@ NO_WRITE_DOCTYPES = SECRET_DOCTYPES | {
 	"Role Profile",
 	"Server Script",
 	"User",
+	# Who the assistant takes work from over WhatsApp. An assistant that could
+	# add a number to that list could let anyone in.
+	"WhatsApp Team Member",
 }
 
 
@@ -97,17 +100,18 @@ def _fit(payload, hint=None):
 
 		key, rows = _longest_list(payload)
 		if not key or len(rows) <= 1:
-			return json.dumps({
-				"error": "That answer is too large to return.",
-				"hint": hint or "Ask for fewer fields, or a narrower filter.",
-			})
+			return json.dumps(
+				{
+					"error": "That answer is too large to return.",
+					"hint": hint or "Ask for fewer fields, or a narrower filter.",
+				}
+			)
 		keep = max(1, int(len(rows) * 0.7))
 		dropped += len(rows) - keep
 		payload[key] = rows[:keep]
 		payload["truncated"] = True
-		payload["note"] = (
-			f"{dropped} of the {key} were left out to fit inside one answer. "
-			+ (hint or "Narrow the request if you need the rest.")
+		payload["note"] = f"{dropped} of the {key} were left out to fit inside one answer. " + (
+			hint or "Narrow the request if you need the rest."
 		)
 
 
@@ -126,17 +130,20 @@ def is_submittable(doctype):
 		return doctype not in MASTERS
 
 
-def _doctype(args):
+# `args` is the arguments object of a tool call, named the way the protocol names it.
+def _doctype(args):  # nosemgrep: overusing-args
 	dt = (args.get("doctype") or "").strip()
 	if not dt:
 		raise ValueError(_("doctype is required."))
 	if dt in SECRET_DOCTYPES:
 		raise PermissionError(
-			_("{0} holds credentials and is not available through the connector.").format(dt))
+			_("{0} holds credentials and is not available through the connector.").format(dt)
+		)
 	return dt
 
 
 # ─── Aggregation ──────────────────────────────────────────────────────────────
+
 
 def _aggregate(doctype, filters=None, sum_fields=None, group_by=None, limit=20):
 	"""A total, a count, or a breakdown, in one query.
@@ -149,9 +156,16 @@ def _aggregate(doctype, filters=None, sum_fields=None, group_by=None, limit=20):
 	sums = [f for f in (sum_fields or []) if f]
 	fields = ([group_by] if group_by else []) + [{"COUNT": "*", "as": "_count"}]
 	fields += [{"SUM": f, "as": f} for f in sums]
-	rows = frappe.get_list(
-		doctype, fields=fields, filters=filters, group_by=group_by,
-		limit_page_length=(limit if group_by else 1)) or []
+	rows = (
+		frappe.get_list(
+			doctype,
+			fields=fields,
+			filters=filters,
+			group_by=group_by,
+			limit_page_length=(limit if group_by else 1),
+		)
+		or []
+	)
 	if group_by and rows:
 		key = sums[0] if sums else "_count"
 		rows.sort(key=lambda r: abs(flt(r.get(key))), reverse=True)
@@ -160,15 +174,19 @@ def _aggregate(doctype, filters=None, sum_fields=None, group_by=None, limit=20):
 
 # ─── What a bare insert misses ────────────────────────────────────────────────
 
+
 def _default_company(given=None):
-	return (given
-	        or frappe.defaults.get_user_default("Company")
-	        or frappe.db.get_single_value("Global Defaults", "default_company"))
+	return (
+		given
+		or frappe.defaults.get_user_default("Company")
+		or frappe.db.get_single_value("Global Defaults", "default_company")
+	)
 
 
 def _first_leaf(doctype):
-	rows = frappe.get_all(doctype, filters={"is_group": 0}, pluck="name",
-	                      order_by="creation asc", limit_page_length=1)
+	rows = frappe.get_all(
+		doctype, filters={"is_group": 0}, pluck="name", order_by="creation asc", limit_page_length=1
+	)
 	return rows[0] if rows else None
 
 
@@ -194,8 +212,7 @@ def _enrich_payment_entry(data):
 
 	mop = data.get("mode_of_payment") or "Cash"
 	data["mode_of_payment"] = mop
-	bank = get_default_bank_cash_account(company, "Cash", mode_of_payment=mop,
-	                                    fetch_balance=False) or {}
+	bank = get_default_bank_cash_account(company, "Cash", mode_of_payment=mop, fetch_balance=False) or {}
 	party_account = get_party_account(party_type, data.get("party"), company)
 	if payment_type == "Receive":
 		data["paid_from"], data["paid_to"] = party_account, bank.get("account")
@@ -203,8 +220,7 @@ def _enrich_payment_entry(data):
 		data["paid_from"], data["paid_to"] = bank.get("account"), party_account
 	for f in ("paid_from", "paid_to"):
 		if data.get(f):
-			data[f + "_account_currency"] = frappe.db.get_value(
-				"Account", data[f], "account_currency")
+			data[f + "_account_currency"] = frappe.db.get_value("Account", data[f], "account_currency")
 	data.setdefault("source_exchange_rate", 1)
 	data.setdefault("target_exchange_rate", 1)
 	data["paid_amount"] = amount
@@ -231,13 +247,15 @@ def _enrich_payment_entry(data):
 			if remaining <= 0.005:
 				break
 			alloc = min(remaining, flt(inv.outstanding_amount))
-			refs.append({
-				"reference_doctype": inv_dt,
-				"reference_name": inv.name,
-				"total_amount": inv.grand_total,
-				"outstanding_amount": inv.outstanding_amount,
-				"allocated_amount": round(alloc, 2),
-			})
+			refs.append(
+				{
+					"reference_doctype": inv_dt,
+					"reference_name": inv.name,
+					"total_amount": inv.grand_total,
+					"outstanding_amount": inv.outstanding_amount,
+					"allocated_amount": round(alloc, 2),
+				}
+			)
 			remaining -= alloc
 		if refs:
 			data["references"] = refs
@@ -251,9 +269,17 @@ def _enrich(doctype, data):
 		return _enrich_payment_entry(data)
 
 	company = _default_company(data.get("company"))
-	if doctype in ("Sales Invoice", "Purchase Invoice", "Quotation", "Sales Order",
-	               "Purchase Order", "Delivery Note", "Purchase Receipt",
-	               "Stock Entry", "Material Request"):
+	if doctype in (
+		"Sales Invoice",
+		"Purchase Invoice",
+		"Quotation",
+		"Sales Order",
+		"Purchase Order",
+		"Delivery Note",
+		"Purchase Receipt",
+		"Stock Entry",
+		"Material Request",
+	):
 		data.setdefault("company", company)
 	if doctype in ("Sales Invoice", "Purchase Invoice") and company:
 		cc = frappe.db.get_value("Company", company, "cost_center")
@@ -281,14 +307,27 @@ def _clean(data):
 	documentation knows a 1 there means submitted, and there is no reason to find
 	out whether Frappe would honour it on insert.
 	"""
-	out = {k: v for k, v in (data or {}).items()
-	       if k not in ("docstatus", "doctype", "name", "owner", "__islocal",
-	                    "__unsaved", "parent", "parenttype", "parentfield")}
+	out = {
+		k: v
+		for k, v in (data or {}).items()
+		if k
+		not in (
+			"docstatus",
+			"doctype",
+			"name",
+			"owner",
+			"__islocal",
+			"__unsaved",
+			"parent",
+			"parenttype",
+			"parentfield",
+		)
+	}
 	return out
 
 
-
 # ─── Telling the client where it is ───────────────────────────────────────────
+
 
 def _context():
 	"""The answers a client would otherwise guess at.
@@ -300,14 +339,19 @@ def _context():
 	and belong to the wrong set of books.
 	"""
 	user = frappe.session.user
-	who = frappe.db.get_value(
-		"User", user, ["full_name", "time_zone", "language"], as_dict=True) or {}
+	who = frappe.db.get_value("User", user, ["full_name", "time_zone", "language"], as_dict=True) or {}
 
 	# get_list, not get_all: a user restricted to one company should be told
 	# about one company.
-	companies = frappe.get_list(
-		"Company", fields=["name", "default_currency", "country"],
-		order_by="name asc", limit_page_length=0) or []
+	companies = (
+		frappe.get_list(
+			"Company",
+			fields=["name", "default_currency", "country"],
+			order_by="name asc",
+			limit_page_length=0,
+		)
+		or []
+	)
 	default_company = _default_company()
 	if not default_company and len(companies) == 1:
 		default_company = companies[0]["name"]
@@ -315,13 +359,13 @@ def _context():
 	out = {
 		"user": user,
 		"full_name": who.get("full_name"),
-		"timezone": who.get("time_zone") or frappe.db.get_single_value(
-			"System Settings", "time_zone"),
+		"timezone": who.get("time_zone") or frappe.db.get_single_value("System Settings", "time_zone"),
 		"today": str(getdate()),
 		"default_company": default_company or None,
 		"companies": companies,
-		"currency": (frappe.db.get_value("Company", default_company, "default_currency")
-		             if default_company else None),
+		"currency": (
+			frappe.db.get_value("Company", default_company, "default_currency") if default_company else None
+		),
 		"number_format": frappe.db.get_single_value("System Settings", "number_format"),
 		"date_format": frappe.db.get_single_value("System Settings", "date_format"),
 		"roles": [r for r in frappe.get_roles(user) if r not in ("All", "Guest")],
@@ -330,7 +374,8 @@ def _context():
 	if (out["number_format"] or "").startswith("#,##,"):
 		out["number_note"] = (
 			"Figures are grouped the Indian way, so write 14,82,650 rather than "
-			"1,482,650, and lakh and crore are the natural words for them.")
+			"1,482,650, and lakh and crore are the natural words for them."
+		)
 
 	try:
 		from erpnext.accounts.utils import get_fiscal_year
@@ -370,8 +415,7 @@ def _fiscal(offset=0, company=None):
 
 	start = getdate(frappe.utils.add_to_date(start, years=offset))
 	end = getdate(frappe.utils.add_to_date(end, years=offset))
-	named = frappe.db.get_value("Fiscal Year", {"year_start_date": start,
-	                                            "year_end_date": end}, "name")
+	named = frappe.db.get_value("Fiscal Year", {"year_start_date": start, "year_end_date": end}, "name")
 	return named or f"{start.year}-{end.year}", start, end
 
 
@@ -408,14 +452,17 @@ def _period(period, company=None):
 	span = frappe.utils.get_timespan_date_range(raw)
 	if span:
 		return getdate(span[0]), getdate(span[1]), raw
-	raise ValueError(_(
-		"I do not know the period {0}. Try today, yesterday, this week, last week, "
-		"this month, last month, this quarter, last quarter, this year, last year, "
-		"this fiscal year, last fiscal year, year to date, or 'last 30 days'."
-	).format(period))
+	raise ValueError(
+		_(
+			"I do not know the period {0}. Try today, yesterday, this week, last week, "
+			"this month, last month, this quarter, last quarter, this year, last year, "
+			"this fiscal year, last fiscal year, year to date, or 'last 30 days'."
+		).format(period)
+	)
 
 
 # ─── What this site contains ──────────────────────────────────────────────────
+
 
 def _list_doctypes(search=None, module=None, limit=40):
 	filters = [["istable", "=", 0]]
@@ -425,20 +472,25 @@ def _list_doctypes(search=None, module=None, limit=40):
 		filters.append(["name", "like", f"%{search}%"])
 
 	rows = frappe.get_all(
-		"DocType", filters=filters,
+		"DocType",
+		filters=filters,
 		fields=["name", "module", "is_submittable", "issingle"],
-		order_by="name asc", limit_page_length=max(limit * 6, 120))
+		order_by="name asc",
+		limit_page_length=max(limit * 6, 120),
+	)
 
 	out = []
 	for r in rows:
 		if r.name in SECRET_DOCTYPES or not frappe.has_permission(r.name, "read"):
 			continue
-		out.append({
-			"doctype": r.name,
-			"module": r.module,
-			**({"is_submittable": 1} if r.is_submittable else {}),
-			**({"single": 1} if r.issingle else {}),
-		})
+		out.append(
+			{
+				"doctype": r.name,
+				"module": r.module,
+				**({"is_submittable": 1} if r.is_submittable else {}),
+				**({"single": 1} if r.issingle else {}),
+			}
+		)
 		if len(out) >= limit:
 			break
 	return out
@@ -478,16 +530,18 @@ def _list_reports(search=None, doctype=None, limit=30):
 		filters.append(["name", "like", f"%{search}%"])
 
 	rows = frappe.get_all(
-		"Report", filters=filters,
+		"Report",
+		filters=filters,
 		fields=["name", "report_type", "ref_doctype", "module"],
-		order_by="name asc", limit_page_length=max(limit * 3, 60))
+		order_by="name asc",
+		limit_page_length=max(limit * 3, 60),
+	)
 
 	out = []
 	for r in rows:
 		if r.ref_doctype and not frappe.has_permission(r.ref_doctype, "read"):
 			continue
-		out.append({"report": r.name, "type": r.report_type,
-		            "on": r.ref_doctype, "module": r.module})
+		out.append({"report": r.name, "type": r.report_type, "on": r.ref_doctype, "module": r.module})
 		if len(out) >= limit:
 			break
 
@@ -528,6 +582,7 @@ def _remember_created(key, payload):
 
 # ─── The dispatcher ───────────────────────────────────────────────────────────
 
+
 def run(name, args):
 	"""Run one tool. Returns (text, failed) for the client to read.
 
@@ -542,28 +597,34 @@ def run(name, args):
 
 		if name == "resolve_period":
 			start, end, basis = _period(args.get("period"), args.get("company"))
-			return json.dumps({
-				"period": args.get("period"),
-				"from_date": str(start),
-				"to_date": str(end),
-				"days": (end - start).days + 1,
-				"basis": basis,
-				"note": "Filter with Between on these two dates, inclusive of both.",
-			}), False
+			return json.dumps(
+				{
+					"period": args.get("period"),
+					"from_date": str(start),
+					"to_date": str(end),
+					"days": (end - start).days + 1,
+					"basis": basis,
+					"note": "Filter with Between on these two dates, inclusive of both.",
+				}
+			), False
 
 		if name == "list_doctypes":
-			rows = _list_doctypes(args.get("search"), args.get("module"),
-			                      min(cint(args.get("limit") or 40), 100))
-			return _fit({"returned": len(rows), "data": rows},
-			            "Search for a word instead of listing everything."), False
+			rows = _list_doctypes(
+				args.get("search"), args.get("module"), min(cint(args.get("limit") or 40), 100)
+			)
+			return _fit(
+				{"returned": len(rows), "data": rows}, "Search for a word instead of listing everything."
+			), False
 
 		if name == "list_reports":
-			rows = _list_reports(args.get("search"), args.get("doctype"),
-			                     min(cint(args.get("limit") or 30), 60))
+			rows = _list_reports(
+				args.get("search"), args.get("doctype"), min(cint(args.get("limit") or 30), 60)
+			)
 			out = {"returned": len(rows), "data": rows}
 			if len(rows) > 10:
-				out["note"] = ("Filters are only read for ten reports or fewer. "
-				               "Search again for the one you want.")
+				out["note"] = (
+					"Filters are only read for ten reports or fewer. Search again for the one you want."
+				)
 			return _fit(out, "Search for a word instead of listing everything."), False
 
 		if name == "list_documents":
@@ -574,7 +635,8 @@ def run(name, args):
 				fields=args.get("fields") or ["name"],
 				filters=args.get("filters"),
 				order_by=args.get("order_by") or "modified desc",
-				limit_page_length=limit)
+				limit_page_length=limit,
+			)
 			# The warning goes FIRST: long results get tail-truncated, so a note
 			# after the rows would be cut off in exactly the case that needs it.
 			out = {}
@@ -592,8 +654,7 @@ def run(name, args):
 			doctype = _doctype(args)
 			doc = frappe.get_doc(doctype, args["name"])
 			doc.check_permission("read")
-			return _fit(doc.as_dict(),
-			            "Use list_documents with named fields for less data."), False
+			return _fit(doc.as_dict(), "Use list_documents with named fields for less data."), False
 
 		if name == "count_documents":
 			doctype = _doctype(args)
@@ -604,17 +665,25 @@ def run(name, args):
 		if name == "aggregate":
 			doctype = _doctype(args)
 			sums = [f for f in (args.get("sum_fields") or []) if f]
-			rows = _aggregate(doctype, filters=args.get("filters"), sum_fields=sums,
-			                  group_by=args.get("group_by"),
-			                  limit=min(cint(args.get("limit") or 20), 50))
+			rows = _aggregate(
+				doctype,
+				filters=args.get("filters"),
+				sum_fields=sums,
+				group_by=args.get("group_by"),
+				limit=min(cint(args.get("limit") or 20), 50),
+			)
 			if args.get("group_by"):
-				return _fit({"group_by": args["group_by"], "data": rows},
-				            "Lower the limit to see fewer groups."), False
+				return _fit(
+					{"group_by": args["group_by"], "data": rows}, "Lower the limit to see fewer groups."
+				), False
 			row = rows[0] if rows else {}
-			return json.dumps({
-				"count": cint(row.get("_count")),
-				"totals": {f: flt(row.get(f)) for f in sums},
-			}, default=str), False
+			return json.dumps(
+				{
+					"count": cint(row.get("_count")),
+					"totals": {f: flt(row.get(f)) for f in sums},
+				},
+				default=str,
+			), False
 
 		if name == "search_link":
 			from frappe.desk.search import search_link as _search_link
@@ -635,26 +704,32 @@ def run(name, args):
 					**({"options": f.options} if f.options else {}),
 				}
 				for f in meta.fields
-				if f.fieldtype not in ("Section Break", "Column Break", "Tab Break",
-				                       "HTML", "Fold")
+				if f.fieldtype not in ("Section Break", "Column Break", "Tab Break", "HTML", "Fold")
 			]
-			return _fit({
-				"doctype": doctype,
-				"is_submittable": bool(meta.is_submittable),
-				"required": [f["fieldname"] for f in fields if f.get("reqd")],
-				"fields": fields,
-			}, "The required fields are listed separately; start with those."), False
+			return _fit(
+				{
+					"doctype": doctype,
+					"is_submittable": bool(meta.is_submittable),
+					"required": [f["fieldname"] for f in fields if f.get("reqd")],
+					"fields": fields,
+				},
+				"The required fields are listed separately; start with those.",
+			), False
 
 		if name == "run_report":
 			from frappe.desk.query_report import run as run_query_report
 
-			res = run_query_report(args["report_name"], filters=args.get("filters") or {},
-			                       ignore_prepared_report=True)
-			return _fit({
-				"report": args["report_name"],
-				"columns": [c.get("label") for c in res.get("columns", [])],
-				"rows": (res.get("result") or [])[:20],
-			}, "Filter the report down, or read the figures from aggregate."), False
+			res = run_query_report(
+				args["report_name"], filters=args.get("filters") or {}, ignore_prepared_report=True
+			)
+			return _fit(
+				{
+					"report": args["report_name"],
+					"columns": [c.get("label") for c in res.get("columns", [])],
+					"rows": (res.get("result") or [])[:20],
+				},
+				"Filter the report down, or read the figures from aggregate.",
+			), False
 
 		if name == "open_in_erpnext":
 			return json.dumps({"url": _desk_url(args)}), False
@@ -670,10 +745,16 @@ def run(name, args):
 			once = _dedupe_key(name, args)
 			seen = _already_created(once)
 			if seen:
-				return json.dumps(dict(seen, deduplicated=True, note=(
-					"An identical request moments ago created this. Nothing new was "
-					"created. Show the user this document rather than making another."
-				))), False
+				return json.dumps(
+					dict(
+						seen,
+						deduplicated=True,
+						note=(
+							"An identical request moments ago created this. Nothing new was "
+							"created. Show the user this document rather than making another."
+						),
+					)
+				), False
 
 			data = _enrich(doctype, _clean(args.get("data")))
 			data["doctype"] = doctype
@@ -690,10 +771,18 @@ def run(name, args):
 				**({"grand_total": flt(total)} if total else {}),
 			}
 			_remember_created(once, made)
-			return json.dumps(dict(made, note=(
-				"DRAFT created. The user must open it and submit it themselves. "
-				"Do NOT tell them it is submitted; you have no tool that can submit.")
-				if draft else "Master record created (live)."), default=str), False
+			return json.dumps(
+				dict(
+					made,
+					note=(
+						"DRAFT created. The user must open it and submit it themselves. "
+						"Do NOT tell them it is submitted; you have no tool that can submit."
+					)
+					if draft
+					else "Master record created (live).",
+				),
+				default=str,
+			), False
 
 		if name == "update_record":
 			doctype = _doctype(args)
@@ -701,17 +790,20 @@ def run(name, args):
 				return _err(_("The connector may not change {0}.").format(doctype)), True
 			doc = frappe.get_doc(doctype, args["name"])
 			if cint(doc.docstatus) != 0:
-				return _err(_("{0} is submitted. Submitted documents cannot be edited.")
-				            .format(args["name"])), True
+				return _err(
+					_("{0} is submitted. Submitted documents cannot be edited.").format(args["name"])
+				), True
 			doc.check_permission("write")
 			for k, v in _clean(args.get("data")).items():
 				doc.set(k, v)
 			doc.save()
-			return json.dumps({
-				"success": True,
-				"name": doc.name,
-				"url": frappe.utils.get_url(desk_link(doctype, doc.name)),
-			}), False
+			return json.dumps(
+				{
+					"success": True,
+					"name": doc.name,
+					"url": frappe.utils.get_url(desk_link(doctype, doc.name)),
+				}
+			), False
 
 		if name == "add_comment":
 			doctype = _doctype(args)
@@ -721,13 +813,15 @@ def run(name, args):
 			doc = frappe.get_doc(doctype, args["name"])
 			doc.check_permission("read")
 			doc.add_comment("Comment", text)
-			return json.dumps({
-				"success": True,
-				"doctype": doctype,
-				"name": doc.name,
-				"url": frappe.utils.get_url(desk_link(doctype, doc.name)),
-				"note": "Comment added to the timeline. No field on the document changed.",
-			}), False
+			return json.dumps(
+				{
+					"success": True,
+					"doctype": doctype,
+					"name": doc.name,
+					"url": frappe.utils.get_url(desk_link(doctype, doc.name)),
+					"note": "Comment added to the timeline. No field on the document changed.",
+				}
+			), False
 
 		# Reached only if the catalogue grew a name this dispatcher has never
 		# heard of. Including, and this is the point, "submit_record".
@@ -781,7 +875,7 @@ def _query(filters):
 			op, val = value
 			if isinstance(val, (list, tuple)):
 				val = ",".join(str(v) for v in val)
-			pairs.append((field, f"[\"{op}\",\"{val}\"]"))
+			pairs.append((field, f'["{op}","{val}"]'))
 		else:
 			pairs.append((field, value))
 	return ("?" + urlencode(pairs)) if pairs else ""

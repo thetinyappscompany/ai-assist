@@ -92,46 +92,6 @@ def dev_mode():
 		return False
 
 
-def rate_for(provider, model):
-	"""(input_per_million, output_per_million, currency) or None if unrated."""
-	if not model:
-		return None
-	row = frappe.db.get_value(
-		"AI Model Rate",
-		{"model": model, "enabled": 1},
-		["input_rate_per_million", "output_rate_per_million", "currency"],
-		as_dict=True,
-	)
-	if not row and provider:
-		row = frappe.db.get_value(
-			"AI Model Rate",
-			{"provider": provider, "enabled": 1, "model": ("in", ("", None))},
-			["input_rate_per_million", "output_rate_per_million", "currency"],
-			as_dict=True,
-		)
-	if not row:
-		return None
-	return (
-		float(row.input_rate_per_million or 0),
-		float(row.output_rate_per_million or 0),
-		row.currency or "INR",
-	)
-
-
-def compute_cost(provider, model, input_tokens, output_tokens):
-	"""(cost, currency, rated). Unrated models cost 0 and say so.
-
-	A missing rate must not silently read as "this call was free" — the `rated`
-	flag is what separates a genuinely free call from one nobody has priced yet.
-	"""
-	r = rate_for(provider, model)
-	if not r:
-		return 0.0, (frappe.db.get_default("currency") or "INR"), False
-	in_rate, out_rate, currency = r
-	cost = (int(input_tokens or 0) * in_rate + int(output_tokens or 0) * out_rate) / 1_000_000.0
-	return round(cost, 6), currency, True
-
-
 def _shorten(v):
 	if v is None:
 		return None
@@ -189,10 +149,10 @@ def log_call(
 		usage = usage or {}
 		in_tok = int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
 		out_tok = int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
-		if relayed:
-			cost, currency, rated = 0.0, None, 0
-		else:
-			cost, currency, rated = compute_cost(provider, model, in_tok, out_tok)
+		# Nothing is priced here. This site is told what an answer cost it in
+		# credits and nothing about what it cost to produce, so a row carries no
+		# money of its own.
+		cost, currency, rated = 0.0, None, 0
 
 		ctx = get_context()
 		doc = {
