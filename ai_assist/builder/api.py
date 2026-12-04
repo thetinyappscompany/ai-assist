@@ -114,7 +114,7 @@ def inspect(target_doctype: str, target_name: str):
 # ─── staging ─────────────────────────────────────────────────────────────────
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def propose(
 	title: str | None = None,
 	summary: str | None = None,
@@ -224,16 +224,16 @@ def pending(limit: int | str | None = 10):
 # ─── deciding ────────────────────────────────────────────────────────────────
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def apply(name: str, channel: str | None = "Desk"):
 	return engine.apply_build(name, channel=channel)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def revert(name: str):
 	return engine.revert_build(name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def discard(name: str):
 	return engine.discard_build(name)

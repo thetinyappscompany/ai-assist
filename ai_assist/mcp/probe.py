@@ -55,7 +55,7 @@ def _skip(results, label, tool, why):
 	results.append({"step": label, "tool": tool, "ok": None, "detail": why})
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def run(write: int | str = 0, as_user: str | None = None):
 	"""Every tool, once, against this site. Returns rows a person can read.
 
