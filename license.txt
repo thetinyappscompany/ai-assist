@@ -1,3 +1,41 @@
+AI Assist - No-Resale Condition
+
+Software:            AI Assist
+Licensor:            The Tiny App Company
+Underlying license:  MIT License (full text below)
+
+The Software is made available under the MIT License set out below, as
+modified by this condition. Where this condition and the MIT License
+conflict, this condition prevails.
+
+1. No resale. The rights granted under the MIT License do not include any
+   right to sell the Software. You may not, for a fee or any other
+   consideration:
+   (a) sell, resell, rent, lease or sublicense the Software, or any
+       modified or derived version of it, whether on its own or bundled
+       with other products; or
+   (b) offer the Software, or any product or service whose value comes
+       mainly from the functionality of the Software, to third parties as
+       a paid product, paid hosted service or paid subscription.
+
+2. Permitted use. You may use, copy and modify the Software for your own
+   internal purposes, and may share it with others free of charge,
+   provided this condition and the MIT License text below accompany every
+   copy. Charging a fee for installing, customising or supporting the
+   Software for a party that itself holds the Software under this license
+   is not resale.
+
+3. Commercial license. Any use not permitted above requires a separate
+   written license from the Licensor. Contact: apps@thetinyappscompany.com
+
+4. Termination. All rights granted to you end automatically if you breach
+   this condition.
+
+5. Notices. Any license notice or attribution required by the MIT License
+   must also include this condition.
+
+----------------------------------------------------------------------
+
 MIT License
 
 Copyright (c) 2026 The Tiny App Company
