@@ -152,16 +152,65 @@ extend_bootinfo = ["ai_assist.guide.boot"]
 # ---------------
 # Hook on document methods and events
 
-# Every document that is created, submitted or cancelled passes through here,
-# so the handler does one cached lookup and nothing else unless a WhatsApp
-# alert has been set up for that kind of document. It never raises.
-_ALERT = "ai_assist.ai_assist.doctype.ai_assist_alert.ai_assist_alert.on_event"
+# WhatsApp alerts. Only the kinds of document named here are watched, so saving
+# anything else on the site costs nothing at all. For these, the handler does
+# one cached lookup and nothing more unless an alert has been set up for that
+# kind of document. It never raises. Types from an app that is not installed
+# are simply never saved, so their rows do nothing.
+_ON_ALERT = "ai_assist.ai_assist.doctype.ai_assist_alert.ai_assist_alert.on_event"
+_ALERT = {"after_insert": _ON_ALERT, "on_submit": _ON_ALERT, "on_cancel": _ON_ALERT}
 doc_events = {
-	"*": {
-		"after_insert": _ALERT,
-		"on_submit": _ALERT,
-		"on_cancel": _ALERT,
-	}
+	"Lead": _ALERT,
+	"Opportunity": _ALERT,
+	"Prospect": _ALERT,
+	"Appointment": _ALERT,
+	"Customer": _ALERT,
+	"Quotation": _ALERT,
+	"Sales Order": _ALERT,
+	"Delivery Note": _ALERT,
+	"Sales Invoice": _ALERT,
+	"POS Invoice": _ALERT,
+	"Blanket Order": _ALERT,
+	"Supplier": _ALERT,
+	"Material Request": _ALERT,
+	"Request for Quotation": _ALERT,
+	"Supplier Quotation": _ALERT,
+	"Purchase Order": _ALERT,
+	"Purchase Receipt": _ALERT,
+	"Purchase Invoice": _ALERT,
+	"Subcontracting Order": _ALERT,
+	"Subcontracting Receipt": _ALERT,
+	"Payment Entry": _ALERT,
+	"Payment Request": _ALERT,
+	"Journal Entry": _ALERT,
+	"Dunning": _ALERT,
+	"Item": _ALERT,
+	"Stock Entry": _ALERT,
+	"Stock Reconciliation": _ALERT,
+	"Pick List": _ALERT,
+	"Delivery Trip": _ALERT,
+	"Quality Inspection": _ALERT,
+	"BOM": _ALERT,
+	"Work Order": _ALERT,
+	"Job Card": _ALERT,
+	"Production Plan": _ALERT,
+	"Asset": _ALERT,
+	"Asset Repair": _ALERT,
+	"Maintenance Visit": _ALERT,
+	"Warranty Claim": _ALERT,
+	"Issue": _ALERT,
+	"Project": _ALERT,
+	"Task": _ALERT,
+	"Timesheet": _ALERT,
+	"ToDo": _ALERT,
+	"Employee": _ALERT,
+	"Job Applicant": _ALERT,
+	"Leave Application": _ALERT,
+	"Attendance": _ALERT,
+	"Expense Claim": _ALERT,
+	"Employee Advance": _ALERT,
+	"Salary Slip": _ALERT,
+	"Payroll Entry": _ALERT,
 }
 
 # Scheduled Tasks
