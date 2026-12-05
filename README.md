@@ -70,15 +70,10 @@ What that means for your data:
 - It is the same ERPNext expert in the app and on WhatsApp: it reads your figures, drafts documents, and explains
   how something is done in ERPNext or why something was refused.
 
-### Installation
+### Getting it
 
-You can install this app using the [bench](https://github.com/frappe/bench) CLI:
-
-```bash
-cd $PATH_TO_YOUR_BENCH
-bench get-app https://github.com/thetinyappscompany/ai-assist --branch version-16
-bench install-app ai_assist
-```
+AI Assist is installed from the Frappe Cloud Marketplace like any other app: open your site, choose **Apps**, and
+add **AI Assist**. For a bench you host yourself, see [docs/INSTALL.md](docs/INSTALL.md).
 
 ### After installing
 

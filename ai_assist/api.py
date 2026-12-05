@@ -267,6 +267,7 @@ def _remember(kind, content):
 			}
 		)
 		doc.insert(ignore_permissions=True)
+		# What the person just told us is kept even if the answer after it fails.
 		frappe.db.commit()
 	except Exception:
 		pass

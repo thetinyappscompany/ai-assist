@@ -193,7 +193,7 @@ def _apply_step(step):
 
 	if step.action == "Create":
 		_store(step, "before", None)
-		doc = frappe.get_doc(dict(payload, doctype=step.target_doctype))
+		doc = frappe.get_doc({**payload, "doctype": step.target_doctype})
 		doc.insert()
 		step.db_set("target_name", doc.name, update_modified=False)
 		return doc.name
@@ -224,7 +224,7 @@ def _revert_step(step):
 
 	if step.action == "Delete":
 		if before and not frappe.db.exists(step.target_doctype, step.target_name):
-			frappe.get_doc(dict(before, doctype=step.target_doctype)).insert(set_name=step.target_name)
+			frappe.get_doc({**before, "doctype": step.target_doctype}).insert(set_name=step.target_name)
 		return
 
 	if before and frappe.db.exists(step.target_doctype, step.target_name):
@@ -286,6 +286,7 @@ def apply_build(name, channel="Desk"):
 					)
 			step.db_set({"state": "Failed", "error": str(e)[:500]}, update_modified=False)
 			build.db_set({"status": "Failed", "error": str(e)[:500]}, update_modified=False)
+			# The error below rolls the request back; what failed and why is kept.
 			frappe.db.commit()
 			frappe.clear_cache()
 			raise
@@ -296,7 +297,7 @@ def apply_build(name, channel="Desk"):
 		# durable AND has its `before` saved, which is exactly what the undo
 		# below reads. Rolling back instead would erase the snapshots of the
 		# steps we still have to take back.
-		frappe.db.commit()
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		done.append(step)
 
 	build.db_set(
@@ -309,7 +310,10 @@ def apply_build(name, channel="Desk"):
 		},
 		update_modified=False,
 	)
-	frappe.db.commit()
+	# The change is live by now (new fields are DDL, which no rollback undoes),
+	# so the record that says so is saved before the caches are dropped: another
+	# worker refilling its cache must read the new state, not the old one.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	# A new field or workflow is invisible until the caches holding the old
 	# meta are dropped.
 	frappe.clear_cache()
@@ -340,7 +344,9 @@ def revert_build(name):
 		},
 		update_modified=False,
 	)
-	frappe.db.commit()
+	# What was put back stays put back. The throw below, when part of it could
+	# not be, would otherwise roll away the record of the steps that were.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	frappe.clear_cache()
 	if failures:
 		frappe.throw(_("Some of it could not be put back: {0}").format("; ".join(failures)))
@@ -353,5 +359,4 @@ def discard_build(name):
 	if build.status == "Applied":
 		frappe.throw(_("That one is live. Take it back instead of discarding it."))
 	build.db_set("status", "Discarded", update_modified=False)
-	frappe.db.commit()
 	return {"ok": True, "name": build.name, "status": "Discarded"}

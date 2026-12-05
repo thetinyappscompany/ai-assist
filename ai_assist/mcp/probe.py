@@ -27,6 +27,7 @@ import json
 import frappe
 from frappe import _
 
+from ai_assist.acting import acting_as
 from ai_assist.mcp import catalogue, execute
 
 SETTINGS = "AI Assist Settings"
@@ -68,19 +69,13 @@ def run(write: int | str = 0, as_user: str | None = None):
 	if not frappe.has_permission(SETTINGS, "read"):
 		frappe.throw(_("Only an administrator can test the connector."), frappe.PermissionError)
 
-	restore = None
 	if as_user and as_user != frappe.session.user:
 		if not frappe.has_permission(SETTINGS, "write"):
 			frappe.throw(_("Only an administrator can test as another user."), frappe.PermissionError)
 		if not frappe.db.exists("User", as_user):
 			frappe.throw(_("There is no user {0} on this site.").format(as_user))
-		restore = frappe.session.user
-		frappe.set_user(as_user)
-	try:
+	with acting_as(as_user):
 		return _walk(write)
-	finally:
-		if restore:
-			frappe.set_user(restore)
 
 
 def _walk(write=0):
@@ -340,6 +335,7 @@ def _tidy(name):
 		return
 	try:
 		frappe.delete_doc("ToDo", name, force=True, ignore_permissions=True)
+		# The self-test's own record is gone for good, whatever the next step does.
 		frappe.db.commit()
 	except Exception:
 		frappe.db.rollback()

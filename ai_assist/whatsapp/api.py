@@ -19,6 +19,8 @@ import requests
 from frappe import _
 from frappe.utils import cint, now_datetime
 
+from ai_assist.acting import acting_as
+
 DEFAULT_NODE_URL = "http://127.0.0.1:8088"
 NODE_TIMEOUT = 30
 # A document sent as a PDF. One answer carries a few and no more, and one that
@@ -174,8 +176,7 @@ def _call_node(path, payload=None, method="POST"):
 
 # ── client-facing API (tenant ERPNext sites) ─────────────────────────────────
 # Open to guests on purpose: _client_instance() checks the instance's own credentials.
-# nosemgrep: guest-whitelisted-method
-@frappe.whitelist(allow_guest=True, methods=["POST"])
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 def send(
 	to: str | int | None = None,
 	text: str | None = None,
@@ -204,7 +205,9 @@ def send(
 			"file_name": file_name,
 		}
 	).insert(ignore_permissions=True)
-	frappe.db.commit()
+	# The gateway reports delivery back in a request of its own, which has to
+	# find this row, and a send that fails below still leaves its record behind.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 	try:
 		res = _node(
@@ -220,15 +223,16 @@ def send(
 		)
 	except Exception as e:
 		msg.db_set({"status": "Failed", "error": str(e)[:500]})
+		# The error below rolls the request back; the failure itself is kept.
 		frappe.db.commit()
 		raise
 
 	msg.db_set({"status": "Sent", "wa_message_id": res.get("id")})
-	frappe.db.commit()
 	return {"ok": True, "message": msg.name, "wa_message_id": res.get("id")}
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
+# Open to guests on purpose: _client_instance() checks the instance's own credentials.
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 def status():
 	"""Connection state of the caller's own instance."""
 	instance = _client_instance()
@@ -386,7 +390,9 @@ def incoming():
 
 	if data.get("media_b64"):
 		_attach_media(msg, data)
-	frappe.db.commit()
+	# WhatsApp hands a message over once. It is kept from here on, whatever
+	# goes wrong while the rest of this request works out what to do with it.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 	if chat:
 		frappe.db.set_value(
@@ -603,12 +609,8 @@ def autoreply(message_name):
 	# the same user the agent will answer as.
 	if msg.message_type == "audio" and not (msg.body or "").strip():
 		_set_typing(inst, msg.from_number, True, ttl=90)
-		prev = frappe.session.user
-		try:
-			frappe.set_user(as_user)
+		with acting_as(as_user):
 			heard = _voice_text(msg)
-		finally:
-			frappe.set_user(prev)
 		if not heard:
 			_send_reply(
 				inst,
@@ -619,25 +621,23 @@ def autoreply(message_name):
 	if not (msg.body or "").strip():
 		return
 
-	prev = frappe.session.user
+	from ai_assist.ai import telemetry
+
 	_set_typing(inst, msg.from_number, True, ttl=90)
 	# Documents the answer wants sent with it. Passing the list is what says
 	# this channel can carry a file.
 	wanted = []
 	try:
-		frappe.set_user(as_user)
-		from ai_assist.ai import telemetry
-
-		telemetry.set_context(
-			channel="WhatsApp",
-			user=as_user,
-			agent=inst.get("auto_reply_agent") or "analyst",
-			reference_doctype="WhatsApp Message",
-			reference_name=msg.name,
-		)
-		reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst", gate, attach=wanted)
+		with acting_as(as_user):
+			telemetry.set_context(
+				channel="WhatsApp",
+				user=as_user,
+				agent=inst.get("auto_reply_agent") or "analyst",
+				reference_doctype="WhatsApp Message",
+				reference_name=msg.name,
+			)
+			reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst", gate, attach=wanted)
 	finally:
-		frappe.set_user(prev)
 		telemetry.clear_context()
 	if reply:
 		# A transcript is a guess, so show the user what was heard before acting
@@ -848,7 +848,9 @@ def _send_reply(inst, msg, text):
 			)
 	except Exception as e:
 		out.db_set({"status": "Failed", "error": str(e)[:500]})
-	frappe.db.commit()
+	# The reply has left for the phone and cannot be recalled, so the record of
+	# it is kept even if a later step of the same job fails and rolls back.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 
 class CannotAttach(Exception):
@@ -866,9 +868,7 @@ def _print_as(wanted, as_user):
 	"""
 	doctype = str(wanted.get("doctype") or "").strip()
 	name = str(wanted.get("name") or "").strip()
-	prev = frappe.session.user
-	try:
-		frappe.set_user(as_user)  # nosemgrep: frappe-setuser
+	with acting_as(as_user):
 		meta = frappe.get_meta(doctype) if doctype and frappe.db.exists("DocType", doctype) else None
 		if not meta or meta.istable or meta.issingle or not name or not frappe.db.exists(doctype, name):
 			raise CannotAttach(_("I could not find {0} {1}.").format(doctype, name))
@@ -892,8 +892,6 @@ def _print_as(wanted, as_user):
 		):
 			print_format = ""
 		pdf = frappe.get_print(doctype, name, print_format=print_format or None, as_pdf=True, doc=doc)
-	finally:
-		frappe.set_user(prev)  # nosemgrep: frappe-setuser
 	if not pdf:
 		raise CannotAttach(_("{0} {1} printed as an empty page.").format(doctype, name))
 	if len(pdf) > MAX_DOCUMENT_BYTES:
@@ -968,7 +966,9 @@ def _send_document(inst, msg, wanted, as_user):
 	except Exception as e:
 		out.db_set({"status": "Failed", "error": str(e)[:500]})
 		sent = False
-	frappe.db.commit()
+	# The PDF has left for the phone, or failed to: either way the record of
+	# the attempt outlives whatever the rest of the job does.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	if not sent:
 		_send_reply(inst, msg, _("Sorry, I could not send the PDF of {0}.").format(label))
 	return sent
@@ -999,17 +999,13 @@ def _send_voice(inst, msg, text, as_user):
 	"""
 	from ai_assist.ai import brain
 
-	prev = frappe.session.user
 	try:
 		# Asked as the same person the answer was built for, as the transcript is.
-		# The `finally` below hands the job back to whoever it ran as.
-		frappe.set_user(as_user)  # nosemgrep: frappe-setuser
-		spoken = brain.speak(text) or {}
+		with acting_as(as_user):
+			spoken = brain.speak(text) or {}
 	except Exception as e:
 		frappe.log_error(title="WhatsApp voice reply failed", message=str(e)[:500])
 		return False
-	finally:
-		frappe.set_user(prev)  # nosemgrep: frappe-setuser
 
 	audio = spoken.get("audio")
 	if not audio:
@@ -1050,7 +1046,9 @@ def _send_voice(inst, msg, text, as_user):
 	except Exception as e:
 		out.db_set({"status": "Failed", "error": str(e)[:500]})
 		sent = False
-	frappe.db.commit()
+	# The voice note has left for the phone, or failed to: the record of the
+	# attempt outlives whatever the rest of the job does.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	return sent
 
 
@@ -1076,7 +1074,9 @@ def session_event():
 		update["restricted"] = 1 if data.get("restricted") else 0
 		update["restricted_detail"] = data.get("detail") or ""
 	frappe.db.set_value("WhatsApp Instance", instance, update)
-	frappe.db.commit()
+	# The open form is told to reload a few lines down and reads the record at
+	# once, from another request, so the new status has to be there by then.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 	# Tell whoever has this number's form open, and nobody else: the message
 	# carries the phone number. Pairing is the case that matters: the QR is
@@ -1135,7 +1135,6 @@ def forward_to_client(message_name):
 			msg.db_set("error", f"webhook HTTP {r.status_code}: {r.text[:200]}")
 	except requests.RequestException as e:
 		msg.db_set("error", f"webhook unreachable: {str(e)[:200]}")
-	frappe.db.commit()
 
 
 # ── admin (gateway operators, normal Frappe auth) ────────────────────────────

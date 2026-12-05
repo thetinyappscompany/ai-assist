@@ -94,7 +94,9 @@ def _store(fetched):
 			"mcp_catalogue_on": now_datetime(),
 		},
 	)
-	frappe.db.commit()
+	# The list is often fetched while answering a read, and Frappe does not save
+	# what a read writes. Without this it would be fetched again on every call.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 
 def catalogue(refresh=False):
