@@ -17,6 +17,10 @@ customer installs on their own ERPNext site.
 - **Only your team.** A whitelist of numbers, each tied to one ERPNext user and answered with that user's
   permissions. Any other number gets nothing.
 - **Linked in a minute.** Scan one code with the phone that holds your business number, as for WhatsApp Web.
+- **Briefings, without asking.** Write a question once and choose when: every day, on weekdays, weekly or monthly.
+  The answer arrives on that person's WhatsApp each time, built from what they are allowed to see.
+- **Alerts the moment it happens.** A large order submitted, an invoice cancelled, a new lead. The people you name
+  are told on WhatsApp straight away. No credits are used. See `docs/BRIEFINGS-AND-ALERTS.md`.
 
 **On every Desk page**
 
@@ -35,6 +39,8 @@ customer installs on their own ERPNext site.
   site and spends no credits. Works with any MCP client. See `docs/CONNECTOR.md`.
 - **Builder: change the ERP by asking.** A field, a workflow, a report, a view. Every change is staged for a
   System Manager to review, apply, and take back.
+- **Business notes: teach it your business.** Your financial year, your price lists, what things are called
+  here. Written down once, and every answer takes them into account, in the app and on WhatsApp.
 - **A welcome guide** that walks through setup step by step, and a status page that says plainly what is wrong.
 - **Usage you can see.** Every answer logged with who asked, from where and what it cost; a usage report; a
   credits page to top up. Stored questions can be switched off or deleted after a set number of days.

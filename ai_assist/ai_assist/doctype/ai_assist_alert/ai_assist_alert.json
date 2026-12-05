@@ -1,0 +1,184 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-05 00:00:00.000000",
+ "description": "A WhatsApp message to people on the team when a document is created, submitted or cancelled.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "enabled",
+  "column_break_who",
+  "recipients",
+  "section_when",
+  "document_type",
+  "event",
+  "column_break_when",
+  "field",
+  "operator",
+  "value",
+  "section_message",
+  "message",
+  "column_break_message",
+  "max_per_hour",
+  "section_last",
+  "last_sent",
+  "sent_count",
+  "column_break_last",
+  "last_error"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Shown at the top of the message, for example \"Large order\"."
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Switched On",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_who",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "recipients",
+   "fieldtype": "Table MultiSelect",
+   "label": "Tell",
+   "options": "AI Assist Alert Recipient",
+   "reqd": 1,
+   "description": "People on the WhatsApp team list. Each is told only about documents they are allowed to open."
+  },
+  {
+   "fieldname": "section_when",
+   "fieldtype": "Section Break",
+   "label": "When"
+  },
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Link",
+   "label": "Document",
+   "options": "DocType",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "event",
+   "fieldtype": "Select",
+   "label": "Is",
+   "options": "Created\nSubmitted\nCancelled",
+   "default": "Submitted",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_when",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "field",
+   "fieldtype": "Select",
+   "label": "And Only If",
+   "description": "Leave empty to be told about every one."
+  },
+  {
+   "fieldname": "operator",
+   "fieldtype": "Select",
+   "label": "Is",
+   "options": "\nequals\nis not\nis more than\nis at least\nis less than\nis at most\ncontains",
+   "depends_on": "eval:doc.field",
+   "mandatory_depends_on": "eval:doc.field"
+  },
+  {
+   "fieldname": "value",
+   "fieldtype": "Data",
+   "label": "Value",
+   "depends_on": "eval:doc.field"
+  },
+  {
+   "fieldname": "section_message",
+   "fieldtype": "Section Break",
+   "label": "What to say"
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message",
+   "description": "Leave empty for a plain summary with a link. To write your own, put a field's name in braces: {customer} ordered {grand_total}."
+  },
+  {
+   "fieldname": "column_break_message",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "max_per_hour",
+   "fieldtype": "Int",
+   "label": "At Most This Many An Hour",
+   "default": "20",
+   "description": "A bulk import should not turn into a hundred messages. Anything past this in one hour is left unsent."
+  },
+  {
+   "fieldname": "section_last",
+   "fieldtype": "Section Break",
+   "label": "Last time"
+  },
+  {
+   "fieldname": "last_sent",
+   "fieldtype": "Datetime",
+   "label": "Last Sent",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sent_count",
+   "fieldtype": "Int",
+   "label": "Sent So Far",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_last",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_error",
+   "fieldtype": "Small Text",
+   "label": "Why Not",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.last_error"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-05 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Ai Assist",
+ "name": "AI Assist Alert",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "print": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

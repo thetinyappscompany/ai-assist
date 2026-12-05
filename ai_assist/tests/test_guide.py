@@ -312,3 +312,23 @@ class TestTheGuideCanBeFound(unittest.TestCase):
 		new = self._read("ai_assist", "sidebar", "ai_assist", "ai_assist.json")["items"]
 		old = self._read("workspace_sidebar", "ai_assist.json")["items"]
 		self.assertEqual([i["label"] for i in new], [i["label"] for i in old])
+
+	def test_briefings_alerts_and_notes_are_in_the_menu_and_on_the_guide(self):
+		wanted = {
+			"Briefings": "AI Assist Briefing",
+			"Alerts": "AI Assist Alert",
+			"Business Notes": "AI Assist Note",
+		}
+		for parts in (
+			("ai_assist", "sidebar", "ai_assist", "ai_assist.json"),
+			("workspace_sidebar", "ai_assist.json"),
+		):
+			listed = {i["label"]: i.get("link_to") for i in self._read(*parts)["items"]}
+			for label, doctype in wanted.items():
+				self.assertEqual(listed.get(label), doctype, parts)
+		with open(
+			os.path.join(APP, "ai_assist", "page", "ai_assist_guide", "ai_assist_guide.js"), encoding="utf-8"
+		) as f:
+			page = f.read()
+		for doctype in wanted.values():
+			self.assertIn(f'frappe.set_route("List", "{doctype}")', page)

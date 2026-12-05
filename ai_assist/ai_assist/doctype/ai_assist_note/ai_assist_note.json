@@ -1,0 +1,65 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-05 00:00:00.000000",
+ "description": "Facts about how this company works that the assistant keeps in mind for everybody: terms, exceptions, what things are called here.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "note",
+  "enabled",
+  "column_break_about",
+  "about"
+ ],
+ "fields": [
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Note",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "One fact about how this company works, in a sentence or two. For example: \"Our financial year runs April to March.\" or \"Distributor prices are in the price list called Wholesale.\""
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "In Use",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_about",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "about",
+   "fieldtype": "HTML",
+   "options": "<p class=\"text-muted small\">The assistant keeps these in mind for everybody, in the app and on WhatsApp. A note changes how a question is understood. It never changes what a person is allowed to see.</p>"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-05 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Ai Assist",
+ "name": "AI Assist Note",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "print": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

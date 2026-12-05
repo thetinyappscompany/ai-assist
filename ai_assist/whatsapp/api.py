@@ -793,6 +793,7 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 
 	try:
 		from ai_assist.ai.agent import run_agent
+		from ai_assist.ai_assist.doctype.ai_assist_note import ai_assist_note as notes
 
 		# What the agent may do is settled upstream, including the fact that a
 		# WhatsApp thread has no Desk to navigate. The one thing only this side
@@ -804,6 +805,8 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 			text,
 			_chat_history(msg),
 			mode="desk",
+			# What the company has written down about itself, the same as in the app.
+			extra_system=notes.as_context() or None,
 			# Builder is a conversation, never a one-liner: an instant canned
 			# answer mid-way through "what should I call it" would throw the
 			# thread away and the user would have to start again.

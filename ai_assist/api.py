@@ -416,10 +416,13 @@ def desk_chat(
 			"history": [],
 		}
 
+	from ai_assist.ai_assist.doctype.ai_assist_note import ai_assist_note as notes
+
+	# What the company has written down about itself goes with every question.
+	extra = notes.as_context()
 	mem = _memories()
-	extra = ""
 	if mem and can_draft:
-		extra = "\n\nMEMORY (from earlier sessions):\n" + "\n".join(f"- [{m.kind}] {m.content}" for m in mem)
+		extra += "\n\nMEMORY (from earlier sessions):\n" + "\n".join(f"- [{m.kind}] {m.content}" for m in mem)
 	try:
 		# The registry answers a fresh question for free upstream, before any
 		# model is called. Never mid-thread or on a pending draft, where it

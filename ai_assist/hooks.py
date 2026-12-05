@@ -152,13 +152,17 @@ extend_bootinfo = ["ai_assist.guide.boot"]
 # ---------------
 # Hook on document methods and events
 
-# doc_events = {
-# 	"*": {
-# 		"on_update": "method",
-# 		"on_cancel": "method",
-# 		"on_trash": "method"
-# 	}
-# }
+# Every document that is created, submitted or cancelled passes through here,
+# so the handler does one cached lookup and nothing else unless a WhatsApp
+# alert has been set up for that kind of document. It never raises.
+_ALERT = "ai_assist.ai_assist.doctype.ai_assist_alert.ai_assist_alert.on_event"
+doc_events = {
+	"*": {
+		"after_insert": _ALERT,
+		"on_submit": _ALERT,
+		"on_cancel": _ALERT,
+	}
+}
 
 # Scheduled Tasks
 # ---------------
@@ -173,6 +177,12 @@ scheduler_events = {
 		"ai_assist.ai.federation.push_pending",
 		"ai_assist.ai.federation.pull_config",
 	],
+	"cron": {
+		# Briefings that have come due are started. Does nothing when there are none.
+		"*/10 * * * *": [
+			"ai_assist.ai_assist.doctype.ai_assist_briefing.ai_assist_briefing.send_due",
+		],
+	},
 }
 
 # scheduler_events = {
