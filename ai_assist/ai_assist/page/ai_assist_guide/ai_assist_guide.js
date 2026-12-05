@@ -74,6 +74,13 @@ const AIG_ICONS = {
 	link: AIG_ICON(
 		'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>'
 	),
+	clock: AIG_ICON('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+	bell: AIG_ICON(
+		'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15l1.5-2z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'
+	),
+	note: AIG_ICON(
+		'<path d="M6 3.5h9l3.5 3.5v13.5h-12.5z"/><path d="M15 3.5V7h3.5"/><path d="M9 12h6M9 15.5h6"/>'
+	),
 	play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor"/></svg>',
 	ticks: '<svg viewBox="0 0 18 12" width="15" height="10" aria-hidden="true"><path d="M1 6.5l3 3L10.5 2M7 9.2l.4.3L14 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
@@ -568,12 +575,45 @@ class AIAssistGuide {
 				wide: 1,
 				hue: "sky",
 				where: __("Administrators"),
-				title: __("Use your ERP from Claude or ChatGPT"),
+				title: __("Use your ERP from Claude or ChatGPT (MCP)"),
 				text: __(
-					"Connect this site to the assistant you already use. It runs on your site and uses no credits."
+					"An MCP connector: people query this site from the assistant they already use. It runs on your site and uses no credits."
 				),
 				act: "open-setup",
 				cta: __("Open the connector"),
+			});
+			cards.push({
+				icon: "clock",
+				hue: "green",
+				where: __("WhatsApp"),
+				title: __("Briefings, without asking"),
+				text: __(
+					"Write a question once and choose when. The answer arrives on that person's WhatsApp every morning, week or month."
+				),
+				act: "open-briefings",
+				cta: __("Set up a briefing"),
+			});
+			cards.push({
+				icon: "bell",
+				hue: "amber",
+				where: __("WhatsApp"),
+				title: __("Alerts the moment it happens"),
+				text: __(
+					"A large order submitted, an invoice cancelled, a new lead. The right people are told on WhatsApp. No credits are used."
+				),
+				act: "open-alerts",
+				cta: __("Set up an alert"),
+			});
+			cards.push({
+				icon: "note",
+				hue: "mint",
+				where: both,
+				title: __("Teach it your business"),
+				text: __(
+					"Your year, your price lists, what things are called here. Write it down once and every answer takes it into account."
+				),
+				act: "open-notes",
+				cta: __("Write a note"),
 			});
 		}
 		return `
@@ -750,6 +790,9 @@ class AIAssistGuide {
 		const tab = $b.attr("data-tab") || "chat";
 		if (name === "open-setup") return frappe.set_route("ai-assist-setup");
 		if (name === "open-team") return frappe.set_route("List", "WhatsApp Team Member");
+		if (name === "open-briefings") return frappe.set_route("List", "AI Assist Briefing");
+		if (name === "open-alerts") return frappe.set_route("List", "AI Assist Alert");
+		if (name === "open-notes") return frappe.set_route("List", "AI Assist Note");
 		if (name === "scroll-tour") {
 			const el = document.getElementById("aig-tour");
 			if (el)

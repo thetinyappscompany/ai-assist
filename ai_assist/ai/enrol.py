@@ -210,7 +210,9 @@ def connect(email: str | None = None, company_name: str | None = None):
 	s.control_site = out.get("site") or frappe.local.site
 	s.control_token = token
 	s.save(ignore_permissions=True)
-	frappe.db.commit()
+	# The licence server has already issued this key and will not issue it
+	# twice, so it is kept whatever happens in the rest of the request.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 	# Whatever refusal was cached a moment ago is now out of date.
 	from ai_assist.ai import licence

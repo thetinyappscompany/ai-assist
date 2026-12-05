@@ -1,0 +1,197 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-05 00:00:00.000000",
+ "description": "A question the assistant answers on a schedule and sends to somebody's WhatsApp, without being asked each time.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "enabled",
+  "column_break_who",
+  "send_to",
+  "section_question",
+  "question",
+  "section_when",
+  "frequency",
+  "weekday",
+  "day_of_month",
+  "column_break_when",
+  "send_at",
+  "next_run",
+  "section_last",
+  "last_run",
+  "last_status",
+  "credits_spent",
+  "column_break_last",
+  "last_error",
+  "last_answer"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Shown at the top of the message, for example \"Morning sales\"."
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Switched On",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_who",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "send_to",
+   "fieldtype": "Link",
+   "label": "Send To",
+   "options": "WhatsApp Team Member",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Answered with this person's own permissions, and sent to their WhatsApp."
+  },
+  {
+   "fieldname": "section_question",
+   "fieldtype": "Section Break",
+   "label": "What to ask"
+  },
+  {
+   "fieldname": "question",
+   "fieldtype": "Small Text",
+   "label": "Question",
+   "reqd": 1,
+   "description": "Written the way you would ask it yourself: \"What were yesterday's sales, and who are the top five customers this month?\""
+  },
+  {
+   "fieldname": "section_when",
+   "fieldtype": "Section Break",
+   "label": "When"
+  },
+  {
+   "fieldname": "frequency",
+   "fieldtype": "Select",
+   "label": "How Often",
+   "options": "Every Day\nMonday To Friday\nMonday To Saturday\nEvery Week\nEvery Month",
+   "default": "Every Day",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "weekday",
+   "fieldtype": "Select",
+   "label": "On",
+   "options": "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday",
+   "default": "Monday",
+   "depends_on": "eval:doc.frequency==\"Every Week\"",
+   "mandatory_depends_on": "eval:doc.frequency==\"Every Week\""
+  },
+  {
+   "fieldname": "day_of_month",
+   "fieldtype": "Int",
+   "label": "On Day",
+   "default": "1",
+   "depends_on": "eval:doc.frequency==\"Every Month\"",
+   "description": "1 to 28, so that it exists in every month."
+  },
+  {
+   "fieldname": "column_break_when",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "send_at",
+   "fieldtype": "Time",
+   "label": "At",
+   "default": "09:00:00",
+   "reqd": 1,
+   "description": "In this site's time zone."
+  },
+  {
+   "fieldname": "next_run",
+   "fieldtype": "Datetime",
+   "label": "Next One",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "section_last",
+   "fieldtype": "Section Break",
+   "label": "Last time"
+  },
+  {
+   "fieldname": "last_run",
+   "fieldtype": "Datetime",
+   "label": "Last Run",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "last_status",
+   "fieldtype": "Select",
+   "label": "Outcome",
+   "options": "\nSent\nNot Sent\nMissed",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "credits_spent",
+   "fieldtype": "Float",
+   "label": "Credits It Cost",
+   "read_only": 1,
+   "no_copy": 1,
+   "precision": "2"
+  },
+  {
+   "fieldname": "column_break_last",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_error",
+   "fieldtype": "Small Text",
+   "label": "Why Not",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.last_error"
+  },
+  {
+   "fieldname": "last_answer",
+   "fieldtype": "Small Text",
+   "label": "What Was Sent",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.last_answer"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-05 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Ai Assist",
+ "name": "AI Assist Briefing",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "print": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

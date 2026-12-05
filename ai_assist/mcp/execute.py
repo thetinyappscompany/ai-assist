@@ -838,31 +838,33 @@ def run(name, args):
 		return _err(e), True
 
 
-def _desk_url(args):
+def _desk_url(wanted):
 	"""An absolute link into the Desk, filters and all."""
 	from urllib.parse import quote
 
-	view = (args.get("view") or "list").strip()
-	doctype = (args.get("doctype") or "").strip()
+	view = (wanted.get("view") or "list").strip()
+	doctype = (wanted.get("doctype") or "").strip()
 	slug = doctype.replace(" ", "-").lower()
 
-	if view == "form" and doctype and args.get("name"):
-		return frappe.utils.get_url(f"/app/{slug}/{quote(str(args['name']), safe='')}")
-	if view == "print" and doctype and args.get("name"):
+	if view == "form" and doctype and wanted.get("name"):
+		return frappe.utils.get_url(f"/app/{slug}/{quote(str(wanted['name']), safe='')}")
+	if view == "print" and doctype and wanted.get("name"):
 		# The printable copy, which is what someone means when they ask for the
 		# invoice itself rather than the record behind it.
-		path = f"/printview?doctype={quote(doctype)}&name={quote(str(args['name']))}&format=&no_letterhead=0"
-		if args.get("print_format"):
-			path = path.replace("format=", "format=" + quote(str(args["print_format"])))
+		path = (
+			f"/printview?doctype={quote(doctype)}&name={quote(str(wanted['name']))}&format=&no_letterhead=0"
+		)
+		if wanted.get("print_format"):
+			path = path.replace("format=", "format=" + quote(str(wanted["print_format"])))
 		return frappe.utils.get_url(path)
 	if view == "new" and doctype:
 		return frappe.utils.get_url(f"/app/{slug}/new")
-	if view in ("report", "query-report") and args.get("report"):
-		path = f"/app/query-report/{quote(str(args['report']), safe='')}"
-		return frappe.utils.get_url(path + _query(args.get("filters")))
+	if view in ("report", "query-report") and wanted.get("report"):
+		path = f"/app/query-report/{quote(str(wanted['report']), safe='')}"
+		return frappe.utils.get_url(path + _query(wanted.get("filters")))
 	if not doctype:
 		raise ValueError(_("doctype is required for that view."))
-	return frappe.utils.get_url(f"/app/{slug}" + _query(args.get("filters")))
+	return frappe.utils.get_url(f"/app/{slug}" + _query(wanted.get("filters")))
 
 
 def _query(filters):

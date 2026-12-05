@@ -24,11 +24,11 @@ def purge_old_content(days=None):
 	if days <= 0:
 		return 0  # 0 = keep content indefinitely; an explicit choice, not a default
 	cutoff = frappe.utils.add_days(frappe.utils.nowdate(), -days)
-	rows = frappe.db.sql(
+	# Run by the scheduler, which commits the job when it finishes.
+	frappe.db.sql(
 		"""update `tabAI Call Log`
 		   set prompt = NULL, response = NULL
 		   where occurred_on < %s and (prompt is not null or response is not null)""",
 		(cutoff,),
 	)
-	frappe.db.commit()
-	return getattr(rows, "rowcount", 0) or frappe.db.sql("select row_count()")[0][0]
+	return frappe.db.sql("select row_count()")[0][0]

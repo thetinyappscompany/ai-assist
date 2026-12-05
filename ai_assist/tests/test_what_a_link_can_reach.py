@@ -37,6 +37,8 @@ APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Every method a GET may reach, and why that is safe: it reads, or it is not
 # signed in with a browser session at all.
 ONLY_READS = {
+	# The alert form asking which fields a document has, for its condition.
+	"ai_assist/doctype/ai_assist_alert/ai_assist_alert.py:fields_for",
 	# What the account holds and what a top-up would cost. Nothing is bought.
 	"ai/billing.py:account",
 	"ai/billing.py:quote",

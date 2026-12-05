@@ -102,6 +102,7 @@ def push_pending(limit=BATCH):
 		# sent but never stored would silently vanish from the bill.
 		names = [r["name"] for r in rows]
 		frappe.db.set_value("AI Call Log", {"name": ("in", names)}, "pushed", 1, update_modified=False)
+		# The far end has them now. Losing this mark would send them a second time.
 		frappe.db.commit()
 		return len(names)
 	except Exception:
@@ -142,6 +143,7 @@ def pull_config():
 
 		if changed:
 			s.save(ignore_permissions=True)
+			# Fetched while answering a read, which Frappe would not save by itself.
 			frappe.db.commit()
 		return cfg
 	except Exception:

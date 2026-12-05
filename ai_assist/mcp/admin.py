@@ -113,7 +113,9 @@ def set_enabled(enabled: int | str = 1):
 	if on:
 		frappe.db.set_single_value("OAuth Settings", dict.fromkeys(OAUTH_FLAGS, 1))
 	frappe.db.set_single_value(SETTINGS, "mcp_enabled", 1 if on else 0)
-	frappe.db.commit()
+	# Saved before the caches are dropped, so that a worker refilling its cache
+	# in that moment reads the new switch and not the old one.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	frappe.clear_cache()
 
 	out = _state()

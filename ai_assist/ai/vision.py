@@ -12,18 +12,14 @@
 # engine in the wheel, so a site needs nothing but Python installed to attach a
 # bill. That matters because the bench image on Frappe Cloud is not ours to add
 # system packages to, and a customer who has just been sold "send it a photo of
-# the bill" should not be told to go and talk to a sysadmin. poppler is still
-# used where it happens to be sitting on the machine, as a second way through.
+# the bill" should not be told to go and talk to a sysadmin.
 #
-# Nothing is stored. The pdfium path never touches disk at all.
+# Nothing is stored and nothing touches disk: the PDF is read from memory and
+# the picture is written to memory. No other program is started.
 
 import base64
 import io
-import os
 import re
-import shutil
-import subprocess
-import tempfile
 
 import frappe
 from frappe import _
@@ -54,32 +50,6 @@ def _render_pdfium(data):
 		pdf.close()
 
 
-def _render_poppler(data):
-	"""The same page, for a machine that already has poppler. None if it doesn't."""
-	if not shutil.which("pdftoppm"):
-		return None
-	d = tempfile.mkdtemp(prefix="ai-assist-pdf-")
-	try:
-		src = os.path.join(d, "in.pdf")
-		with open(src, "wb") as f:
-			f.write(data)
-		subprocess.run(
-			["pdftoppm", "-png", "-r", str(DPI), "-f", "1", "-l", "1", src, os.path.join(d, "page")],
-			timeout=25,
-			check=True,
-			capture_output=True,
-		)
-		pngs = sorted(f for f in os.listdir(d) if f.endswith(".png"))
-		if not pngs:
-			return None
-		with open(os.path.join(d, pngs[0]), "rb") as f:
-			return f.read()
-	except (subprocess.SubprocessError, OSError):
-		return None
-	finally:
-		shutil.rmtree(d, ignore_errors=True)
-
-
 def pdf_first_page_to_data_url(pdf_b64):
 	try:
 		data = base64.b64decode(pdf_b64)
@@ -89,8 +59,6 @@ def pdf_first_page_to_data_url(pdf_b64):
 		frappe.throw(_("That attachment arrived empty."))
 
 	png = _render_pdfium(data)
-	if png is None:
-		png = _render_poppler(data)
 	if not png:
 		frappe.throw(
 			_(

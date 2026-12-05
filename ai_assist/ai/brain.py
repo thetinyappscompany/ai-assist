@@ -117,7 +117,9 @@ def _keypair(user):
 	secret = frappe.generate_hash(length=15)
 	doc.api_secret = secret
 	doc.save(ignore_permissions=True)
-	frappe.db.commit()
+	# The new secret is about to be used outside this site. If this request
+	# failed afterwards and rolled back, the two sides would hold different keys.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	return doc.api_key, secret
 
 

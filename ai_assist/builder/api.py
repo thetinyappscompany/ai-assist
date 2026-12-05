@@ -174,7 +174,6 @@ def propose(
 
 	build.risk = catalogue.worst(risks)
 	build.insert()
-	frappe.db.commit()
 
 	allowed = engine.ceiling(channel)
 	return {
