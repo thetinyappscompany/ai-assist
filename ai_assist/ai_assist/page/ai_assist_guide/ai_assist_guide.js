@@ -568,9 +568,9 @@ class AIAssistGuide {
 				wide: 1,
 				hue: "sky",
 				where: __("Administrators"),
-				title: __("Use your ERP from Claude or ChatGPT"),
+				title: __("Use your ERP from Claude or ChatGPT (MCP)"),
 				text: __(
-					"Connect this site to the assistant you already use. It runs on your site and uses no credits."
+					"An MCP connector: people query this site from the assistant they already use. It runs on your site and uses no credits."
 				),
 				act: "open-setup",
 				cta: __("Open the connector"),

@@ -3,6 +3,48 @@
 Ask your ERPNext a question in plain language and get the answer with the documents behind it. This is the app a
 customer installs on their own ERPNext site.
 
+### Features
+
+**On WhatsApp, the headline**
+
+- **Ask from your phone.** "What is outstanding from Sunrise Traders?" The answer comes back in the chat, from your
+  own ERPNext, with the figures behind it.
+- **Voice notes.** Hold the mic and ask. English and 22 Indian languages, mixed if you like. It can answer in a
+  voice message too.
+- **The document itself.** "Send me invoice 123" and the PDF arrives in the chat, in your usual print format.
+- **Drafts on request.** "Make a quotation for Sunrise, 20 widgets at 450." It reads back what it will create and
+  waits for your yes.
+- **Only your team.** A whitelist of numbers, each tied to one ERPNext user and answered with that user's
+  permissions. Any other number gets nothing.
+- **Linked in a minute.** Scan one code with the phone that holds your business number, as for WhatsApp Web.
+
+**On every Desk page**
+
+- **A round button, bottom right (Alt + A).** Ask about sales, stock or money owed; it answers and opens the right
+  list or report.
+- **Instant answers.** Ready-made questions for Accounts, Sales, Purchase, Inventory, HR, Manufacturing and
+  Projects that come back in under a second. You choose which departments appear.
+- **CoWork: have a draft made.** Quotations, invoices, orders, payments, stock entries. A person checks and submits.
+- **Read a bill or receipt.** Upload a photo or PDF of a supplier bill and get it filled in as a draft.
+- **A full page at `/assist`** for longer work, with light and dark themes and voice input.
+
+**For administrators**
+
+- **MCP connector for Claude and ChatGPT.** One address, pasted once, and people query the ERP from the assistant
+  they already use: fifteen tools, sign-in through your site, a read-only switch and a rate limit. It runs on your
+  site and spends no credits. Works with any MCP client. See `docs/CONNECTOR.md`.
+- **Builder: change the ERP by asking.** A field, a workflow, a report, a view. Every change is staged for a
+  System Manager to review, apply, and take back.
+- **A welcome guide** that walks through setup step by step, and a status page that says plainly what is wrong.
+- **Usage you can see.** Every answer logged with who asked, from where and what it cost; a usage report; a
+  credits page to top up. Stored questions can be switched off or deleted after a set number of days.
+
+**Safe with your books**
+
+- Answers follow each person's own ERPNext permissions, never more.
+- Nothing is submitted for you. Documents are made as drafts.
+- New sites start with free trial credits.
+
 ### What this app is, and what it is not
 
 This app is the part that runs on your site: the chat widget and the `/assist` page, the setup and account pages,
