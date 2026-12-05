@@ -115,6 +115,16 @@ class TestWhatAReviewerLooksFor(unittest.TestCase):
 						f"{path}:{i + 1} commits without saying why",
 					)
 
+	def test_no_hook_runs_for_every_document_on_the_site(self):
+		"""On a shared bench a catch-all hook taxes every save of every app."""
+		from ai_assist import hooks
+
+		for doctype, events in getattr(hooks, "doc_events", {}).items():
+			with self.subTest(document=doctype):
+				self.assertIsInstance(doctype, str)
+				self.assertNotIn("*", doctype)
+				self.assertTrue(events)
+
 	def test_the_readme_leaves_installing_to_its_own_page(self):
 		"""The listing shows the README, and a listing may not carry install commands."""
 		with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:

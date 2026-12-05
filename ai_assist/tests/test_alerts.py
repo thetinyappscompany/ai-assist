@@ -3,9 +3,10 @@
 
 """Alerts: a WhatsApp message when a document is created, submitted or cancelled.
 
-The hook behind this runs for every document saved on the site, so the first
-thing tested is that it stays out of the way: no rule, no work; a broken rule,
-no failed save. After that it is about who is told. A rule names people, and a
+The hook behind this listens to a named list of business documents and to
+nothing else, so the first thing tested is that it stays out of the way: no
+catch-all, no rule no work, a broken rule no failed save. After that it is
+about who is told. A rule names people, and a
 rule cannot be allowed to show somebody a document they could not open, or to
 turn a bulk import into a flood from a number WhatsApp would then ban.
 """
@@ -15,7 +16,7 @@ from unittest import mock
 
 import frappe
 
-from ai_assist import reach
+from ai_assist import hooks, reach
 from ai_assist.ai_assist.doctype.ai_assist_alert import ai_assist_alert as alerts
 from ai_assist.tests import reaching
 from ai_assist.tests.reaching import CLERK_PHONE, MANAGER, MANAGER_PHONE
@@ -93,6 +94,15 @@ class _Base(reaching.Base, unittest.TestCase):
 	def setUp(self):
 		super().setUp()
 		reaching.number()
+		# The test's own order stands in for a Sales Order: it is put on the list
+		# of watched documents, and hooked the way the listed ones are, for the
+		# length of one test.
+		listed = mock.patch.object(alerts, "WATCHABLE", (*alerts.WATCHABLE, ORDER))
+		listed.start()
+		self.addCleanup(listed.stop)
+		frappe.local.doc_events_hooks = None
+		frappe.get_doc_hooks()[ORDER] = {moment: [alerts.HANDLER] for moment in alerts.EVENTS}
+		self.addCleanup(setattr, frappe.local, "doc_events_hooks", None)
 
 	def tearDown(self):
 		frappe.db.rollback()
@@ -108,6 +118,26 @@ class TestSettingOneUp(_Base):
 	def test_a_document_that_is_never_submitted_cannot_be_waited_on(self):
 		self.assertRaises(frappe.ValidationError, _alert(document_type="ToDo", event="Submitted").insert)
 		_alert(document_type="ToDo", event="Created").insert()
+
+	def test_only_the_documents_the_hooks_listen_to_can_be_chosen(self):
+		# A rule about anything else would save, and then never say a word.
+		for unheard in ("Note", "Role", "File"):
+			with self.subTest(document=unheard):
+				self.assertNotIn(unheard, alerts.WATCHABLE)
+				with self.assertRaises(frappe.ValidationError) as refused:
+					_alert(document_type=unheard, event="Created").insert()
+				self.assertIn("cannot watch", str(refused.exception))
+
+	def test_the_form_is_offered_the_listed_documents_this_site_has(self):
+		frappe.set_user(MANAGER)
+		offered = alerts.watchable()
+		self.assertIn("ToDo", offered)
+		self.assertIn(ORDER, offered)
+		self.assertLessEqual(set(offered), set(alerts.WATCHABLE))
+		for name in offered:
+			self.assertTrue(frappe.db.exists("DocType", name), name)
+		frappe.set_user(reaching.CLERK)
+		self.assertRaises(frappe.PermissionError, alerts.watchable)
 
 	def test_it_cannot_watch_its_own_records_or_rows_of_a_table(self):
 		for bad in ("WhatsApp Message", "AI Call Log", "AI Assist Alert Recipient", "System Settings"):
@@ -154,7 +184,42 @@ class TestSettingOneUp(_Base):
 		self.assertRaises(frappe.PermissionError, doc.delete)
 
 
+class TestWhatIsListenedTo(unittest.TestCase):
+	"""The hooks name each kind of document. Nothing is attached to every save."""
+
+	def test_no_hook_is_attached_to_every_document(self):
+		self.assertNotIn("*", hooks.doc_events)
+		for doctype in hooks.doc_events:
+			self.assertIsInstance(doctype, str)
+			self.assertNotIn("*", doctype)
+
+	def test_each_listed_document_is_heard_at_all_three_moments(self):
+		self.assertGreater(len(alerts.WATCHABLE), 20)
+		for doctype in ("Sales Order", "Sales Invoice", "Purchase Order", "Payment Entry", "Lead", "ToDo"):
+			self.assertIn(doctype, alerts.WATCHABLE)
+		for doctype in alerts.WATCHABLE:
+			with self.subTest(document=doctype):
+				self.assertEqual(
+					hooks.doc_events[doctype], {moment: alerts.HANDLER for moment in alerts.EVENTS}
+				)
+
+	def test_none_of_this_apps_own_records_is_on_the_list(self):
+		own = set(frappe.get_all("DocType", filters={"module": ("in", alerts.OWN_MODULES)}, pluck="name"))
+		self.assertEqual(own & set(alerts.WATCHABLE), set())
+
+
 class TestNoticing(_Base):
+	def test_a_listed_document_reaches_the_rule_through_the_real_hook(self):
+		rule = _alert(document_type="ToDo", event="Created", title="New task").insert()
+		with mock.patch.object(frappe, "enqueue") as enqueue:
+			todo = frappe.get_doc({"doctype": "ToDo", "description": "Ring Asha Traders"}).insert()
+			frappe.get_doc({"doctype": "Note", "title": "Not listened to"}).insert()
+		queued = [c.kwargs for c in enqueue.call_args_list if c.args and c.args[0] == DELIVER]
+		self.assertEqual(
+			[(kw["alert"], kw["doctype"], kw["docname"]) for kw in queued],
+			[(rule.name, "ToDo", todo.name)],
+		)
+
 	def test_a_site_with_no_rules_does_no_work(self):
 		with mock.patch.object(frappe, "enqueue") as enqueue:
 			order = _order()

@@ -32,7 +32,8 @@ message is the document's own fields.
 
 1. Open **AI Assist → Alerts** and press **Add**.
 2. Give it a title ("Large order") and choose who to tell.
-3. Choose the document (Sales Order, Sales Invoice, Lead, Payment Entry, anything) and what happens to it.
+3. Choose the document (Sales Order, Sales Invoice, Lead, Payment Entry and the other everyday business
+   documents are offered) and what happens to it.
 4. Optionally add a condition: **And Only If** Grand Total **is more than** 50000.
 5. Leave the message empty for a plain summary with a link, or write your own with a field's name in braces:
    `{customer} ordered {grand_total}`. Amounts and dates are written the way the document shows them.
@@ -42,6 +43,9 @@ What to expect:
 
 - A person is told only about a document they are allowed to open. Someone named on an alert who may not read
   that invoice is skipped, and the alert says so.
+- Alerts watch a fixed list of about fifty business documents across selling, buying, accounts, stock,
+  manufacturing, support, projects and HR. Documents outside it, including custom ones, cannot be chosen. This is
+  deliberate: nothing is attached to every save on the site.
 - Saving a document never waits for WhatsApp. The message is sent afterwards, once the save has gone through.
 - **At Most This Many An Hour** keeps a bulk import from becoming a flood. Past it, the rest are left unsent.
   The whole site also stops at 60 messages of its own an hour, because WhatsApp bans numbers that look like bulk

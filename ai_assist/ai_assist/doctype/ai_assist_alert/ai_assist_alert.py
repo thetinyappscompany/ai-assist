@@ -13,6 +13,10 @@ own fields, put into a sentence.
 
 What makes it safe to switch on:
 
+Only the everyday business documents are watched: the ones named in this app's
+hooks. Nothing is attached to every save on the site, so a site that never sets
+up an alert, and every document outside that list, pays nothing for this.
+
 Saving a document never waits for WhatsApp and never fails because of it. The
 rule is looked up from a cache, and the sending happens afterwards in a job of
 its own, only once the document has actually been saved.
@@ -32,9 +36,16 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, flt, get_fullname, get_url_to_form, now_datetime
 
-from ai_assist import reach
+from ai_assist import hooks, reach
 
 DOCTYPE = "AI Assist Alert"
+HANDLER = "ai_assist.ai_assist.doctype.ai_assist_alert.ai_assist_alert.on_event"
+
+# The kinds of document an alert can be about: exactly the ones this app's
+# hooks listen to. A rule about anything else would save and then never fire.
+WATCHABLE = tuple(
+	doctype for doctype, events in hooks.doc_events.items() if HANDLER in (events or {}).values()
+)
 
 # The framework's name for each moment, and ours.
 EVENTS = {"after_insert": "Created", "on_submit": "Submitted", "on_cancel": "Cancelled"}
@@ -78,6 +89,13 @@ class AIAssistAlert(Document):
 	def _check_document(self):
 		if not frappe.db.exists("DocType", self.document_type):
 			frappe.throw(_("There is no document type called {0}.").format(self.document_type))
+		if self.document_type not in WATCHABLE:
+			frappe.throw(
+				_(
+					"Alerts cannot watch {0} yet. Choose one of the documents offered in the list, "
+					"such as Sales Order, Sales Invoice, Payment Entry or Lead."
+				).format(self.document_type)
+			)
 		meta = frappe.get_meta(self.document_type)
 		if meta.istable or meta.issingle or meta.is_virtual:
 			frappe.throw(_("{0} is not a document people create one at a time.").format(self.document_type))
@@ -148,7 +166,7 @@ def watched():
 
 
 def on_event(doc, method=None):
-	"""Called for every document that is created, submitted or cancelled.
+	"""Called when one of the watched kinds of document is created, submitted or cancelled.
 
 	It has to cost next to nothing and it must never be the reason a document
 	fails to save, so it does one cached lookup and, for the rare document that
@@ -313,6 +331,13 @@ def deliver(alert, doctype, docname, test=False):
 
 
 # ─── For the form ─────────────────────────────────────────────────────────────
+
+
+@frappe.whitelist()
+def watchable():
+	"""The kinds of document an alert can be about, of those this site has."""
+	frappe.only_for("System Manager")
+	return sorted(frappe.get_all("DocType", filters={"name": ("in", WATCHABLE)}, pluck="name"))
 
 
 @frappe.whitelist()

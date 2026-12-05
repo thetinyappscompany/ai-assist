@@ -21,9 +21,18 @@ function offer_fields(frm) {
 
 frappe.ui.form.on("AI Assist Alert", {
 	setup(frm) {
+		// Only the documents alerts listen to are offered. Until the list has
+		// arrived nothing is, so a kind that would never fire cannot be picked.
+		frm.watchable = [];
 		frm.set_query("document_type", () => ({
-			filters: { istable: 0, issingle: 0, module: ["not in", ["Ai Assist", "WhatsApp"]] },
+			filters: { name: ["in", frm.watchable.length ? frm.watchable : [""]] },
 		}));
+		frappe.call({
+			method: "ai_assist.ai_assist.doctype.ai_assist_alert.ai_assist_alert.watchable",
+			callback(r) {
+				frm.watchable = r.message || [];
+			},
+		});
 		frm.set_query("recipients", () => ({ filters: { enabled: 1 } }));
 	},
 	refresh(frm) {
@@ -31,7 +40,7 @@ frappe.ui.form.on("AI Assist Alert", {
 		if (frm.is_new()) {
 			frm.set_intro(
 				__(
-					"Choose a document and what happens to it, and who should hear. They get a WhatsApp message the moment it happens. No credits are used."
+					"Choose one of the everyday business documents and what happens to it, and who should hear. They get a WhatsApp message the moment it happens. No credits are used."
 				),
 				"blue"
 			);
