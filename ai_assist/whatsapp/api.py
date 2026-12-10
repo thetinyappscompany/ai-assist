@@ -19,6 +19,7 @@ import requests
 from frappe import _
 from frappe.utils import cint, now_datetime
 
+from ai_assist import sealed
 from ai_assist.acting import acting_as
 
 DEFAULT_NODE_URL = "http://127.0.0.1:8088"
@@ -60,7 +61,7 @@ def _client_instance():
 	if not name:
 		frappe.throw(_("Invalid API credentials."), frappe.AuthenticationError)
 	doc = frappe.get_doc("WhatsApp Instance", name)
-	expected = doc.get_password("api_secret", raise_exception=False) or ""
+	expected = sealed.read(doc.doctype, doc.name, "api_secret") or ""
 	if not hmac.compare_digest(str(secret), str(expected)):
 		frappe.throw(_("Invalid API credentials."), frappe.AuthenticationError)
 	if not doc.enabled:
@@ -1119,7 +1120,7 @@ def forward_to_client(message_name):
 		"wa_message_id": msg.wa_message_id,
 	}
 	body = json.dumps(payload, separators=(",", ":")).encode()
-	secret = (instance.get_password("webhook_secret", raise_exception=False) or "").encode()
+	secret = (sealed.read(instance.doctype, instance.name, "webhook_secret") or "").encode()
 	sig = hmac.new(secret, body, hashlib.sha256).hexdigest()
 	try:
 		r = requests.post(
@@ -1171,8 +1172,8 @@ def client_credentials(instance: str):
 	doc = frappe.get_doc("WhatsApp Instance", instance)
 	return {
 		"api_key": doc.api_key,
-		"api_secret": doc.get_password("api_secret", raise_exception=False),
-		"webhook_secret": doc.get_password("webhook_secret", raise_exception=False),
+		"api_secret": sealed.read(doc.doctype, doc.name, "api_secret"),
+		"webhook_secret": sealed.read(doc.doctype, doc.name, "webhook_secret"),
 	}
 
 
@@ -1198,7 +1199,7 @@ def regenerate_credentials(instance: str):
 	doc.regenerate_credentials()
 	return {
 		"api_key": doc.api_key,
-		"api_secret": doc.get_password("api_secret", raise_exception=False),
+		"api_secret": sealed.read(doc.doctype, doc.name, "api_secret"),
 	}
 
 

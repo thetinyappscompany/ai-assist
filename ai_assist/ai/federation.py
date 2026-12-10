@@ -10,6 +10,8 @@ import json
 import frappe
 from frappe.utils import cint
 
+from ai_assist import sealed
+
 TIMEOUT = 20
 BATCH = 200
 
@@ -50,7 +52,7 @@ def _conf():
 
 	url = server_url()
 	site = s.get("control_site") or frappe.local.site
-	token = s.get_password("control_token", raise_exception=False) if hasattr(s, "get_password") else None
+	token = sealed.read("AI Assist Settings", "AI Assist Settings", "control_token")
 	if not url or not token:
 		return None
 	return {"url": url, "site": site, "token": token}

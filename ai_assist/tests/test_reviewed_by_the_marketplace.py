@@ -125,6 +125,15 @@ class TestWhatAReviewerLooksFor(unittest.TestCase):
 				self.assertNotIn("*", doctype)
 				self.assertTrue(events)
 
+	def test_only_one_file_reads_the_secrets_this_site_keeps(self):
+		"""Read anywhere else, a restored site shows a technical dialog on every page."""
+		reading = sorted(
+			path
+			for path, text in _sources()
+			if re.search(r"\bget_password\(|\bget_decrypted_password\(", text)
+		)
+		self.assertEqual(reading, ["sealed.py"])
+
 	def test_the_readme_leaves_installing_to_its_own_page(self):
 		"""The listing shows the README, and a listing may not carry install commands."""
 		with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:

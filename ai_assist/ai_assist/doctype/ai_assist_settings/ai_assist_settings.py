@@ -14,7 +14,11 @@ class AIAssistSettings(Document):
 		and pushed down, so offering someone a box to type a key into would be
 		offering them a setting that is overwritten on the next pull.
 		"""
-		try:
-			return bool(self.get_password("control_token", raise_exception=False))
-		except Exception:
-			return False
+		from ai_assist import sealed
+
+		# A key being saved right now is on the document before it is in the
+		# database, and it counts.
+		arriving = self.get("control_token")
+		if arriving and not self.is_dummy_password(arriving):
+			return True
+		return bool(sealed.read(self.doctype, self.name, "control_token"))

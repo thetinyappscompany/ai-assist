@@ -15,7 +15,11 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from ai_assist import sealed
+
 TIMEOUT = 30
+# Longer than any key that is issued, short enough that a pasted page is refused.
+MAX_KEY = 200
 
 
 def _server_url():
@@ -33,8 +37,9 @@ def _base_url():
 
 
 def already_connected():
-	s = frappe.get_cached_doc("AI Assist Settings")
-	return bool(s.get_password("control_token", raise_exception=False))
+	from ai_assist.ai import licence
+
+	return bool(sealed.read(*licence.SETTINGS_KEY))
 
 
 def _configured():
@@ -62,6 +67,10 @@ def status(recheck: int | str = 0):
 
 	connected = already_connected()
 
+	# Not the same as never connected: the site has an account, and has lost the
+	# key to it by being restored or moved. The page offers a way back in.
+	key_lost = not connected and licence.key_unreadable()
+
 	state = {}
 	if connected:
 		# A fresh look costs one round trip, so it is asked for rather than
@@ -82,6 +91,7 @@ def status(recheck: int | str = 0):
 		"base_url": _base_url(),
 		"configured": _configured(),
 		"connected": connected,
+		"key_lost": key_lost,
 		"last_confirmed": last_confirmed,
 		"licence": {
 			"ok": bool(state.get("ok")),
@@ -100,6 +110,56 @@ def status(recheck: int | str = 0):
 		},
 		"can_connect": frappe.has_permission("AI Assist Settings", "write"),
 		"access": _access_state() if connected else {"status": "Not connected"},
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def use_key(key: str | None = None):
+	"""Take the key this site was already issued, for a site that has lost it.
+
+	A site restored from a backup or moved to another server cannot read the
+	key it saved, and the licence server will not register the same site twice.
+	The key is still good: the supplier can read it out, and this is where it
+	goes back in. It is checked against the licence server before it is kept,
+	so a key for some other site, or a typing mistake, changes nothing.
+	"""
+	if not frappe.has_permission("AI Assist Settings", "write"):
+		frappe.throw(_("Only an administrator can connect this site."), frappe.PermissionError)
+
+	from ai_assist.ai import licence
+
+	key = (key or "").strip()
+	if not key or len(key) > MAX_KEY or any(ch.isspace() for ch in key):
+		frappe.throw(_("Paste the key exactly as it was given to you, with nothing before or after it."))
+	if not _server_url():
+		frappe.throw(
+			_("AI Assist is not finished installing on this site. Ask your supplier to complete the setup.")
+		)
+
+	# A site whose key works keeps it. This is a way back in, not a way to move
+	# a working site onto somebody else's account.
+	if already_connected() and (licence.check(force=True) or {}).get("reason") != "invalid_key":
+		return {"ok": True, "already": True, "message": _("This site is already connected.")}
+
+	site = frappe.db.get_single_value("AI Assist Settings", "control_site") or frappe.local.site
+	try:
+		state = licence.ask(site, key)
+	except Exception:
+		frappe.throw(_("Could not reach the licence server to check that key. Try again in a minute."))
+	if state.get("reason") == "invalid_key":
+		frappe.throw(_("That is not the key for {0}. Ask your supplier for this site's key.").format(site))
+
+	s = frappe.get_doc("AI Assist Settings")
+	s.control_site = site
+	s.control_token = key
+	s.save(ignore_permissions=True)
+	licence.clear_cache()
+
+	# As with connecting: the key is never sent back.
+	return {
+		"ok": True,
+		"working": bool(state.get("ok")),
+		"message": _("This site is connected again. Its plan and credits are as they were."),
 	}
 
 

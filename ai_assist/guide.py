@@ -52,7 +52,9 @@ def _service(admin):
 	out = {
 		"connected": connected,
 		"ok": bool(state.get("ok")),
-		"reason": state.get("reason") if connected else "not_configured",
+		"reason": state.get("reason")
+		if connected
+		else ("key_unreadable" if licence.key_unreadable() else "not_configured"),
 	}
 	if admin:
 		credits = state.get("credits")
