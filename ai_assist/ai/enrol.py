@@ -339,7 +339,7 @@ def _access_state():
 
 
 @frappe.whitelist(methods=["POST"])
-def grant_access(base_url: str | None = None, api_key: str | None = None, api_secret: str | None = None):
+def grant_access(base_url: str | None = None):
 	"""Let the control plane read and write this site, as this site's users.
 
 	It answers questions about this site's data, so it has to be able to read
@@ -347,8 +347,8 @@ def grant_access(base_url: str | None = None, api_key: str | None = None, api_se
 	one is issued here and sent up, the way a database password is given to the
 	thing that must query the database.
 
-	Left blank, the pair is minted for whoever is doing the setup and becomes
-	the site default: the credential used when there is no signed-in person,
+	The pair is minted for whoever is doing the setup and becomes the site
+	default: the credential used when there is no signed-in person,
 	such as a WhatsApp message. Everyone else gets their own, issued the first
 	time they ask something, so an answer never carries more permission than
 	the person asking.
@@ -360,8 +360,7 @@ def grant_access(base_url: str | None = None, api_key: str | None = None, api_se
 
 	from ai_assist.ai import brain
 
-	if not (api_key and api_secret):
-		api_key, api_secret = brain._keypair(frappe.session.user)
+	api_key, api_secret = brain._keypair(frappe.session.user)
 	out = brain.connect(base_url=base_url or _base_url(), api_key=api_key, api_secret=api_secret)
 	# The registration flag is per user and now stale for this one.
 	brain.forget_user()

@@ -370,7 +370,7 @@ class AIAssistSetup {
 			<div class="ai-s-card">
 				<div class="ai-s-h2">${__("Give AI Assist access to your data")}</div>
 				<p class="ai-s-lede">${__(
-					"Questions are answered from this site's own records, so AI Assist needs to be able to read them. Leave the key fields empty and this site will issue one itself."
+					"Questions are answered from this site's own records, so AI Assist needs to be able to read them. This site makes the key for that itself."
 				)}</p>
 				${a.error ? `<div class="ai-s-note danger">${frappe.utils.escape_html(a.error)}</div>` : ""}
 				<div class="ai-s-field">
@@ -380,16 +380,6 @@ class AIAssistSetup {
 					<div class="ai-s-help">${__(
 						"The address AI Assist should reach this site on, as seen from the internet."
 					)}</div>
-				</div>
-				<div class="ai-s-two">
-					<div class="ai-s-field">
-						<label>${__("API key")} <span class="text-muted">(${__("optional")})</span></label>
-						<input type="text" class="form-control ai-s-key" autocomplete="off">
-					</div>
-					<div class="ai-s-field">
-						<label>${__("API secret")} <span class="text-muted">(${__("optional")})</span></label>
-						<input type="password" class="form-control ai-s-secret" autocomplete="new-password">
-					</div>
 				</div>
 				<button class="btn btn-primary ai-s-access">${__("Grant Access")}</button>
 			</div>
@@ -600,8 +590,6 @@ class AIAssistSetup {
 				method: "ai_assist.ai.enrol.grant_access",
 				args: {
 					base_url: (this.$body.find(".ai-s-url").val() || "").trim(),
-					api_key: (this.$body.find(".ai-s-key").val() || "").trim(),
-					api_secret: (this.$body.find(".ai-s-secret").val() || "").trim(),
 				},
 			});
 			frappe.show_alert(
