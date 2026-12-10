@@ -233,7 +233,7 @@ class TestPuttingTheKeyBack(_Base):
 			asked.assert_not_called()
 
 	def test_it_cannot_be_done_by_following_a_link(self):
-		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[enrol.use_key], ["POST"])
+		self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[enrol.use_key]), ["POST"])
 
 
 class TestItReconnectsByItself(_Base):
@@ -298,7 +298,7 @@ class TestItReconnectsByItself(_Base):
 				self.assertEqual(enrol.confirm(proof=offered), {"ok": False})
 
 	def test_the_question_is_only_ever_put_by_the_licence_server(self):
-		self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[enrol.confirm], ["POST"])
+		self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[enrol.confirm]), ["POST"])
 		self.assertIn(enrol.confirm, frappe.guest_methods)
 		self.assertNotIn(enrol.reconnect_now, frappe.guest_methods)
 		self.assertNotIn(enrol.use_key, frappe.guest_methods)
