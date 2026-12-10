@@ -44,7 +44,7 @@ const STATES = {
 		tone: "danger",
 		title: __("This site has lost its connection"),
 		note: __(
-			"This site was restored from a backup or moved to another server, so the key it had saved can no longer be read. Your plan and credits are safe. Paste this site's key below to connect it again."
+			"This site was restored from a backup or moved to another server, so the key it had saved can no longer be read. Your plan and credits are safe. The site reconnects by itself, usually within a minute."
 		),
 	},
 	invalid_key: {
@@ -289,16 +289,27 @@ class AIAssistSetup {
 				<input type="password" class="form-control ai-s-site-key" autocomplete="off"
 					spellcheck="false">
 			</div>
-			<button class="btn ${lost ? "btn-primary" : "btn-default"} ai-s-use-key">${__(
+			<button class="btn ${lost && !s.key_lost ? "btn-primary" : "btn-default"} ai-s-use-key">${__(
 			"Connect With This Key"
 		)}</button>`;
 		if (lost) {
+			// Only a site that cannot read its key can get it back by itself.
+			// One whose key was replaced has to be given the new one.
+			const itself = s.key_lost
+				? `<p class="ai-s-lede">${__(
+						"This site gets its key back by itself, by proving to the licence server that it is still at its own address. Nothing is registered twice, and the plan and credits stay as they were."
+				  )}</p>
+					<button class="btn btn-primary ai-s-reconnect">${__("Reconnect Now")}</button>
+					<p class="ai-s-lede ai-s-or">${__(
+						"If that does not work, for instance because the site now has a different address, ask your supplier for this site's key and paste it here."
+					)}</p>`
+				: `<p class="ai-s-lede">${__(
+						"Your supplier can read out the key this site was issued. Paste it here. Nothing is registered twice, and the plan and credits stay as they were."
+				  )}</p>`;
 			return `
 				<div class="ai-s-card">
 					<div class="ai-s-h2">${__("Connect this site again")}</div>
-					<p class="ai-s-lede">${__(
-						"Your supplier can read out the key this site was issued. Paste it here. Nothing is registered twice, and the plan and credits stay as they were."
-					)}</p>
+					${itself}
 					${box}
 				</div>`;
 		}
@@ -558,6 +569,7 @@ class AIAssistSetup {
 	bind() {
 		this.$body.find(".ai-s-connect").on("click", () => this.connect());
 		this.$body.find(".ai-s-use-key").on("click", () => this.use_key());
+		this.$body.find(".ai-s-reconnect").on("click", () => this.reconnect());
 		this.$body.find(".ai-s-access").on("click", () => this.grant_access());
 		this.$body.find(".ai-s-recheck").on("click", () => this.load(1));
 		this.$body
@@ -641,6 +653,29 @@ class AIAssistSetup {
 				message: frappe.utils.escape_html(this.clean(e)),
 				indicator: "red",
 			});
+		}
+	}
+
+	async reconnect() {
+		const $btn = this.$body.find(".ai-s-reconnect");
+		$btn.prop("disabled", true).text(__("Reconnecting") + "...");
+		try {
+			const { message } = await frappe.call({ method: "ai_assist.ai.enrol.reconnect_now" });
+			frappe.show_alert(
+				{ message: message.message || __("This site is connected."), indicator: "green" },
+				7
+			);
+			await this.load(1);
+		} catch (e) {
+			$btn.prop("disabled", false).text(__("Reconnect Now"));
+			// A refusal has been shown already, in the server's own words.
+			if (!this.server_said(e)) {
+				frappe.msgprint({
+					title: __("Could not reconnect"),
+					message: __("Something went wrong. Please try again."),
+					indicator: "red",
+				});
+			}
 		}
 	}
 
@@ -734,6 +769,7 @@ class AIAssistSetup {
 		.ai-setup .ai-s-h2 { font-weight: 600; margin-bottom: .75rem; }
 		.ai-setup .ai-s-lede { color: var(--text-muted); margin-bottom: 1.25rem; }
 		.ai-setup .ai-s-have-key summary { cursor: pointer; font-weight: 500; }
+		.ai-setup .ai-s-or { margin-top: 1.5rem; }
 		.ai-setup .ai-s-have-key[open] summary { margin-bottom: 0.75rem; }
 		.ai-setup .ai-s-steps { display: flex; flex-direction: column; gap: .5rem; }
 		.ai-setup .ai-s-step { display: flex; align-items: baseline; gap: .6rem;

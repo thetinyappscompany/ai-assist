@@ -38,7 +38,8 @@ NO_KEY_MESSAGE = (
 # is still there and can no longer be read, so it has to be given its key again.
 KEY_UNREADABLE_MESSAGE = (
 	"This site was restored or moved, and AI Assist has lost its connection. "
-	"An administrator can reconnect it on the Setup & Status page."
+	"It is reconnecting by itself. Try again in a minute. If this message stays, "
+	"an administrator can reconnect it on the Setup & Status page."
 )
 UNREACHABLE_MESSAGE = (
 	"AI Assist could not confirm its licence and the grace period has run out. "
@@ -137,6 +138,14 @@ def check(force=False):
 	if not c:
 		if key_unreadable():
 			state = {"ok": False, "reason": "key_unreadable", "message": KEY_UNREADABLE_MESSAGE}
+			# Somebody has just asked something and been told no. Start getting
+			# the key back, so that the next time they ask the answer is yes.
+			try:
+				from ai_assist.ai import enrol
+
+				enrol.reconnect_soon()
+			except Exception:
+				pass
 		else:
 			state = {"ok": False, "reason": "not_configured", "message": NO_KEY_MESSAGE}
 		cache.set_value(_CACHE_KEY, state, expires_in_sec=DENY_TTL)

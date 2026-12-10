@@ -11,6 +11,9 @@
 # Enrolment runs once. If a key is already stored this does nothing, because
 # re-enrolling a working site is never what anyone meant to do.
 
+import hmac
+import secrets
+
 import frappe
 from frappe import _
 from frappe.utils import cint
@@ -18,6 +21,16 @@ from frappe.utils import cint
 from ai_assist import sealed
 
 TIMEOUT = 30
+
+# Getting a lost key back. The value this site makes up to prove itself is
+# held only while the question is open; the two waits stop a site that cannot
+# be reconnected from asking all day.
+_PROOF = "ai_assist:reconnect_proof"
+_ASKED = "ai_assist:reconnect_asked"
+_REFUSED = "ai_assist:reconnect_refused"
+PROOF_LIVES = 120
+ASK_AGAIN_AFTER = 15 * 60
+ASK_AGAIN_AFTER_A_NO = 24 * 60 * 60
 # Longer than any key that is issued, short enough that a pasted page is refused.
 MAX_KEY = 200
 
@@ -70,6 +83,9 @@ def status(recheck: int | str = 0):
 	# Not the same as never connected: the site has an account, and has lost the
 	# key to it by being restored or moved. The page offers a way back in.
 	key_lost = not connected and licence.key_unreadable()
+	if key_lost:
+		# Whoever opened this page should not have to do anything about it.
+		reconnect_soon()
 
 	state = {}
 	if connected:
@@ -141,7 +157,7 @@ def use_key(key: str | None = None):
 	if already_connected() and (licence.check(force=True) or {}).get("reason") != "invalid_key":
 		return {"ok": True, "already": True, "message": _("This site is already connected.")}
 
-	site = frappe.db.get_single_value("AI Assist Settings", "control_site") or frappe.local.site
+	site = _registered_as()
 	try:
 		state = licence.ask(site, key)
 	except Exception:
@@ -161,6 +177,144 @@ def use_key(key: str | None = None):
 		"working": bool(state.get("ok")),
 		"message": _("This site is connected again. Its plan and credits are as they were."),
 	}
+
+
+# ─── A site that has lost its key gets it back by itself ──────────────────────
+
+
+def _registered_as():
+	"""The name the licence server knows this site by."""
+	return frappe.db.get_single_value("AI Assist Settings", "control_site") or frappe.local.site
+
+
+# Open to guests on purpose: it is the licence server that asks, and it has no
+# login here. The only thing it can learn is whether a value this site made up
+# a moment ago is the one in its hand.
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
+def confirm(proof: str | None = None):
+	"""The licence server checking that it was this site that asked for its key again.
+
+	A site that has lost its key cannot sign anything, so it proves itself the
+	way a domain is proved: it sends a value it has just made up, and the
+	licence server sends that value to the address it already holds for the
+	site. Only the site that made it up says yes. A copy of this site running
+	somewhere else, or anyone who merely knows its name, never gets one.
+	"""
+	held = frappe.cache().get_value(_PROOF)
+	ok = bool(held) and isinstance(proof, str) and hmac.compare_digest(str(held), proof)
+	return {"ok": bool(ok)}
+
+
+def reconnect():
+	"""Ask the licence server for this site's key again. Never raises.
+
+	Returns {"ok": True} when the site is connected afterwards, otherwise
+	{"ok": False, "reason": ...} with "unreachable" when it could not be asked
+	and "refused" when it would not confirm this site.
+	"""
+	if already_connected():
+		return {"ok": True, "already": True}
+	url = _server_url()
+	if not url:
+		return {"ok": False, "reason": "not_installed"}
+
+	import requests
+
+	site = _registered_as()
+	proof = secrets.token_urlsafe(32)
+	cache = frappe.cache()
+	cache.set_value(_PROOF, proof, expires_in_sec=PROOF_LIVES)
+	try:
+		r = requests.post(
+			f"{url}/api/method/ai_assist_control.api.reissue",
+			json={"site": site, "proof": proof},
+			timeout=TIMEOUT,
+		)
+		out = (r.json() or {}).get("message") if r.ok else None
+	except Exception:
+		return {"ok": False, "reason": "unreachable"}
+	finally:
+		cache.delete_value(_PROOF)
+
+	token = out.get("token") if isinstance(out, dict) else None
+	if not token:
+		return {"ok": False, "reason": "refused"}
+
+	s = frappe.get_doc("AI Assist Settings")
+	s.control_site = out.get("site") or site
+	s.control_token = token
+	s.save(ignore_permissions=True)
+	# The licence server replaced this site's key a moment ago and the old one
+	# is gone, so the new one is kept whatever happens in the rest of the request.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
+
+	from ai_assist.ai import licence
+
+	licence.clear_cache()
+	cache.delete_value(_REFUSED)
+	return {"ok": True}
+
+
+def reconnect_if_lost(force=False):
+	"""Every hour, and whenever the loss is noticed: get the key back if it was lost.
+
+	Does nothing on a site that can read its key, and nothing on one that was
+	never connected. A site the licence server would not confirm waits a day
+	before asking again, because the usual reason is that it is a copy of the
+	real site, and a copy asking every hour is only noise.
+	"""
+	from ai_assist.ai import licence
+
+	if already_connected() or not licence.key_unreadable():
+		return None
+	cache = frappe.cache()
+	if not force and cache.get_value(_REFUSED):
+		return None
+	out = reconnect()
+	if out.get("reason") == "refused":
+		cache.set_value(_REFUSED, 1, expires_in_sec=ASK_AGAIN_AFTER_A_NO)
+	return out
+
+
+def reconnect_soon():
+	"""Start getting the key back in the background, unless that was started a little while ago.
+
+	Called from places that have just noticed the key is unreadable and cannot
+	wait: a question being asked, a page being opened. Never raises.
+	"""
+	try:
+		cache = frappe.cache()
+		if cache.get_value(_ASKED) or cache.get_value(_REFUSED):
+			return False
+		cache.set_value(_ASKED, 1, expires_in_sec=ASK_AGAIN_AFTER)
+		frappe.enqueue("ai_assist.ai.enrol.reconnect_if_lost", queue="short", timeout=120)
+		return True
+	except Exception:
+		return False
+
+
+@frappe.whitelist(methods=["POST"])
+def reconnect_now():
+	"""The same, at once, for an administrator who would rather not wait."""
+	if not frappe.has_permission("AI Assist Settings", "write"):
+		frappe.throw(_("Only an administrator can connect this site."), frappe.PermissionError)
+
+	out = reconnect_if_lost(force=True)
+	if out is None or out.get("already"):
+		return {"ok": True, "already": True, "message": _("This site is already connected.")}
+	if out.get("ok"):
+		return {
+			"ok": True,
+			"message": _("This site is connected again. Its plan and credits are as they were."),
+		}
+	if out.get("reason") == "unreachable":
+		frappe.throw(_("Could not reach the licence server. Try again in a minute."))
+	frappe.throw(
+		_(
+			"The licence server could not confirm this site at the address it has on record for it. "
+			"Ask your supplier for this site's key and paste it below."
+		)
+	)
 
 
 def _access_state():
@@ -251,6 +405,15 @@ def connect(email: str | None = None, company_name: str | None = None):
 		body = {}
 
 	if not r.ok:
+		# Refused, and most often because this site is registered already: it
+		# was restored, moved or reinstalled, and has an account it has lost the
+		# key to. If it can prove where it lives it gets its key back instead.
+		if reconnect().get("ok"):
+			return {
+				"ok": True,
+				"site": _registered_as(),
+				"message": _("This site was registered already. It is connected again, as it was."),
+			}
 		msg = _("The licence server refused to register this site.")
 		import json as _json
 

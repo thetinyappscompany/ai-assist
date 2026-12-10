@@ -225,6 +225,8 @@ scheduler_events = {
 		# Both no-op unless this site has been pointed at a control plane.
 		"ai_assist.ai.federation.push_pending",
 		"ai_assist.ai.federation.pull_config",
+		# A site restored or moved gets its key back. Does nothing otherwise.
+		"ai_assist.ai.enrol.reconnect_if_lost",
 	],
 	"cron": {
 		# Briefings that have come due are started. Does nothing when there are none.
