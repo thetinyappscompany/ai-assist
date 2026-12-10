@@ -40,10 +40,17 @@ const STATES = {
 		title: __("Not connected yet"),
 		note: __("Fill in the form below and this site sets itself up."),
 	},
+	key_unreadable: {
+		tone: "danger",
+		title: __("This site has lost its connection"),
+		note: __(
+			"This site was restored from a backup or moved to another server, so the key it had saved can no longer be read. Your plan and credits are safe. The site reconnects by itself, usually within a minute."
+		),
+	},
 	invalid_key: {
 		tone: "danger",
 		title: __("The key is not valid"),
-		note: __("Ask your supplier to re-issue this site's key."),
+		note: __("Ask your supplier for this site's key, then paste it below."),
 	},
 	suspended: { tone: "danger", title: __("Suspended") },
 	expired: { tone: "danger", title: __("Subscription expired") },
@@ -105,18 +112,29 @@ class AIAssistSetup {
 	// A traceback is never an answer. Pull the sentence the server meant to
 	// show and nothing else.
 	clean(e) {
+		return (
+			this.server_said(e) ||
+			(e && e.message) ||
+			__("Something went wrong. Please try again.")
+		);
+	}
+
+	// The sentence the server sent with a refusal, if it sent one. The Desk
+	// has already shown it in a dialog of its own by the time we are told.
+	server_said(e) {
+		const raw = (e && (e._server_messages || (e.responseJSON || {})._server_messages)) || "";
 		try {
-			const msgs = JSON.parse(e._server_messages || "[]");
-			if (msgs.length) return JSON.parse(msgs[0]).message;
+			const msgs = JSON.parse(raw || "[]");
+			if (msgs.length) return JSON.parse(msgs[0]).message || "";
 		} catch (err) {
 			/* fall through */
 		}
-		return (e && e.message) || __("Something went wrong. Please try again.");
+		return "";
 	}
 
 	status_key() {
 		const s = this.state;
-		if (!s.connected) return "not_configured";
+		if (!s.connected) return s.key_lost ? "key_unreadable" : "not_configured";
 		return s.licence.reason === "test"
 			? "ok"
 			: s.licence.reason || (s.licence.ok ? "ok" : "invalid_key");
@@ -126,7 +144,9 @@ class AIAssistSetup {
 		const s = this.state;
 		const key = this.status_key();
 		const meta = STATES[key] || { tone: s.licence.ok ? "ok" : "danger", title: key };
-		const note = s.licence.message || meta.note || "";
+		const note = (key === "key_unreadable" ? "" : s.licence.message) || meta.note || "";
+		// A site whose saved key no longer works is offered the way back in.
+		const lost = key === "key_unreadable" || key === "invalid_key";
 
 		this.$body.html(`
 			<div class="ai-s-wrap">
@@ -134,7 +154,9 @@ class AIAssistSetup {
 				${this.steps_html()}
 				${s.connected ? this.access_html() : ""}
 				${this.connector ? this.connector_html() : ""}
-				${s.connected ? this.facts_html() : this.form_html()}
+				${lost ? this.key_html(true) : ""}
+				${s.connected ? this.facts_html() : s.key_lost ? "" : this.form_html()}
+				${!s.connected && !s.key_lost ? this.key_html(false) : ""}
 			</div>
 		`);
 
@@ -252,6 +274,55 @@ class AIAssistSetup {
 				<button class="btn btn-primary ai-s-connect">${__("Connect This Site")}</button>
 			</div>
 		`;
+	}
+
+	// For a site that already has an account and has lost the key to it: one
+	// restored from a backup, moved to another server, or reinstalled. The key
+	// is typed here and nowhere else, checked before it is kept, and never
+	// shown again.
+	key_html(lost) {
+		const s = this.state;
+		if (!s.can_connect || !s.configured) return "";
+		const box = `
+			<div class="ai-s-field">
+				<label>${__("This site's key")}</label>
+				<input type="password" class="form-control ai-s-site-key" autocomplete="off"
+					spellcheck="false">
+			</div>
+			<button class="btn ${lost && !s.key_lost ? "btn-primary" : "btn-default"} ai-s-use-key">${__(
+			"Connect With This Key"
+		)}</button>`;
+		if (lost) {
+			// Only a site that cannot read its key can get it back by itself.
+			// One whose key was replaced has to be given the new one.
+			const itself = s.key_lost
+				? `<p class="ai-s-lede">${__(
+						"This site gets its key back by itself, by proving to the licence server that it is still at its own address. Nothing is registered twice, and the plan and credits stay as they were."
+				  )}</p>
+					<button class="btn btn-primary ai-s-reconnect">${__("Reconnect Now")}</button>
+					<p class="ai-s-lede ai-s-or">${__(
+						"If that does not work, for instance because the site now has a different address, ask your supplier for this site's key and paste it here."
+					)}</p>`
+				: `<p class="ai-s-lede">${__(
+						"Your supplier can read out the key this site was issued. Paste it here. Nothing is registered twice, and the plan and credits stay as they were."
+				  )}</p>`;
+			return `
+				<div class="ai-s-card">
+					<div class="ai-s-h2">${__("Connect this site again")}</div>
+					${itself}
+					${box}
+				</div>`;
+		}
+		return `
+			<div class="ai-s-card">
+				<details class="ai-s-have-key">
+					<summary>${__("This site was connected before?")}</summary>
+					<p class="ai-s-lede">${__(
+						"A site that was restored, moved or reinstalled keeps its account. Ask your supplier for this site's key and paste it here instead of connecting as new."
+					)}</p>
+					${box}
+				</details>
+			</div>`;
 	}
 
 	// AI Assist answers questions about this site's data, so it has to be able
@@ -497,6 +568,8 @@ class AIAssistSetup {
 
 	bind() {
 		this.$body.find(".ai-s-connect").on("click", () => this.connect());
+		this.$body.find(".ai-s-use-key").on("click", () => this.use_key());
+		this.$body.find(".ai-s-reconnect").on("click", () => this.reconnect());
 		this.$body.find(".ai-s-access").on("click", () => this.grant_access());
 		this.$body.find(".ai-s-recheck").on("click", () => this.load(1));
 		this.$body
@@ -583,6 +656,63 @@ class AIAssistSetup {
 		}
 	}
 
+	async reconnect() {
+		const $btn = this.$body.find(".ai-s-reconnect");
+		$btn.prop("disabled", true).text(__("Reconnecting") + "...");
+		try {
+			const { message } = await frappe.call({ method: "ai_assist.ai.enrol.reconnect_now" });
+			frappe.show_alert(
+				{ message: message.message || __("This site is connected."), indicator: "green" },
+				7
+			);
+			await this.load(1);
+		} catch (e) {
+			$btn.prop("disabled", false).text(__("Reconnect Now"));
+			// A refusal has been shown already, in the server's own words.
+			if (!this.server_said(e)) {
+				frappe.msgprint({
+					title: __("Could not reconnect"),
+					message: __("Something went wrong. Please try again."),
+					indicator: "red",
+				});
+			}
+		}
+	}
+
+	async use_key() {
+		const $btn = this.$body.find(".ai-s-use-key");
+		const key = (this.$body.find(".ai-s-site-key").val() || "").trim();
+		if (!key) {
+			frappe.show_alert({
+				message: __("Paste this site's key first."),
+				indicator: "orange",
+			});
+			return;
+		}
+		$btn.prop("disabled", true).text(__("Checking") + "...");
+		try {
+			const { message } = await frappe.call({
+				method: "ai_assist.ai.enrol.use_key",
+				args: { key },
+			});
+			frappe.show_alert(
+				{ message: message.message || __("This site is connected."), indicator: "green" },
+				7
+			);
+			await this.load(1);
+		} catch (e) {
+			$btn.prop("disabled", false).text(__("Connect With This Key"));
+			// A refusal has been shown already, in the server's own words.
+			if (!this.server_said(e)) {
+				frappe.msgprint({
+					title: __("Could not connect"),
+					message: __("Something went wrong. Please try again."),
+					indicator: "red",
+				});
+			}
+		}
+	}
+
 	async set_connector(on) {
 		const $btn = this.$body.find(on ? ".ai-s-mcp-on" : ".ai-s-mcp-off");
 		$btn.prop("disabled", true);
@@ -638,6 +768,9 @@ class AIAssistSetup {
 		.ai-setup .ai-s-sub { color: var(--text-muted); margin-top: .2rem; }
 		.ai-setup .ai-s-h2 { font-weight: 600; margin-bottom: .75rem; }
 		.ai-setup .ai-s-lede { color: var(--text-muted); margin-bottom: 1.25rem; }
+		.ai-setup .ai-s-have-key summary { cursor: pointer; font-weight: 500; }
+		.ai-setup .ai-s-or { margin-top: 1.5rem; }
+		.ai-setup .ai-s-have-key[open] summary { margin-bottom: 0.75rem; }
 		.ai-setup .ai-s-steps { display: flex; flex-direction: column; gap: .5rem; }
 		.ai-setup .ai-s-step { display: flex; align-items: baseline; gap: .6rem;
 			color: var(--text-muted); }

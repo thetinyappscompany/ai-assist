@@ -15,6 +15,11 @@
 import frappe
 from frappe.utils import add_to_date, cint, now_datetime
 
+from ai_assist import sealed
+
+# Where this site keeps the key it was issued.
+SETTINGS_KEY = ("AI Assist Settings", "AI Assist Settings", "control_token")
+
 OK_TTL = 3600  # re-check an accepted key about hourly
 DENY_TTL = 300  # re-check a refusal sooner, so a fix lands quickly
 DEFAULT_GRACE_HOURS = 72
@@ -29,6 +34,13 @@ _CACHE_KEY = "ai_assist:licence"
 NO_KEY_MESSAGE = (
 	"AI Assist is not set up on this site yet. An administrator can finish it on the Setup & Status page."
 )
+# The site was restored from a backup or moved to another server. What it saved
+# is still there and can no longer be read, so it has to be given its key again.
+KEY_UNREADABLE_MESSAGE = (
+	"This site was restored or moved, and AI Assist has lost its connection. "
+	"It is reconnecting by itself. Try again in a minute. If this message stays, "
+	"an administrator can reconnect it on the Setup & Status page."
+)
 UNREACHABLE_MESSAGE = (
 	"AI Assist could not confirm its licence and the grace period has run out. "
 	"Ask your administrator to check this server's internet access."
@@ -37,6 +49,17 @@ UNREACHABLE_MESSAGE = (
 
 class LicenceError(frappe.ValidationError):
 	"""Raised when this site may not make a model call."""
+
+
+def key_unreadable():
+	"""True when this site holds a key it can no longer read.
+
+	That is a site restored from a backup, or moved, without the encryption key
+	it had before. It is not the same as a site that was never connected, and
+	the difference matters to whoever has to fix it: this one already has an
+	account, with a plan and credits on it, and only needs its key back.
+	"""
+	return sealed.unreadable(*SETTINGS_KEY)
 
 
 def _conf():
@@ -53,10 +76,28 @@ def _conf():
 	from ai_assist.ai.control import server_url
 
 	url = server_url()
-	token = s.get_password("control_token", raise_exception=False)
+	token = sealed.read(*SETTINGS_KEY)
 	if not url or not token:
 		return None
 	return {"url": url, "site": s.get("control_site") or frappe.local.site, "token": token}
+
+
+def ask(site, token):
+	"""What the licence server says about this site and this key. Raises if it cannot be asked."""
+	import requests
+
+	from ai_assist.ai.control import server_url
+
+	r = requests.get(
+		f"{server_url()}/api/method/ai_assist_control.api.verify",
+		params={"site": site, "token": token},
+		timeout=TIMEOUT,
+	)
+	r.raise_for_status()
+	state = (r.json() or {}).get("message") or {}
+	if not isinstance(state, dict) or "ok" not in state:
+		raise ValueError("unexpected response")
+	return state
 
 
 def _remember_ok():
@@ -95,22 +136,23 @@ def check(force=False):
 
 	c = _conf()
 	if not c:
-		state = {"ok": False, "reason": "not_configured", "message": NO_KEY_MESSAGE}
+		if key_unreadable():
+			state = {"ok": False, "reason": "key_unreadable", "message": KEY_UNREADABLE_MESSAGE}
+			# Somebody has just asked something and been told no. Start getting
+			# the key back, so that the next time they ask the answer is yes.
+			try:
+				from ai_assist.ai import enrol
+
+				enrol.reconnect_soon()
+			except Exception:
+				pass
+		else:
+			state = {"ok": False, "reason": "not_configured", "message": NO_KEY_MESSAGE}
 		cache.set_value(_CACHE_KEY, state, expires_in_sec=DENY_TTL)
 		return state
 
 	try:
-		import requests
-
-		r = requests.get(
-			f"{c['url']}/api/method/ai_assist_control.api.verify",
-			params={"site": c["site"], "token": c["token"]},
-			timeout=TIMEOUT,
-		)
-		r.raise_for_status()
-		state = (r.json() or {}).get("message") or {}
-		if not isinstance(state, dict) or "ok" not in state:
-			raise ValueError("unexpected response")
+		state = ask(c["site"], c["token"])
 	except Exception:
 		# We could not reach our own server. That is our problem, not the
 		# customer's, so fall back to the grace window rather than going dark.

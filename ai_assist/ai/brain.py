@@ -104,10 +104,10 @@ def _keypair(user):
 	any other integration signing as this user, so a pair that still decrypts
 	is kept as it is.
 	"""
-	from frappe.utils.password import get_decrypted_password
+	from ai_assist import sealed
 
 	key = frappe.db.get_value("User", user, "api_key")
-	secret = get_decrypted_password("User", user, "api_secret", raise_exception=False) if key else None
+	secret = sealed.read("User", user, "api_secret") if key else None
 	if key and secret:
 		return key, secret
 
