@@ -1179,7 +1179,16 @@ def client_credentials(instance: str):
 
 def qr_data_url(code):
 	"""Pairing string -> inline SVG data URL (pyqrcode ships with Frappe, so the
-	code never leaves this server to be rendered)."""
+	code never leaves this server to be rendered).
+
+	A gateway that renders the code itself hands back a picture rather than the
+	string, and that picture is already what the form needs. Encoding it a
+	second time would produce a QR of the image's own base64, which scans as
+	nothing at all.
+	"""
+	if str(code or "").startswith("data:"):
+		return code
+
 	import base64
 	import io
 
