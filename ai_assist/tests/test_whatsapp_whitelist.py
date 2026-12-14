@@ -316,50 +316,20 @@ class TestAnUpgradeKeepsWhatPeopleHad(_Base):
 		self.assertEqual((gate["user"], gate["allow_create"]), (USER, True))
 
 
-class _Employees:
-	"""A site with employee records, for a bench that has none installed."""
-
-	def __init__(self, rows):
-		self.rows = rows
-		self._get_all, self._exists = frappe.get_all, frappe.db.exists
-
-	def __enter__(self):
-		def get_all(doctype, *args, **kwargs):
-			if doctype != "Employee":
-				return self._get_all(doctype, *args, **kwargs)
-			wanted = kwargs["filters"]["user_id"][1]
-			return [
-				frappe._dict(user_id=user, cell_number=number)
-				for user, number, status in self.rows
-				if user in wanted and status == kwargs["filters"]["status"]
-			]
-
-		def exists(doctype, *args, **kwargs):
-			if (doctype, *args) == ("DocType", "Employee"):
-				return True
-			return self._exists(doctype, *args, **kwargs)
-
-		self.patches = [
-			mock.patch.object(team.frappe, "get_all", get_all),
-			mock.patch.object(team.frappe.db, "exists", exists),
-		]
-		for patch in self.patches:
-			patch.start()
-		return self
-
-	def __exit__(self, *exc):
-		for patch in self.patches:
-			patch.stop()
+# A document only an administrator's role may create, standing in for the
+# invoices and orders of a site that has them.
+ADMIN_ONLY = ["Role"]
 
 
-class TestTheNumberIsOfferedFromWhatIsOnRecord(_Base):
-	"""Nobody should type a number this site already holds, or be answered for holding one."""
+class TestAnEntryStartsFromThePersonsUser(_Base):
+	"""Nobody should type what the user record already says, or be answered for it."""
 
 	def setUp(self):
 		super().setUp()
-		india = mock.patch.object(team, "_region", return_value="IN")
-		india.start()
-		self.addCleanup(india.stop)
+		for target, value in (("_region", "IN"), ("_work_documents", ADMIN_ONLY)):
+			patch = mock.patch.object(team, target, return_value=value)
+			patch.start()
+			self.addCleanup(patch.stop)
 
 	def _mobile(self, number, user=USER):
 		frappe.db.set_value("User", user, "mobile_no", number)
@@ -377,25 +347,25 @@ class TestTheNumberIsOfferedFromWhatIsOnRecord(_Base):
 	def test_choosing_a_person_offers_their_profile_number_and_name(self):
 		self._mobile("98123 00001")
 		found = team.details_for(USER)
-		self.assertEqual(
-			(found["phone"], found["source"], found["member_name"]), ("919812300001", "User", "Team")
-		)
+		self.assertEqual((found["phone"], found["member_name"]), ("919812300001", "Team"))
 		self.assertFalse(found["unreadable"])
 
-	def test_the_employee_record_is_asked_when_the_profile_is_empty(self):
-		with _Employees([(USER, "+91 98123 00002", "Active")]):
-			found = team.details_for(USER)
-		self.assertEqual((found["phone"], found["source"]), ("919812300002", "Employee"))
+	def test_the_user_is_the_only_record_asked(self):
+		asked = []
+		real = frappe.get_all
 
-	def test_the_persons_own_profile_wins_over_what_hr_wrote(self):
-		self._mobile("98123 00001")
-		with _Employees([(USER, "98123 00002", "Active")]):
-			found = team.details_for(USER)
-		self.assertEqual((found["phone"], found["source"]), ("919812300001", "User"))
+		def get_all(doctype, *args, **kwargs):
+			asked.append(doctype)
+			return real(doctype, *args, **kwargs)
 
-	def test_someone_who_has_left_is_not_looked_up(self):
-		with _Employees([(USER, "98123 00002", "Left")]):
-			self.assertEqual(team.details_for(USER)["phone"], "")
+		with mock.patch.object(team.frappe, "get_all", get_all):
+			team.details_for(USER)
+			team.people_to_add()
+		self.assertEqual(set(asked) - {"User", MEMBER}, set())
+
+	def test_someone_with_no_number_is_offered_none(self):
+		found = team.details_for(USER)
+		self.assertEqual((found["phone"], found["unreadable"]), ("", False))
 
 	def test_a_number_that_cannot_be_read_is_said_to_be_so(self):
 		self._mobile("12345")
@@ -403,22 +373,38 @@ class TestTheNumberIsOfferedFromWhatIsOnRecord(_Base):
 		self.assertEqual(found["phone"], "")
 		self.assertTrue(found["unreadable"])
 
-	def test_a_profile_that_cannot_be_read_still_falls_back_to_hr(self):
-		self._mobile("12345")
-		with _Employees([(USER, "98123 00002", "Active")]):
-			self.assertEqual(team.details_for(USER)["phone"], "919812300002")
-
 	def test_it_says_when_that_number_is_somebody_elses_entry(self):
 		_entry().insert()
 		self._mobile("98123 00001")
 		self.assertEqual(team.details_for(USER)["taken_by"], "Asha")
 
-	def test_a_number_on_record_answers_nobody_until_it_is_saved(self):
+	def test_a_number_on_a_profile_answers_nobody_until_it_is_saved(self):
 		self._mobile("98123 00001")
-		with _Employees([(USER, "98123 00001", "Active")]):
-			self.assertIsNone(team.member_for("919812300001"))
+		self.assertIsNone(team.member_for("919812300001"))
 
-	def test_only_an_administrator_is_told_anybodys_number(self):
+	def test_their_roles_are_named_without_the_ones_everybody_has(self):
+		frappe.get_doc("User", USER).add_roles("Report Manager")
+		roles = team.details_for(USER)["roles"]
+		self.assertIn("Report Manager", roles)
+		self.assertFalse(team.EVERYONES_ROLES & set(roles))
+
+	def test_roles_that_create_documents_start_with_tasks(self):
+		frappe.get_doc("User", USER).add_roles("System Manager")
+		self.assertTrue(team.details_for(USER)["can_give_tasks"])
+
+	def test_roles_that_only_read_start_with_questions_only(self):
+		frappe.get_doc("User", USER).add_roles("Report Manager")
+		self.assertFalse(team.details_for(USER)["can_give_tasks"])
+
+	def test_a_site_with_none_of_those_documents_leaves_it_to_the_roles(self):
+		self.assertTrue(team.rights_from_roles(USER, documents=[])["can_give_tasks"])
+
+	def test_changing_the_erp_needs_the_role_for_it(self):
+		self.assertFalse(team.details_for(USER)["can_build"])
+		frappe.get_doc("User", USER).add_roles("System Manager")
+		self.assertTrue(team.details_for(USER)["can_build"])
+
+	def test_only_an_administrator_is_told_anybodys_number_or_roles(self):
 		self._mobile("98123 00001")
 		frappe.set_user(USER)
 		for ask in (lambda: team.details_for(USER), team.people_to_add, lambda: team.add_people([USER])):
@@ -426,17 +412,25 @@ class TestTheNumberIsOfferedFromWhatIsOnRecord(_Base):
 				ask()
 
 
+class TestTheListOfDocumentsThatCountAsWork(unittest.TestCase):
+	def test_a_to_do_is_not_one_of_them(self):
+		# Everybody may add a to-do, so it would make everyone a task giver.
+		self.assertNotIn("ToDo", team._work_documents())
+
+
 class TestAddingTheTeamInOneGo(_Base):
 	def setUp(self):
 		super().setUp()
-		india = mock.patch.object(team, "_region", return_value="IN")
-		india.start()
-		self.addCleanup(india.stop)
+		for target, value in (("_region", "IN"), ("_work_documents", ADMIN_ONLY)):
+			patch = mock.patch.object(team, target, return_value=value)
+			patch.start()
+			self.addCleanup(patch.stop)
 		frappe.get_doc(
 			{"doctype": "User", "email": OTHER, "first_name": "Second", "send_welcome_email": 0, "enabled": 1}
 		).insert(ignore_permissions=True)
-		for user in (USER, OTHER):
-			frappe.get_doc("User", user).add_roles("System Manager")
+		# USER administers; OTHER only reads.
+		frappe.get_doc("User", USER).add_roles("System Manager")
+		frappe.get_doc("User", OTHER).add_roles("Report Manager")
 		frappe.db.set_value("User", USER, "mobile_no", "98123 00001")
 
 	def _offered(self):
@@ -448,6 +442,12 @@ class TestAddingTheTeamInOneGo(_Base):
 		self.assertEqual(offered.get(USER), "919812300001")
 		self.assertNotIn(OTHER, offered)
 		self.assertIn("Second", out["without_a_number"])
+
+	def test_each_is_offered_with_what_their_own_roles_allow(self):
+		frappe.db.set_value("User", OTHER, "mobile_no", "98123 00002")
+		offered = self._offered()
+		self.assertTrue(offered[USER]["can_give_tasks"])
+		self.assertFalse(offered[OTHER]["can_give_tasks"])
 
 	def test_administrator_and_guest_are_never_offered(self):
 		frappe.db.set_value("User", "Administrator", "mobile_no", "98123 00002")
@@ -467,7 +467,9 @@ class TestAddingTheTeamInOneGo(_Base):
 		self.assertNotIn(USER, self._offered())
 
 	def test_two_people_sharing_a_number_are_not_both_offered(self):
-		with _Employees([(OTHER, "98123 00001", "Active")]):
+		with mock.patch.object(
+			team, "numbers_on_record", return_value={USER: "919812300001", OTHER: "919812300001"}
+		):
 			out = team.people_to_add()
 		self.assertEqual([p["phone"] for p in out["ready"]].count("919812300001"), 1)
 
@@ -478,25 +480,26 @@ class TestAddingTheTeamInOneGo(_Base):
 		self.assertTrue(frappe.db.exists(MEMBER, "919812300002"))
 		self.assertFalse(frappe.db.exists(MEMBER, "919812300001"))
 
-	def test_they_start_with_questions_only_and_can_never_build(self):
+	def test_what_they_may_do_is_what_their_roles_allow(self):
+		frappe.db.set_value("User", OTHER, "mobile_no", "98123 00002")
+		team.add_people([USER, OTHER])
+		fields = ["user", "enabled", "allow_create"]
+		self.assertEqual(frappe.db.get_value(MEMBER, "919812300001", fields), (USER, 1, 1))
+		self.assertEqual(frappe.db.get_value(MEMBER, "919812300002", fields), (OTHER, 1, 0))
+
+	def test_changing_the_erp_is_never_handed_out_in_bulk(self):
+		# Not even to someone whose role would let them.
 		team.add_people([USER])
-		self.assertEqual(
-			frappe.db.get_value(MEMBER, "919812300001", ["user", "enabled", "allow_create", "allow_build"]),
-			(USER, 1, 0, 0),
-		)
-		self.assertEqual(team.member_for("919812300001").allow_create, 0)
+		self.assertEqual(frappe.db.get_value(MEMBER, "919812300001", "allow_build"), 0)
 
-	def test_tasks_are_given_only_when_the_administrator_says_so(self):
-		team.add_people([USER], allow_create=1)
-		self.assertEqual(frappe.db.get_value(MEMBER, "919812300001", ["allow_create", "allow_build"]), (1, 0))
-
-	def test_the_number_saved_is_the_one_on_record_not_one_sent_from_the_page(self):
-		# The page names people. It has no way to name a number.
-		with self.assertRaises(TypeError):
-			team.add_people([USER], phone="6591230001")
-		team.add_people([{"user": USER, "phone": "6591230001"}, USER])
+	def test_the_page_names_people_and_nothing_else(self):
+		# It has no way to name a number, or a right.
+		for extra in ({"phone": "6591230001"}, {"allow_create": 1}, {"allow_build": 1}):
+			with self.assertRaises(TypeError, msg=extra):
+				team.add_people([OTHER], **extra)
+		team.add_people([{"user": USER, "phone": "6591230001", "allow_build": 1}, USER])
 		self.assertFalse(frappe.db.exists(MEMBER, "6591230001"))
-		self.assertTrue(frappe.db.exists(MEMBER, "919812300001"))
+		self.assertEqual(frappe.db.get_value(MEMBER, "919812300001", "allow_build"), 0)
 
 	def test_someone_not_offered_cannot_be_added_by_naming_them(self):
 		out = team.add_people(["Administrator", OTHER, "nobody@example.com"])

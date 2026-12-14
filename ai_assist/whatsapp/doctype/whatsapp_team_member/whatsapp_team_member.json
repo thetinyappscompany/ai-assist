@@ -28,7 +28,7 @@
    "label": "Acts As (ERP User)",
    "reqd": 1,
    "in_list_view": 1,
-   "description": "Every answer and every task uses this user's permissions, never more. Give each person their own user. Disabling the user in ERPNext stops their number at once. Choosing them fills in their name and mobile number from their user profile, or from their employee record."
+   "description": "Every answer and every task uses this user's permissions, never more. Give each person their own user. Disabling the user in ERPNext stops their number at once. Choosing them fills in their name and mobile number from their user profile, and sets what they may do from their roles."
   },
   {
    "fieldname": "member_name",

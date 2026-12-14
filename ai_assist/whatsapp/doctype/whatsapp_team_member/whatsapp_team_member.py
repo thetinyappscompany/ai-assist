@@ -23,12 +23,13 @@ Every change is kept. Adding a number is granting access to the books, and the
 day somebody asks who did that, the answer should be in the document's own
 history.
 
-The number itself is usually on record already, on the person's user profile or
-their employee record, so it is offered from there rather than typed again. It
-is only ever offered. A number becomes part of this list when a person at a
-screen saves it, never because it was written on some other record: anyone who
-may edit an employee could otherwise hand themselves somebody else's access by
-putting their own phone on that employee.
+The person's user is where an entry starts. Their number is usually on their
+user profile already, so it is offered from there rather than typed again, and
+whether they start out able to give tasks is read from their roles. The user is
+the only record asked: it is the one the person and the administrators keep,
+and the one whose roles decide what is seen and created anyway. Both are only
+ever offered. A number becomes part of this list when a person at a screen
+saves it, never because it was written on a profile.
 """
 
 import frappe
@@ -105,37 +106,57 @@ def full_number(raw, region=None):
 
 
 def numbers_on_record(users):
-	"""For each of these users, the mobile number this site already holds.
+	"""For each of these users, the mobile number on their own user profile.
 
-	The user's own profile is asked first, because the person keeps that one
-	themselves. Their employee record is the fallback, for the many sites where
-	phone numbers are kept by HR and the profile is left empty.
-
-	Returns {user: {"phone", "source"}}, with phone None when a number is
-	written down but cannot be read as a full one.
+	Returns {user: phone}, with phone None when a number is written there but
+	cannot be read as a full one. Someone with nothing written is left out.
 	"""
 	users = [u for u in users if u]
 	if not users:
 		return {}
 	region = _region()
-	found = {}
+	return {
+		row.name: full_number(row.mobile_no, region)
+		for row in frappe.get_all("User", filters={"name": ("in", users)}, fields=["name", "mobile_no"])
+		if (row.mobile_no or "").strip()
+	}
 
-	def take(user, raw, source):
-		if not (raw or "").strip() or (found.get(user) or {}).get("phone"):
-			return
-		found[user] = {"phone": full_number(raw, region), "source": source}
 
-	for row in frappe.get_all("User", filters={"name": ("in", users)}, fields=["name", "mobile_no"]):
-		take(row.name, row.mobile_no, "User")
-	if frappe.db.exists("DocType", "Employee"):
-		for row in frappe.get_all(
-			"Employee",
-			filters={"user_id": ("in", users), "status": "Active"},
-			fields=["user_id", "cell_number"],
-			order_by="creation asc",
-		):
-			take(row.user_id, row.cell_number, "Employee")
-	return found
+# Roles everybody has. They say nothing about what a person does.
+EVERYONES_ROLES = {"All", "Guest", "Desk User"}
+
+
+def _work_documents():
+	"""The business documents this app knows by name, that this site has.
+
+	To-dos are left out: everybody may add one, so being able to says nothing
+	about a person's role.
+	"""
+	from ai_assist import hooks
+
+	named = [doctype for doctype in hooks.doc_events if doctype not in ("*", "ToDo")]
+	return frappe.get_all("DocType", filters={"name": ("in", named), "istable": 0}, pluck="name")
+
+
+def rights_from_roles(user, documents=None):
+	"""What this person's own roles amount to, for their entry to start from.
+
+	Someone whose roles let them create documents at their desk starts out able
+	to give tasks; someone who can only read starts out asking questions only.
+	It is where the entry starts and not a second set of permissions: what is
+	seen and created is decided by the roles themselves, on every message.
+	"""
+	from ai_assist.builder.engine import can_build
+
+	documents = _work_documents() if documents is None else documents
+	creates = any(True for doctype in documents if frappe.has_permission(doctype, "create", user=user))
+	return {
+		"roles": sorted(set(frappe.get_roles(user)) - EVERYONES_ROLES),
+		# A site with none of those documents gives nothing to judge by, and the
+		# person's roles still limit whatever they ask for.
+		"can_give_tasks": bool(creates or not documents),
+		"can_build": bool(can_build(user)),
+	}
 
 
 def _arrived_with_a_key():
@@ -245,15 +266,15 @@ def details_for(user: str):
 	frappe.only_for("System Manager")
 	if not frappe.db.exists("User", user):
 		return {}
-	on_record = numbers_on_record([user]).get(user) or {}
-	phone = on_record.get("phone")
+	on_profile = numbers_on_record([user])
+	phone = on_profile.get(user)
 	return {
 		"member_name": frappe.db.get_value("User", user, "full_name") or "",
 		"phone": phone or "",
-		"source": on_record.get("source") or "",
 		# Written down, but not a number WhatsApp could ever report.
-		"unreadable": bool(on_record and not phone),
+		"unreadable": user in on_profile and not phone,
 		"taken_by": (frappe.db.get_value(DOCTYPE, {"phone": phone}, "member_name") or "") if phone else "",
+		**rights_from_roles(user),
 	}
 
 
@@ -271,11 +292,11 @@ def _not_on_the_list():
 		fields=["name", "full_name"],
 		order_by="full_name asc",
 	)
-	on_record = numbers_on_record([p.name for p in people])
+	on_profile = numbers_on_record([p.name for p in people])
+	documents = _work_documents()
 	ready, without = [], []
 	for person in people:
-		found = on_record.get(person.name) or {}
-		phone = found.get("phone")
+		phone = on_profile.get(person.name)
 		if not phone or phone in listed_numbers:
 			without.append(person.full_name or person.name)
 			continue
@@ -286,7 +307,7 @@ def _not_on_the_list():
 				"user": person.name,
 				"member_name": person.full_name or person.name,
 				"phone": phone,
-				"source": found.get("source"),
+				"can_give_tasks": rights_from_roles(person.name, documents)["can_give_tasks"],
 			}
 		)
 	return ready, without
@@ -301,11 +322,12 @@ def people_to_add():
 
 
 @frappe.whitelist(methods=["POST"])
-def add_people(users: str | list, allow_create: int | str = 0):
-	"""Add the chosen people, each with the number this site holds for them.
+def add_people(users: str | list):
+	"""Add the chosen people, each with the number and the rights on record.
 
-	Only the choice of people is taken from the screen. The numbers are read
-	again here, so what is saved is what is on record and not what a page said.
+	Only the choice of people is taken from the screen. Their numbers and what
+	their roles allow are read again here, so what is saved is what is on
+	record and not what a page said.
 	"""
 	frappe.only_for("System Manager")
 	chosen = {user for user in (frappe.parse_json(users) or []) if isinstance(user, str)}
@@ -322,11 +344,10 @@ def add_people(users: str | list, allow_create: int | str = 0):
 					"member_name": person["member_name"],
 					"phone": person["phone"],
 					"user": person["user"],
-					"allow_create": cint(allow_create),
+					"allow_create": cint(person["can_give_tasks"]),
+					# Changing how the ERP works is never handed out in bulk.
 					"allow_build": 0,
-					"notes": _("Number taken from the employee record.")
-					if person["source"] == "Employee"
-					else _("Number taken from the user profile."),
+					"notes": _("Number and rights taken from the user profile."),
 				}
 			).insert()
 			added.append(person["member_name"])
