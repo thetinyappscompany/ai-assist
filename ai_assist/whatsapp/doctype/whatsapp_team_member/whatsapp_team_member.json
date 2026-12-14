@@ -7,10 +7,10 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "user",
   "member_name",
   "phone",
   "column_break_1",
-  "user",
   "enabled",
   "speaks",
   "section_may",
@@ -21,6 +21,15 @@
   "notes"
  ],
  "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Acts As (ERP User)",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Every answer and every task uses this user's permissions, never more. Give each person their own user. Disabling the user in ERPNext stops their number at once. Choosing them fills in their name and mobile number from their user profile, or from their employee record."
+  },
   {
    "fieldname": "member_name",
    "fieldtype": "Data",
@@ -42,15 +51,6 @@
   {
    "fieldname": "column_break_1",
    "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "user",
-   "fieldtype": "Link",
-   "options": "User",
-   "label": "Acts As (ERP User)",
-   "reqd": 1,
-   "in_list_view": 1,
-   "description": "Every answer and every task uses this user's permissions, never more. Give each person their own user. Disabling the user in ERPNext stops their number at once."
   },
   {
    "fieldname": "enabled",
@@ -105,7 +105,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-03 00:00:00.000000",
+ "modified": "2026-12-14 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "WhatsApp",
  "name": "WhatsApp Team Member",

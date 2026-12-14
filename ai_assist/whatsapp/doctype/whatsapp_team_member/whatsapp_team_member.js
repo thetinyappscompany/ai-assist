@@ -40,6 +40,67 @@ frappe.ui.form.on("WhatsApp Team Member", {
 		});
 	},
 
+	// The person's number is usually on record already. Choosing them offers
+	// it, with where it came from, and an administrator saves it or corrects it.
+	// Something already typed is left alone; something this form filled in
+	// itself is replaced when a different person is chosen.
+	async user(frm) {
+		if (!frm.is_new()) return;
+		const mine = frm.filled_in || {};
+		const free = (field) => !frm.doc[field] || frm.doc[field] === mine[field];
+		if (!frm.doc.user) {
+			for (const field of ["member_name", "phone"])
+				if (frm.doc[field] && frm.doc[field] === mine[field]) frm.set_value(field, "");
+			frm.set_intro("");
+			return;
+		}
+		const user = frm.doc.user;
+		const { message: found } = await frappe.call({
+			method: "ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member.details_for",
+			args: { user },
+		});
+		if (!found || frm.doc.user !== user) return;
+		frm.filled_in = {};
+		if (free("member_name") && found.member_name) {
+			frm.filled_in.member_name = found.member_name;
+			await frm.set_value("member_name", found.member_name);
+		}
+		const from =
+			found.source === "Employee" ? __("their employee record") : __("their user profile");
+		const number_is_free = free("phone");
+		frm.set_intro("");
+		if (found.taken_by) {
+			if (number_is_free && frm.doc.phone) await frm.set_value("phone", "");
+			frm.set_intro(
+				__("The number on {0} is already on this list, for {1}.", [from, found.taken_by]),
+				"orange"
+			);
+		} else if (found.phone && number_is_free) {
+			frm.filled_in.phone = found.phone;
+			await frm.set_value("phone", found.phone);
+			frm.set_intro(
+				__("+{0} was taken from {1}. Check it is the number they use on WhatsApp.", [
+					found.phone,
+					from,
+				]),
+				"blue"
+			);
+		} else if (!found.phone && number_is_free) {
+			if (frm.doc.phone) await frm.set_value("phone", "");
+			frm.set_intro(
+				found.unreadable
+					? __(
+							"The number on {0} is not a full mobile number, so type it here with the country code.",
+							[from]
+					  )
+					: __(
+							"There is no mobile number on this person's user profile or employee record, so type it here."
+					  ),
+				"orange"
+			);
+		}
+	},
+
 	phone(frm) {
 		// Show the number as it will be stored, so a missing country code is seen now.
 		const digits = (frm.doc.phone || "").replace(/\D/g, "").replace(/^0+/, "");

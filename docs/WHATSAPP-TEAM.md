@@ -12,18 +12,47 @@ holding text you set on the WhatsApp number, once a day, and nothing else.
 Open **WhatsApp → Team Whitelist** (`/app/whatsapp-team-member`) and press
 **Add WhatsApp Team Member**.
 
+Choose the person under **Acts As (ERP User)** first. Their name and their
+mobile number are filled in for you, from the **Mobile No** on their user
+profile, or from **Mobile** on their employee record when the profile has none.
+A line at the top of the form says which one it came from. Check it is the
+number they use on WhatsApp, correct it if it is not, and save.
+
 | Field | What to put |
 |---|---|
-| **Name** | Who this is. |
-| **WhatsApp Number** | With the country code: `91 98765 43210`. Spaces, `+` and dashes are fine. |
 | **Acts As (ERP User)** | The person's own ERPNext user. Their roles decide what they can see and create. |
+| **Name** | Who this is. Filled in from the user. |
+| **WhatsApp Number** | Filled in from the user or the employee. If you type it: with the country code, `91 98765 43210`. Spaces, `+` and dashes are fine. |
 | **Active** | Untick to pause the number without removing it. |
 | **Can Give Tasks** | On: the assistant creates what they ask for. Off: they can ask questions only. |
 | **Can Change How The ERP Works** | Off unless you mean it. Lets them ask Builder to stage changes. |
 
+A number written without a country code, as `98765 43210`, is read as a number
+in your own country (the one in **System Settings**). If nothing is filled in,
+the person has no mobile number on either record, or it is not a full number:
+type it on the form.
+
 You can add a number before it has ever written to you. If someone has already
 written, open them under **WhatsApp → Contacts** and press **Add To Team
 Whitelist**: the number is filled in for you.
+
+## Add the whole team at once
+
+On the Team Whitelist list, press **Add From Users**. It shows every enabled
+Desk user who has a mobile number on their user profile or employee record and
+is not on the list yet, already ticked. Untick anyone you do not want answered
+on WhatsApp and press **Add To Whitelist**.
+
+- People added this way can **ask questions only**, unless you tick **They can
+  also give tasks** before adding. You can change it for each person afterwards.
+- Administrator, portal users and disabled users are never offered.
+- Anyone with no usable number on record is named at the bottom, so you know
+  whose profile to fill in.
+
+A mobile number on a user or an employee does not put anyone on the list by
+itself. Somebody is answered only once an administrator has saved their entry
+here. Otherwise anyone able to edit an employee record could have themselves
+answered as that employee, by writing their own phone number on it.
 
 ## What "Can Give Tasks" creates
 

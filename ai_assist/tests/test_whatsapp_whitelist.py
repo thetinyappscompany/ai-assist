@@ -24,6 +24,7 @@ from ai_assist.whatsapp.doctype.whatsapp_team_member import whatsapp_team_member
 
 MEMBER = "WhatsApp Team Member"
 USER = "wa-team@example.com"
+OTHER = "wa-team-two@example.com"
 NUMBERS = ("919812300001", "919812300002", "9812300001", "6591230001")
 
 
@@ -31,7 +32,7 @@ def _clean():
 	for phone in NUMBERS:
 		frappe.db.delete(MEMBER, {"phone": phone})
 		frappe.db.delete("WhatsApp Contact", {"phone": phone})
-	frappe.db.delete("User", {"name": USER})
+	frappe.db.delete("User", {"name": ("in", (USER, OTHER))})
 
 
 def _user(enabled=1):
@@ -313,3 +314,216 @@ class TestAnUpgradeKeepsWhatPeopleHad(_Base):
 		carry_over.execute()
 		gate = wa._contact_gate("919812300001")
 		self.assertEqual((gate["user"], gate["allow_create"]), (USER, True))
+
+
+class _Employees:
+	"""A site with employee records, for a bench that has none installed."""
+
+	def __init__(self, rows):
+		self.rows = rows
+		self._get_all, self._exists = frappe.get_all, frappe.db.exists
+
+	def __enter__(self):
+		def get_all(doctype, *args, **kwargs):
+			if doctype != "Employee":
+				return self._get_all(doctype, *args, **kwargs)
+			wanted = kwargs["filters"]["user_id"][1]
+			return [
+				frappe._dict(user_id=user, cell_number=number)
+				for user, number, status in self.rows
+				if user in wanted and status == kwargs["filters"]["status"]
+			]
+
+		def exists(doctype, *args, **kwargs):
+			if (doctype, *args) == ("DocType", "Employee"):
+				return True
+			return self._exists(doctype, *args, **kwargs)
+
+		self.patches = [
+			mock.patch.object(team.frappe, "get_all", get_all),
+			mock.patch.object(team.frappe.db, "exists", exists),
+		]
+		for patch in self.patches:
+			patch.start()
+		return self
+
+	def __exit__(self, *exc):
+		for patch in self.patches:
+			patch.stop()
+
+
+class TestTheNumberIsOfferedFromWhatIsOnRecord(_Base):
+	"""Nobody should type a number this site already holds, or be answered for holding one."""
+
+	def setUp(self):
+		super().setUp()
+		india = mock.patch.object(team, "_region", return_value="IN")
+		india.start()
+		self.addCleanup(india.stop)
+
+	def _mobile(self, number, user=USER):
+		frappe.db.set_value("User", user, "mobile_no", number)
+
+	def test_a_number_is_read_the_way_whatsapp_reports_it(self):
+		for written in ("98123 00001", "+91-9812300001", "0091 98123 00001", "919812300001", "098123-00001"):
+			self.assertEqual(team.full_number(written, "IN"), "919812300001", written)
+		self.assertEqual(team.full_number("+65 9123 0001", "IN"), "6591230001", "another country's number")
+
+	def test_something_that_is_not_a_full_number_is_not_guessed_at(self):
+		for written in ("", None, "12345", "extension 204", "98123 00001 / 98123 00002"):
+			self.assertIsNone(team.full_number(written, "IN"), written)
+		self.assertIsNone(team.full_number("98123 00001", None), "no country to read it in")
+
+	def test_choosing_a_person_offers_their_profile_number_and_name(self):
+		self._mobile("98123 00001")
+		found = team.details_for(USER)
+		self.assertEqual(
+			(found["phone"], found["source"], found["member_name"]), ("919812300001", "User", "Team")
+		)
+		self.assertFalse(found["unreadable"])
+
+	def test_the_employee_record_is_asked_when_the_profile_is_empty(self):
+		with _Employees([(USER, "+91 98123 00002", "Active")]):
+			found = team.details_for(USER)
+		self.assertEqual((found["phone"], found["source"]), ("919812300002", "Employee"))
+
+	def test_the_persons_own_profile_wins_over_what_hr_wrote(self):
+		self._mobile("98123 00001")
+		with _Employees([(USER, "98123 00002", "Active")]):
+			found = team.details_for(USER)
+		self.assertEqual((found["phone"], found["source"]), ("919812300001", "User"))
+
+	def test_someone_who_has_left_is_not_looked_up(self):
+		with _Employees([(USER, "98123 00002", "Left")]):
+			self.assertEqual(team.details_for(USER)["phone"], "")
+
+	def test_a_number_that_cannot_be_read_is_said_to_be_so(self):
+		self._mobile("12345")
+		found = team.details_for(USER)
+		self.assertEqual(found["phone"], "")
+		self.assertTrue(found["unreadable"])
+
+	def test_a_profile_that_cannot_be_read_still_falls_back_to_hr(self):
+		self._mobile("12345")
+		with _Employees([(USER, "98123 00002", "Active")]):
+			self.assertEqual(team.details_for(USER)["phone"], "919812300002")
+
+	def test_it_says_when_that_number_is_somebody_elses_entry(self):
+		_entry().insert()
+		self._mobile("98123 00001")
+		self.assertEqual(team.details_for(USER)["taken_by"], "Asha")
+
+	def test_a_number_on_record_answers_nobody_until_it_is_saved(self):
+		self._mobile("98123 00001")
+		with _Employees([(USER, "98123 00001", "Active")]):
+			self.assertIsNone(team.member_for("919812300001"))
+
+	def test_only_an_administrator_is_told_anybodys_number(self):
+		self._mobile("98123 00001")
+		frappe.set_user(USER)
+		for ask in (lambda: team.details_for(USER), team.people_to_add, lambda: team.add_people([USER])):
+			with self.assertRaises(frappe.PermissionError):
+				ask()
+
+
+class TestAddingTheTeamInOneGo(_Base):
+	def setUp(self):
+		super().setUp()
+		india = mock.patch.object(team, "_region", return_value="IN")
+		india.start()
+		self.addCleanup(india.stop)
+		frappe.get_doc(
+			{"doctype": "User", "email": OTHER, "first_name": "Second", "send_welcome_email": 0, "enabled": 1}
+		).insert(ignore_permissions=True)
+		for user in (USER, OTHER):
+			frappe.get_doc("User", user).add_roles("System Manager")
+		frappe.db.set_value("User", USER, "mobile_no", "98123 00001")
+
+	def _offered(self):
+		return {p["user"]: p for p in team.people_to_add()["ready"]}
+
+	def test_people_with_a_number_are_offered_and_the_rest_are_named(self):
+		out = team.people_to_add()
+		offered = {p["user"]: p["phone"] for p in out["ready"]}
+		self.assertEqual(offered.get(USER), "919812300001")
+		self.assertNotIn(OTHER, offered)
+		self.assertIn("Second", out["without_a_number"])
+
+	def test_administrator_and_guest_are_never_offered(self):
+		frappe.db.set_value("User", "Administrator", "mobile_no", "98123 00002")
+		self.addCleanup(frappe.db.set_value, "User", "Administrator", "mobile_no", None)
+		self.assertFalse({"Administrator", "Guest"} & set(self._offered()))
+
+	def test_a_disabled_user_is_not_offered(self):
+		frappe.db.set_value("User", USER, "enabled", 0)
+		self.assertNotIn(USER, self._offered())
+
+	def test_a_portal_user_is_not_offered(self):
+		frappe.db.set_value("User", USER, "user_type", "Website User")
+		self.assertNotIn(USER, self._offered())
+
+	def test_someone_already_on_the_list_is_not_offered_again(self):
+		_entry(phone="+91 98123 00002").insert()
+		self.assertNotIn(USER, self._offered())
+
+	def test_two_people_sharing_a_number_are_not_both_offered(self):
+		with _Employees([(OTHER, "98123 00001", "Active")]):
+			out = team.people_to_add()
+		self.assertEqual([p["phone"] for p in out["ready"]].count("919812300001"), 1)
+
+	def test_only_the_people_chosen_are_added(self):
+		frappe.db.set_value("User", OTHER, "mobile_no", "98123 00002")
+		out = team.add_people(json.dumps([OTHER]))
+		self.assertEqual(out["added"], ["Second"])
+		self.assertTrue(frappe.db.exists(MEMBER, "919812300002"))
+		self.assertFalse(frappe.db.exists(MEMBER, "919812300001"))
+
+	def test_they_start_with_questions_only_and_can_never_build(self):
+		team.add_people([USER])
+		self.assertEqual(
+			frappe.db.get_value(MEMBER, "919812300001", ["user", "enabled", "allow_create", "allow_build"]),
+			(USER, 1, 0, 0),
+		)
+		self.assertEqual(team.member_for("919812300001").allow_create, 0)
+
+	def test_tasks_are_given_only_when_the_administrator_says_so(self):
+		team.add_people([USER], allow_create=1)
+		self.assertEqual(frappe.db.get_value(MEMBER, "919812300001", ["allow_create", "allow_build"]), (1, 0))
+
+	def test_the_number_saved_is_the_one_on_record_not_one_sent_from_the_page(self):
+		# The page names people. It has no way to name a number.
+		with self.assertRaises(TypeError):
+			team.add_people([USER], phone="6591230001")
+		team.add_people([{"user": USER, "phone": "6591230001"}, USER])
+		self.assertFalse(frappe.db.exists(MEMBER, "6591230001"))
+		self.assertTrue(frappe.db.exists(MEMBER, "919812300001"))
+
+	def test_someone_not_offered_cannot_be_added_by_naming_them(self):
+		out = team.add_people(["Administrator", OTHER, "nobody@example.com"])
+		self.assertEqual(out["added"], [])
+		self.assertEqual(frappe.db.count(MEMBER, {"user": ("in", ("Administrator", OTHER))}), 0)
+
+	def test_the_assistant_cannot_use_it_to_add_anyone(self):
+		frappe.local.request = _KeyedRequest("token abc:def")
+		with self.assertRaises(frappe.PermissionError):
+			team.add_people([USER])
+		frappe.local.request = None
+		self.assertFalse(frappe.db.exists(MEMBER, "919812300001"))
+
+	def test_one_entry_being_refused_does_not_lose_the_others(self):
+		frappe.db.set_value("User", OTHER, "mobile_no", "98123 00002")
+		real = team.WhatsAppTeamMember._check_user
+
+		def refuse_one(doc):
+			if doc.user == USER:
+				frappe.throw("Not this one.")
+			return real(doc)
+
+		with mock.patch.object(team.WhatsAppTeamMember, "_check_user", refuse_one):
+			out = team.add_people([USER, OTHER])
+		self.assertEqual(out["added"], ["Second"])
+		self.assertEqual([(s["member_name"], s["why"]) for s in out["skipped"]], [("Team", "Not this one.")])
+		self.assertNotIn("Not this one.", str(frappe.local.message_log), "no dialog of its own")
+
+	def test_adding_changes_nothing_when_followed_as_a_link(self):
+		self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[team.add_people]), ["POST"])
