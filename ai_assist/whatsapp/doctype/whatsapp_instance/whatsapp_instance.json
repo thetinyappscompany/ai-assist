@@ -13,6 +13,8 @@
   "status",
   "phone_number",
   "last_seen",
+  "shared",
+  "join_code",
   "restricted",
   "restricted_detail",
   "section_ai",
@@ -87,7 +89,8 @@
   {
    "fieldname": "section_api",
    "fieldtype": "Section Break",
-   "label": "Client API Credentials"
+   "label": "Client API Credentials",
+   "depends_on": "eval:!doc.shared"
   },
   {
    "fieldname": "api_key",
@@ -103,7 +106,7 @@
   },
   {
    "default": "8",
-   "description": "Outbound cap per minute. Keep this low — bursty, machine-timed sending is what gets numbers banned.",
+   "description": "Outbound cap per minute. Keep this low \u2014 bursty, machine-timed sending is what gets numbers banned.",
    "fieldname": "rate_limit_per_minute",
    "fieldtype": "Int",
    "label": "Rate Limit (msgs/min)"
@@ -128,7 +131,8 @@
   {
    "fieldname": "section_node",
    "fieldtype": "Section Break",
-   "label": "Session"
+   "label": "Session",
+   "depends_on": "eval:!doc.shared"
   },
   {
    "default": "local",
@@ -158,6 +162,22 @@
    "fieldname": "billing_starts_on",
    "fieldtype": "Date",
    "label": "Billing Starts On"
+  },
+  {
+   "default": "0",
+   "fieldname": "shared",
+   "fieldtype": "Check",
+   "label": "Shared Number",
+   "read_only": 1,
+   "description": "This is not a number you linked. It is the shared number, which answers for several companies and only replies to people who write to it."
+  },
+  {
+   "depends_on": "shared",
+   "fieldname": "join_code",
+   "fieldtype": "Data",
+   "label": "Join Code",
+   "read_only": 1,
+   "description": "What each person sends to the shared number once, from their own phone, so their questions come to this site."
   },
   {
    "description": "Set when WhatsApp refuses messages to new contacts (error 463).",
@@ -216,7 +236,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-03 14:10:00.000000",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "WhatsApp",
  "name": "WhatsApp Instance",

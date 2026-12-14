@@ -145,12 +145,15 @@ def _node(action, instance=None, payload=None, method="POST"):
 		return _call_node(path, payload, method)
 
 	from ai_assist.ai import brain
+	from ai_assist.whatsapp import shared
 
+	asked = {"action": action, "instance": instance, "payload": payload or {}}
+	if shared.is_shared(instance):
+		# Not a session of ours. The supplier decides what the shared number may
+		# do for this site, and to whom.
+		asked["shared"] = 1
 	try:
-		return brain._call(
-			"ai_assist_control.whatsapp.wa_node",
-			{"action": action, "instance": instance, "payload": payload or {}},
-		)
+		return brain._call("ai_assist_control.whatsapp.wa_node", asked)
 	except brain.BrainError as e:
 		# The supplier already phrased this for the person reading it.
 		frappe.throw(str(e))
@@ -334,13 +337,28 @@ def _attach_media(msg, data):
 		frappe.log_error(title="WhatsApp media save failed", message=str(e)[:500])
 
 
+def _instance_of(data):
+	"""Which of this site's numbers an event is about.
+
+	An event names a number we linked. One that came by the shared number names
+	none, because that session is not ours: the supplier marks it, and it is
+	filed under our record of the shared number, if we are using it. Only the
+	supplier can say so. A node of our own has no shared number to speak for.
+	"""
+	if data.get("shared") and not _direct():
+		from ai_assist.whatsapp import shared
+
+		return shared.instance_name()
+	return data.get("instance")
+
+
 # Open to guests on purpose: _require_node() checks the node's secret or the supplier's signature.
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 def incoming():
 	"""A message arrived on some session. Log it, then hand it to the tenant."""
 	_require_node()
 	data = frappe.request.get_json(silent=True) or {}
-	instance = data.get("instance")
+	instance = _instance_of(data)
 	if not instance or not frappe.db.exists("WhatsApp Instance", instance):
 		frappe.throw(_("Unknown instance."))
 
@@ -1142,10 +1160,23 @@ def forward_to_client(message_name):
 
 
 # ── admin (gateway operators, normal Frappe auth) ────────────────────────────
+def _not_the_shared_number(instance):
+	from ai_assist.whatsapp import shared
+
+	if shared.is_shared(instance):
+		frappe.throw(
+			_(
+				"This is the shared number. It is kept connected for you, so it cannot be "
+				"linked or disconnected here. To stop using it, press Stop Using The Shared Number."
+			)
+		)
+
+
 @frappe.whitelist(methods=["POST"])
 def pair(instance: str):
 	"""Start pairing: ask the node to connect and return a QR to scan."""
 	frappe.only_for("System Manager")
+	_not_the_shared_number(instance)
 	res = _node("connect", instance, {})
 	frappe.db.set_value("WhatsApp Instance", instance, {"status": "Pairing", "pair_code": res.get("qr")})
 	# The node has already started pairing, so what the form shows is saved whatever comes next.
@@ -1158,6 +1189,7 @@ def pair(instance: str):
 @frappe.whitelist(methods=["POST"])
 def logout(instance: str):
 	frappe.only_for("System Manager")
+	_not_the_shared_number(instance)
 	res = _node("logout", instance, {})
 	frappe.db.set_value("WhatsApp Instance", instance, {"status": "Disconnected", "phone_number": None})
 	# The node has already signed the phone out, so the record says so whatever comes next.

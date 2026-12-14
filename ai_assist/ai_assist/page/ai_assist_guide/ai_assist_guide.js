@@ -330,16 +330,26 @@ class AIAssistGuide {
 				title: __("Link your WhatsApp number"),
 				text: wa.linked
 					? wa.replies
-						? __("{0} is linked and answering.", [wa.number || __("Your number")])
+						? wa.shared
+							? __(
+									"You are using the shared number, {0}. Each person joins it once with your link.",
+									[wa.number]
+							  )
+							: __("{0} is linked and answering.", [wa.number || __("Your number")])
 						: __("{0} is linked, but the assistant is switched off for it.", [
 								wa.number || __("Your number"),
 						  ])
 					: __(
-							"Scan one code with the phone that holds your business number, as you would for WhatsApp Web."
+							"Scan one code with the phone that holds your business number, as you would for WhatsApp Web. No spare phone? Use the shared number."
 					  ),
 				state: wa.linked ? (wa.replies ? "done" : "warn") : "todo",
 				act: wa.linked ? "turn-on" : "link-wa",
 				cta: wa.linked ? __("Switch it on") : __("Link WhatsApp"),
+				// Offered beside linking, not in place of it: a number of your
+				// own is still the one with your name on it.
+				more: wa.linked
+					? null
+					: { act: "use-shared", label: __("Use the shared number instead") },
 				needs: ready ? "" : __("Connect this site first"),
 			});
 			steps.push({
@@ -802,6 +812,7 @@ class AIAssistGuide {
 		if (name === "ask-desk") return this.ask_here(q, tab);
 		if (name === "ask-wa") return this.hello_dialog();
 		if (name === "link-wa") return this.link_whatsapp($b);
+		if (name === "use-shared") return this.use_shared($b);
 		if (name === "turn-on") return this.turn_on($b);
 		if (name === "add-member") return this.add_member();
 	}
@@ -829,7 +840,15 @@ class AIAssistGuide {
 						: ""
 				}
 				<div class="aig-number">${this.esc(wa.number)}</div>
-				<p>${__("Scan with your phone's camera to open the chat, or save the number as a contact.")}</p>
+				<p>${
+					wa.shared
+						? __(
+								"Scan with your phone's camera. WhatsApp opens with a join message already typed: send it once, and this number knows you belong to this company."
+						  )
+						: __(
+								"Scan with your phone's camera to open the chat, or save the number as a contact."
+						  )
+				}</p>
 				<a class="aig-btn aig-btn-wa" href="${this.esc(wa.link)}" target="_blank" rel="noopener">${__(
 			"Open WhatsApp on this computer"
 		)}</a>
@@ -837,6 +856,81 @@ class AIAssistGuide {
 					"Then ask anything. Try “Today's activity”, or hold the mic and say it."
 				)}</p>
 			</div>`);
+		d.show();
+	}
+
+	// The other way to get WhatsApp: no phone to scan, one number that answers
+	// for several companies. Said plainly before it is switched on, because it
+	// is not the same thing as a number of your own.
+	use_shared($b) {
+		const d = new frappe.ui.Dialog({
+			title: __("Use the shared number"),
+			fields: [{ fieldtype: "HTML", fieldname: "body" }],
+			primary_action_label: __("Use The Shared Number"),
+			primary_action: async () => {
+				d.disable_primary_action();
+				let res;
+				try {
+					res =
+						(
+							await frappe.call({
+								method: "ai_assist.whatsapp.shared.start",
+								freeze: true,
+							})
+						).message || {};
+				} catch (e) {
+					d.enable_primary_action();
+					return;
+				}
+				d.hide();
+				this.shared_dialog(res);
+			},
+		});
+		d.fields_dict.body.$wrapper.html(`
+			<div class="aig-dialog aig-dialog-left">
+				<p>${__("One WhatsApp number, kept connected for you. Nothing to scan and no spare phone.")}</p>
+				<ul class="aig-howto">
+					<li>${__(
+						"Each person sends a join code to it once, from their own phone. After that they just ask."
+					)}</li>
+					<li>${__(
+						"It still answers only the people on your WhatsApp team list, each with their own ERP permissions."
+					)}</li>
+					<li>${__(
+						"It only replies. Briefings and alerts, which start a conversation, need a number of your own."
+					)}</li>
+					<li>${__(
+						"The chat shows the shared number's name, not your company's. You can link your own number at any time."
+					)}</li>
+				</ul>
+			</div>`);
+		d.show();
+	}
+
+	shared_dialog(res) {
+		const d = new frappe.ui.Dialog({
+			title: __("Send this to your team"),
+			fields: [{ fieldtype: "HTML", fieldname: "body" }],
+			primary_action_label: __("Copy The Link"),
+			primary_action: () => frappe.utils.copy_to_clipboard(res.link),
+		});
+		d.fields_dict.body.$wrapper.html(`
+			<div class="aig-dialog">
+				${
+					res.qr
+						? `<img class="aig-qr" src="${res.qr}" width="200" height="200" alt="${__(
+								"Code that opens the chat with the join message typed"
+						  )}">`
+						: ""
+				}
+				<div class="aig-number">${this.esc(res.number)}</div>
+				<p>${__("Each person opens this link on their phone and sends the message it types:")}</p>
+				<p><b>${this.esc(res.join_message)}</b></p>
+				<p class="aig-small">${__(
+					"Joining lets nobody in by itself. Add each person to the WhatsApp team list, as the next step says."
+				)}</p>
+			</div>`);
+		d.onhide = () => this.load();
 		d.show();
 	}
 
@@ -1261,6 +1355,9 @@ class AIAssistGuide {
 .aig-dialog .aig-qr { background: #fff; padding: 10px; border-radius: 14px; border: 1px solid var(--border-color, #e5e5e5); }
 .aig-dialog p { margin: 12px auto 0; color: var(--text-muted); max-width: 30em; }
 .aig-dialog .aig-small { font-size: 12.5px; }
+.aig-dialog-left { text-align: left; }
+.aig-dialog-left p { margin-left: 0; }
+.aig-dialog-left .aig-howto { margin-left: 0; }
 .aig-dialog .aig-number { font-size: 22px; font-weight: 700; margin-top: 12px; font-variant-numeric: tabular-nums; }
 .aig-dialog .aig-btn { margin-top: 14px; display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 10px; font-weight: 600; text-decoration: none; background: #25d366; color: #06301a; }
 .aig-howto { text-align: left; margin: 16px auto 0; max-width: 26em; padding-left: 20px; color: var(--text-color); line-height: 1.7; }

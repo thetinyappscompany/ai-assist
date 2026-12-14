@@ -7,6 +7,9 @@ A number on the list is answered as the ERP user named beside it, with that
 user's permissions and never more. A number that is not on the list gets the
 holding text you set on the WhatsApp number, once a day, and nothing else.
 
+No spare phone to link a number with? The list works the same on the
+[shared number](WHATSAPP-SHARED-NUMBER.md).
+
 ## Add someone
 
 Open **WhatsApp → Team Whitelist** (`/app/whatsapp-team-member`) and press
