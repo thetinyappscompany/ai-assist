@@ -66,6 +66,11 @@ def _client_instance():
 		frappe.throw(_("Invalid API credentials."), frappe.AuthenticationError)
 	if not doc.enabled:
 		frappe.throw(_("This instance is disabled."), frappe.PermissionError)
+	if cint(doc.get("shared")):
+		# The shared number answers the people who write to it and does nothing
+		# else. It is not a number of ours to send from, so it has no key that
+		# sends: the same answer as a key that does not exist.
+		frappe.throw(_("Invalid API credentials."), frappe.AuthenticationError)
 	return doc
 
 
@@ -1167,7 +1172,8 @@ def _not_the_shared_number(instance):
 		frappe.throw(
 			_(
 				"This is the shared number. It is kept connected for you, so it cannot be "
-				"linked or disconnected here. To stop using it, press Stop Using The Shared Number."
+				"linked or disconnected here and has no credentials of its own. "
+				"To stop using it, press Stop Using The Shared Number."
 			)
 		)
 
@@ -1201,6 +1207,7 @@ def logout(instance: str):
 def client_credentials(instance: str):
 	"""Show an instance's credentials to a gateway operator (never to tenants)."""
 	frappe.only_for("System Manager")
+	_not_the_shared_number(instance)
 	doc = frappe.get_doc("WhatsApp Instance", instance)
 	return {
 		"api_key": doc.api_key,
@@ -1227,6 +1234,7 @@ def regenerate_credentials(instance: str):
 	"""Rotate a tenant's key+secret. The old pair stops working immediately, so
 	the client site must be updated at the same time."""
 	frappe.only_for("System Manager")
+	_not_the_shared_number(instance)
 	doc = frappe.get_doc("WhatsApp Instance", instance)
 	doc.regenerate_credentials()
 	return {

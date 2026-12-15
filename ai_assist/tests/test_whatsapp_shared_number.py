@@ -359,3 +359,75 @@ class TestTheGuidePointsAtIt(unittest.TestCase):
 		)
 		self.assertFalse(out["shared"])
 		self.assertEqual(out["link"], f"https://wa.me/919822222222?text={guide.HELLO}")
+
+
+class TestItHasNoKeyThatSends(SharedCase):
+	"""A linked number can be sent from by another system holding its key. This one cannot."""
+
+	def setUp(self):
+		super().setUp()
+		self.name = shared.start()["instance"]
+
+	def _as_client(self):
+		doc = frappe.get_doc("WhatsApp Instance", self.name)
+		request = _Request({})
+		request.headers = {
+			"X-WA-Key": doc.api_key,
+			"X-WA-Secret": doc.get_password("api_secret"),
+		}
+		frappe.local.request = request
+
+	def test_its_key_is_refused_like_one_that_does_not_exist(self):
+		self._as_client()
+		with mock.patch("ai_assist.ai.brain._call") as call:
+			for fn, args in ((wa.send, {"to": PHONE, "text": "Hello"}), (wa.status, {})):
+				with self.assertRaises(frappe.AuthenticationError, msg=fn.__name__):
+					fn(**args)
+		self.assertFalse(call.called)
+		self.assertEqual(frappe.db.count("WhatsApp Message", {"instance": self.name}), 0)
+
+	def test_its_credentials_are_neither_shown_nor_renewed(self):
+		before = frappe.db.get_value("WhatsApp Instance", self.name, "api_key")
+		for fn in (wa.client_credentials, wa.regenerate_credentials):
+			with self.assertRaises(frappe.ValidationError, msg=fn.__name__):
+				fn(self.name)
+		self.assertEqual(frappe.db.get_value("WhatsApp Instance", self.name, "api_key"), before)
+
+
+class TestWhatTheSupplierSaysIsHeldToAShape(unittest.TestCase):
+	"""It is written to a record and drawn on a screen, so it is checked first."""
+
+	def test_an_ordinary_answer_is_kept_as_it_is(self):
+		self.assertEqual(shared._checked(dict(USING)), USING)
+
+	def test_markup_in_any_field_does_not_survive(self):
+		nasty = '"><img src=x onerror=alert(1)>'
+		out = shared._checked(
+			{
+				"available": 1,
+				"using": 1,
+				"number": f"+91 98111 11111{nasty}",
+				"status": nasty,
+				"join_code": f"ABCD-EFGH{nasty}",
+				"joined": [nasty, f"{PHONE}{nasty}", {"a": 1}],
+				"reply_window_hours": nasty,
+			}
+		)
+		self.assertNotIn("<", json.dumps(out))
+		self.assertTrue(out["number"].isdigit() and len(out["number"]) <= 15)
+		self.assertEqual((out["status"], out["join_code"]), ("", ""))
+		self.assertTrue(all(p.isdigit() for p in out["joined"]))
+
+	def test_something_that_is_not_an_answer_is_no_answer(self):
+		for odd in (None, "ok", ["a"], 7):
+			out = shared._checked(odd)
+			self.assertFalse(out["using"], repr(odd))
+			self.assertEqual((out["number"], out["join_code"], out["joined"]), ("", "", []))
+
+	def test_the_link_can_only_ever_point_at_whatsapp(self):
+		for number, code in (("evil.example.com/x?", "ABCD-EFGH"), ("919811111111", "A&to=evil#")):
+			link = shared.join_link(number, code)
+			self.assertTrue(link == "" or link.startswith("https://wa.me/"), link)
+			self.assertNotIn("evil.example.com", link.split("?")[0])
+			self.assertNotIn("&", link)
+			self.assertNotIn("#", link)

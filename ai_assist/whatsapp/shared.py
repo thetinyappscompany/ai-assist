@@ -26,6 +26,7 @@ inbox, the message log and the auto-reply settings are the ones every other
 number has.
 """
 
+import re
 from urllib.parse import quote
 
 import frappe
@@ -66,10 +67,34 @@ def _ask(action):
 	if wa._direct():
 		frappe.throw(_("This site runs its own WhatsApp gateway, so it has no shared number to use."))
 	try:
-		return brain._call("ai_assist_control.whatsapp.wa_shared", {"action": action}) or {}
+		return _checked(brain._call("ai_assist_control.whatsapp.wa_shared", {"action": action}))
 	except brain.BrainError as e:
 		# Already phrased for the person reading it.
 		frappe.throw(str(e))
+
+
+# What a status and a join code may look like. What the supplier sends is
+# written to a record and drawn on a screen, so it is held to a shape first and
+# anything else is treated as not there.
+_STATUSES = ("Connected", "Pairing", "Disconnected")
+_CODE = re.compile(r"^[A-Z0-9]{2,8}(-[A-Z0-9]{2,8})?$")
+
+
+def _checked(found):
+	"""The supplier's answer with every field held to the shape we expect."""
+	found = found if isinstance(found, dict) else {}
+	code = str(found.get("join_code") or "").strip().upper()
+	status = found.get("status")
+	joined = found.get("joined") if isinstance(found.get("joined"), list) else []
+	return {
+		"available": bool(found.get("available")),
+		"using": bool(found.get("using")),
+		"number": _digits(found.get("number"))[:15],
+		"status": status if status in _STATUSES else "",
+		"join_code": code if _CODE.match(code) else "",
+		"joined": [_digits(p)[:15] for p in joined[:500] if _digits(p)],
+		"reply_window_hours": cint(found.get("reply_window_hours")),
+	}
 
 
 def _keep(found):
