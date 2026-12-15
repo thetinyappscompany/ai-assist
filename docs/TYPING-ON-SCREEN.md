@@ -60,3 +60,11 @@ sent. The choice is remembered in this browser.
 
 A Payment Entry is always made as a draft, on or off, because its accounts are
 worked out for you.
+
+## On WhatsApp
+
+A phone has no ERPNext screen to type on, so on WhatsApp the same thing happens
+in the chat. The form is held for the person, sent back to them in full after
+every change with the prices and totals your ERP worked out, and saved as a
+draft only when they reply **save**. See "Nothing is saved until they say so"
+in `WHATSAPP-TEAM.md`.

@@ -31,6 +31,8 @@ customer installs on their own ERPNext site.
 - **CoWork: say it and watch it typed.** "Sales order for Ramesh, 10 bags of rice at 450." The form opens in front
   of you and fills in as you watch. Correct it by saying so ("make it 12"), stop it at any moment, and save it
   yourself: it has no way to save or submit. See `docs/TYPING-ON-SCREEN.md`.
+- **The same on WhatsApp.** Ask by text or voice note and the form comes back in the chat with your ERP's own
+  prices and totals. Correct it by replying, and it is saved as a draft only when you reply "save".
 - **Or have a draft made.** Quotations, invoices, orders, payments, stock entries. A person checks and submits.
 - **Read a bill or receipt.** Upload a photo or PDF of a supplier bill and get it filled in as a draft.
 - **A full page at `/assist`** for longer work, with light and dark themes and voice input.

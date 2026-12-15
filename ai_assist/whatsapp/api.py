@@ -836,6 +836,7 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 	text = (msg.body or "").strip()
 
 	try:
+		from ai_assist import form_in_hand
 		from ai_assist.ai.agent import run_agent
 		from ai_assist.ai_assist.doctype.ai_assist_note import ai_assist_note as notes
 
@@ -845,6 +846,12 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 		# and that can only ever take the right away.
 		gates = gate if gate is not None else _contact_gate(msg.contact)
 		builds = _agent_builds(agent_id)
+		# There is no screen here to watch a form fill in on, so a form is held
+		# for this person and shown back to them in the chat. Only for a number
+		# trusted to create, and only for the person this job is answering as.
+		holds = bool(gates.get("allow_create")) and not builds and frappe.session.user != "Guest"
+		holder, person = msg.contact, frappe.session.user
+		form = form_in_hand.get(holder, person) if holds else None
 		out = run_agent(
 			text,
 			_chat_history(msg),
@@ -853,11 +860,13 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 			extra_system=notes.as_context() or None,
 			# Builder is a conversation, never a one-liner: an instant canned
 			# answer mid-way through "what should I call it" would throw the
-			# thread away and the user would have to start again.
-			allow_instant=not builds,
+			# thread away and the user would have to start again. So is a form
+			# in hand: "add 5 sugar" is a correction, not a question about sugar.
+			allow_instant=not builds and not form,
 			deny_drafts=not gates.get("allow_create"),
 			deny_build=not gates.get("allow_build"),
 			can_attach=attach is not None,
+			screen=form_in_hand.seen(form) if holds else None,
 		)
 		if attach is not None:
 			attach.extend(a for a in (out.get("attachments") or []) if isinstance(a, dict))
@@ -865,6 +874,12 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 		if out.get("instant"):
 			# WhatsApp bolds with one asterisk; markdown's two render literally.
 			reply = reply.replace("**", "*")
+		if holds and out.get("screen"):
+			# What was asked for is a request. What is done with the form, and
+			# every figure in it, is this site's own.
+			reply = form_in_hand.answer(holder, person, out["screen"], said=reply[:600])
+		elif form:
+			form_in_hand.another_answer_went(holder, person)
 		return reply[:3000]
 	except Exception as e:
 		frappe.log_error(title="WhatsApp auto-reply failed", message=str(e)[:500])

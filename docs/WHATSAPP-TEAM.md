@@ -80,28 +80,85 @@ create those at their desk.
 
 What a person may create is still limited by their own ERPNext roles.
 
-## Nothing is created until they say yes
+## Nothing is saved until they say so
 
-There is no screen on WhatsApp to check a draft on, and a voice note is guessed
-into words before anything is done with it. So a task is always two messages:
+There is no screen on WhatsApp to watch a form fill in on, and a voice note is
+guessed into words before anything is done with it. So the form is filled in
+the chat instead, and saved only on the person's word.
+
+> **Asha:** Sales order for Ramesh Traders, 10 bags of rice at 450, deliver Friday
+>
+> **Assistant:**
+> *Sales Order* · not saved
+> Customer: Ramesh Traders
+> Delivery Date: 18-12-2026
+>
+> *Items*
+> 1\. Rice 25kg × 10 Bag @ ₹ 450.00 = ₹ 4,500.00
+>
+> *Grand Total: ₹ 4,500.00*
+>
+> Reply *save* to keep it as a draft, tell me what to change, or reply *drop* to forget it.
+>
+> **Asha:** make it 12 and add 5 sugar
+>
+> **Assistant:** the same form again, with 12 bags, the sugar line and the new total
+>
+> **Asha:** save
+>
+> **Assistant:** Saved *Sales Order SAL-ORD-2026-00042* · ₹ 5,675.00 as a draft. It is not
+> submitted: someone opens it in ERPNext and submits it.
+
+How it works:
+
+- **Your ERP does the arithmetic.** The prices, taxes and totals in the message
+  are worked out by your own site, the way the form works them out on a screen.
+  They are not the assistant's guess.
+- **A correction shows the form again.** "Make it 12", "add 5 sugar", "remove
+  the second line", "deliver on Monday" change the form that is waiting, and
+  the whole form is sent back.
+- **Save is its own message.** "Make it 12 and save" changes the form and shows
+  it, and does not save it. What is saved is always what was last shown.
+- **Saving is the person's own save.** It runs as their ERPNext user, with
+  every check your ERP makes when they press Save at their desk. If your ERP
+  refuses, the reply says why in your ERP's own words, and the form is still
+  waiting to be corrected.
+- **It is never submitted.** There is no word for submit, cancel or delete.
+- **"Drop" forgets it.** So does asking for a different document, and the reply
+  says the first one was dropped.
+- **It waits for 30 minutes.** After that the form is forgotten and a later
+  "save" saves nothing.
+- **A question in between is answered.** The form keeps waiting. After any
+  other answer, a bare "yes" is no longer taken to mean "save"; say **save**.
+
+What counts as save: "save", "save it", "keep it", "yes", "ok", "haan",
+"theek hai", the same in Hindi and Gujarati script, or a thumbs up. Said any
+other way, by text or by voice, it is still understood.
+
+What may go into the form is checked by your own site first, as the person
+asking: they must be allowed to create that kind of document, each field must
+exist and be one they may write, and a customer, item or other linked record
+must really exist. Anything that fails is left out, and the message says so.
+
+### Payments, and changes to something already saved
+
+A Payment Entry, and a change to a document that already exists, are read back
+in a sentence and wait for a **yes**, as before:
 
 1. They ask. Nothing is created. The assistant says back what it is about to
-   create (what kind of record, for whom, the amounts and the dates) and asks
-   them to reply **yes**.
-2. They reply yes, by text or by voice. What was read back is created, exactly
-   as it was read back.
+   do (what kind of record, for whom, the amounts and the dates) and asks them
+   to reply **yes**.
+2. They reply yes, by text or by voice. What was read back is done, exactly as
+   it was read back.
 
-What counts as yes: "yes", "ok", "go ahead", "haan", "kar do", "theek hai", the
-same in Hindi and Gujarati script, or a thumbs up.
-
-- **A correction is read back again.** "Yes but make it 6000" is not a yes. The
-  assistant reads the corrected version back and waits for a new yes.
+- **A correction is read back again.** "Yes but make it 6000" is not a yes.
 - **A no drops it.** "No", "nahi", "cancel" and "wait" all discard what was
   held.
 - **The yes has to be the next message.** If they ask something else in
   between, what was held is gone, and a later "yes" creates nothing.
-- **In the Desk nothing changes.** There the record opens in front of the
-  person, so it is created at once, as before.
+
+In the Desk none of this applies: the form opens in front of the person. See
+`TYPING-ON-SCREEN.md`.
 
 ## Voice notes in Indian languages
 

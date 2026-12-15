@@ -51,7 +51,9 @@ def run_agent(
 		can_attach=can_attach,
 		screen=screen,
 	)
-	res = {"reply": out.get("reply") or "Done.", "history": out.get("history") or []}
+	# With a form to show there may be nothing else to say, and the caller shows it.
+	nothing_to_say = "" if out.get("screen") else "Done."
+	res = {"reply": out.get("reply") or nothing_to_say, "history": out.get("history") or []}
 	for key in (
 		"last_draft",
 		"last_build",

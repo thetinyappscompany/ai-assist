@@ -327,7 +327,8 @@ def ask(
 
 	`screen` is not one either. It says the person is looking at a Desk that
 	can be typed into, and what form is open on it, so that an answer may be a
-	form filled in front of them. None means there is no such screen.
+	form filled in front of them. Or it says this is a chat that holds a form
+	for the person, and which form is in hand. None means there is neither.
 	"""
 	user = user or frappe.session.user
 	register_user(user)
