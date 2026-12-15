@@ -11,7 +11,7 @@ app_license = "mit"
 # Bundled (not a raw /assets path) so every build gets a hashed filename —
 # /assets is served with a one-year cache, so a fixed URL would strand users
 # on a stale widget after each change.
-app_include_js = "assist_widget.bundle.js"
+app_include_js = ["assist_live.bundle.js", "assist_widget.bundle.js"]
 
 after_migrate = ["ai_assist.install.after_migrate"]
 after_install = ["ai_assist.install.after_migrate"]

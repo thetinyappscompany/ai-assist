@@ -28,7 +28,10 @@ customer installs on their own ERPNext site.
   list or report.
 - **Instant answers.** Ready-made questions for Accounts, Sales, Purchase, Inventory, HR, Manufacturing and
   Projects that come back in under a second. You choose which departments appear.
-- **CoWork: have a draft made.** Quotations, invoices, orders, payments, stock entries. A person checks and submits.
+- **CoWork: say it and watch it typed.** "Sales order for Ramesh, 10 bags of rice at 450." The form opens in front
+  of you and fills in as you watch. Correct it by saying so ("make it 12"), stop it at any moment, and save it
+  yourself: it has no way to save or submit. See `docs/TYPING-ON-SCREEN.md`.
+- **Or have a draft made.** Quotations, invoices, orders, payments, stock entries. A person checks and submits.
 - **Read a bill or receipt.** Upload a photo or PDF of a supplier bill and get it filled in as a draft.
 - **A full page at `/assist`** for longer work, with light and dark themes and voice input.
 

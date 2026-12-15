@@ -353,15 +353,25 @@ def desk_chat(
 	history: str | list | None = None,
 	agent: str = "analyst",
 	state: str | dict | None = None,
+	screen: str | dict | None = None,
 ):
 	"""The widget's and the /assist page's endpoint. Which agent is asking
-	travels up; what that agent may do is decided upstream."""
+	travels up; what that agent may do is decided upstream.
+
+	`screen` is what the widget says is open in front of the person, sent only
+	when they have chosen to have forms typed on screen. See ai_assist.live."""
+	from ai_assist import live
 	from ai_assist.ai.agent import run_agent
 
 	if isinstance(history, str):
 		history = json.loads(history or "[]")
 	if isinstance(state, str):
 		state = json.loads(state or "null")
+	if isinstance(screen, str):
+		try:
+			screen = json.loads(screen or "null")
+		except ValueError:
+			screen = None
 	msg = (message or "").strip()
 	from ai_assist.ai import licence, telemetry
 
@@ -434,6 +444,8 @@ def desk_chat(
 			history=history or [],
 			extra_system=extra,
 			allow_instant=not history and not draft and not _agent_builds(agent),
+			# Only for an agent that may draft: nobody else types anything.
+			screen=live.seen(screen) if can_draft else None,
 		)
 	except Exception as e:
 		return {
@@ -466,6 +478,8 @@ def desk_chat(
 		"draft": out.get("last_draft"),
 		"result": out.get("result"),
 		"build": out.get("last_build"),
+		# What to type, after this site has had its say about each step.
+		"screen": live.steps(out["screen"]) if can_draft and out.get("screen") else None,
 	}
 
 

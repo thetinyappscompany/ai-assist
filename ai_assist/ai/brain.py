@@ -313,6 +313,7 @@ def ask(
 	deny_drafts=False,
 	deny_build=False,
 	can_attach=False,
+	screen=None,
 ):
 	"""One turn. The question goes up; the answer, and what it cost, come down.
 
@@ -323,25 +324,30 @@ def ask(
 	`can_attach` is not a permission. It says the surface this answer is going
 	to can carry a file, so that a document is only ever promised where this
 	site is able to send one.
+
+	`screen` is not one either. It says the person is looking at a Desk that
+	can be typed into, and what form is open on it, so that an answer may be a
+	form filled in front of them. None means there is no such screen.
 	"""
 	user = user or frappe.session.user
 	register_user(user)
+	context = {
+		"user": user,
+		"channel": channel,
+		"agent": agent,
+		"deny_drafts": 1 if deny_drafts else 0,
+		"deny_build": 1 if deny_build else 0,
+		"can_attach": 1 if can_attach else 0,
+		"extra_system": extra_system,
+	}
+	if screen is not None:
+		context["screen"] = screen
 	payload = {
 		"message": message,
 		"history": json.dumps(history or []),
 		"mode": mode,
 		"allow_instant": 1 if allow_instant else 0,
-		"context": json.dumps(
-			{
-				"user": user,
-				"channel": channel,
-				"agent": agent,
-				"deny_drafts": 1 if deny_drafts else 0,
-				"deny_build": 1 if deny_build else 0,
-				"can_attach": 1 if can_attach else 0,
-				"extra_system": extra_system,
-			}
-		),
+		"context": json.dumps(context),
 	}
 	return _call(method="ai_assist_control.api.ask", payload=payload)
 
