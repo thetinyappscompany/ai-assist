@@ -92,7 +92,9 @@ Open the Desk. Whoever administers the site is taken once to **AI Assist → Sta
 is left to do and does each step from its own button:
 
 1. **Connect this site.** One form, and the trial credits are loaded.
-2. **Link your WhatsApp number.** Scan one code with the phone that holds the business number, as for WhatsApp Web.
+2. **Set up WhatsApp.** One press: a number that answers at once with nothing to scan, your team added from their
+   user profiles, and each person emailed the link that opens the chat. Or link your own business number by scanning
+   one code, as for WhatsApp Web.
 3. **Add your team.** Only the numbers on this list are answered. Each person is answered with their own permissions.
 4. **Ask your first question**, on WhatsApp or from the round button at the bottom right of any Desk page.
 

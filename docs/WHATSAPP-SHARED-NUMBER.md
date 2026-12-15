@@ -42,16 +42,22 @@ once: one number sends about ten messages a minute in all.
 
 ## Switch it on
 
-1. Open **AI Assist → Guide**. Under **Link your WhatsApp number**, press
-   **Use the shared number instead**. (Or: **WhatsApp → WhatsApp Instance →
-   Use The Shared Number**.)
-2. You are shown the number, a link and a code to scan. Send the link to your
-   team.
-3. Each person opens the link on their phone. WhatsApp opens with a message
-   already typed, `JOIN` and your code. They send it once. The reply names
-   your ERP's address, so they can see they joined the right company.
-4. Add each person to the team list, as you would for any number. Joining says
-   which company a phone is writing to. It lets nobody in by itself.
+1. Open **AI Assist → Guide** and press **Set up WhatsApp**. (Or: **WhatsApp →
+   WhatsApp Instance → Use The Shared Number**, and then add and invite people
+   yourself.)
+2. You are shown what is about to happen: the shared number switched on, and
+   the people who will be added, read from their user profiles. Untick anyone
+   who should not be answered on WhatsApp and press **Set Up WhatsApp**.
+3. Each person is emailed a link. It opens WhatsApp on their phone with a
+   message already typed, `JOIN` and your code. They send it once. The reply
+   names your ERP's address, so they can see they joined the right company,
+   and tells them what they can ask.
+4. A list shows who has joined and who has not. It keeps itself up to date
+   while it is open.
+
+Joining says which company a phone is writing to. It lets nobody in by itself:
+only the people on your team list are answered. See
+[WHATSAPP-TEAM.md](WHATSAPP-TEAM.md).
 
 After that they just ask.
 

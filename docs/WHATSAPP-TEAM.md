@@ -69,6 +69,39 @@ press **Add To Whitelist**.
 A Mobile No on a user profile does not put anyone on the list by itself.
 Somebody is answered only once an administrator has saved their entry here.
 
+## Set up WhatsApp in one press
+
+**AI Assist → Guide → Set up WhatsApp** does the three things above together,
+for whoever administers the site:
+
+1. **A number that answers.** Your own linked number if you have one. If you
+   have none, the shared number is switched on, with nothing to scan. See
+   [WHATSAPP-SHARED-NUMBER.md](WHATSAPP-SHARED-NUMBER.md) for how the two
+   differ.
+2. **Your team on the list.** The same people **Add From Users** offers, with
+   the same rights. You are shown them first and can untick anyone. If your own
+   profile has no Mobile No, you can type your number there for yourself.
+3. **Each person emailed their link.** It opens the chat on their phone. The
+   email says which number is theirs, what to ask first, and, for someone who
+   can give tasks, that a document is saved only when they reply save.
+
+Then a list shows who has arrived: who has joined the shared number, or who has
+written to your own. It refreshes while it is open. **Email those still
+waiting** sends the link again, to each person at most once an hour.
+
+Nothing is done until you press the button on the dialog that shows it. A few
+things it never does:
+
+- It emails only people on the list, at the address on their own user. No
+  address is ever typed in.
+- Pressing it again adds and emails only whoever is new. Nobody gets a second
+  email unless you ask for it.
+- It never gives **Can Change How The ERP Works**.
+- It cannot be run with an API key. Like every change to the list, it needs a
+  person signed in.
+- If email is not set up on the site, people are still added and you are given
+  the link to send yourself.
+
 ## What "Can Give Tasks" creates
 
 Invoices, payments, orders and stock entries are created as **drafts**. A person

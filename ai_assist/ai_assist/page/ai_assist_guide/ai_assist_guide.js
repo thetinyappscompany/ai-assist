@@ -327,7 +327,7 @@ class AIAssistGuide {
 			});
 			steps.push({
 				id: "link",
-				title: __("Link your WhatsApp number"),
+				title: wa.linked ? __("Your WhatsApp number") : __("Get WhatsApp answering"),
 				text: wa.linked
 					? wa.replies
 						? wa.shared
@@ -340,16 +340,16 @@ class AIAssistGuide {
 								wa.number || __("Your number"),
 						  ])
 					: __(
-							"Scan one code with the phone that holds your business number, as you would for WhatsApp Web. No spare phone? Use the shared number."
+							"One press: a WhatsApp number that answers now, your team added from their user profiles, and each person emailed the link that opens the chat. Nothing to scan."
 					  ),
 				state: wa.linked ? (wa.replies ? "done" : "warn") : "todo",
-				act: wa.linked ? "turn-on" : "link-wa",
-				cta: wa.linked ? __("Switch it on") : __("Link WhatsApp"),
-				// Offered beside linking, not in place of it: a number of your
-				// own is still the one with your name on it.
+				act: wa.linked ? "turn-on" : "setup-wa",
+				cta: wa.linked ? __("Switch it on") : __("Set up WhatsApp"),
+				// Offered beside it, not in place of it: a number of your own
+				// is still the one with your name on it.
 				more: wa.linked
 					? null
-					: { act: "use-shared", label: __("Use the shared number instead") },
+					: { act: "link-wa", label: __("Link my own number instead") },
 				needs: ready ? "" : __("Connect this site first"),
 			});
 			steps.push({
@@ -364,9 +364,21 @@ class AIAssistGuide {
 								"The assistant answers only the numbers on your list, each as their own ERP user. Start with your own."
 						  ),
 				state: wa.team > 0 ? "done" : "todo",
-				act: "add-member",
-				cta: wa.team > 0 ? __("Add another") : __("Add a person"),
-				more: wa.team > 0 ? { act: "open-team", label: __("View the list") } : null,
+				// With a number in place the same press adds the team from
+				// their user profiles and sends each of them the link.
+				act: wa.linked ? "setup-wa" : "add-member",
+				cta: wa.linked
+					? wa.team > 0
+						? __("Add and invite people")
+						: __("Add your team")
+					: wa.team > 0
+					? __("Add another")
+					: __("Add a person"),
+				more: wa.linked
+					? { act: "add-member", label: __("Add one by hand") }
+					: wa.team > 0
+					? { act: "open-team", label: __("View the list") }
+					: null,
 			});
 		} else {
 			steps.push({
@@ -812,7 +824,7 @@ class AIAssistGuide {
 		if (name === "ask-desk") return this.ask_here(q, tab);
 		if (name === "ask-wa") return this.hello_dialog();
 		if (name === "link-wa") return this.link_whatsapp($b);
-		if (name === "use-shared") return this.use_shared($b);
+		if (name === "setup-wa") return this.setup_whatsapp($b);
 		if (name === "turn-on") return this.turn_on($b);
 		if (name === "add-member") return this.add_member();
 	}
@@ -859,23 +871,156 @@ class AIAssistGuide {
 		d.show();
 	}
 
-	// The other way to get WhatsApp: no phone to scan, one number that answers
-	// for several companies. Said plainly before it is switched on, because it
-	// is not the same thing as a number of your own.
-	use_shared($b) {
+	// One press for the whole of it: a number that answers, the team added from
+	// their user profiles, and each person emailed their link. The administrator
+	// is shown what will happen, and who to, before anything does.
+	async setup_whatsapp($b) {
+		const ONBOARD = "ai_assist.whatsapp.onboard.";
+		$b.prop("disabled", true);
+		let plan;
+		try {
+			plan = (await frappe.call({ method: ONBOARD + "plan", freeze: true })).message || {};
+		} catch (e) {
+			return;
+		} finally {
+			$b.prop("disabled", false);
+		}
+		const number = plan.number || {};
+		const me = plan.me || {};
+		const people = plan.people || [];
+		if (number.kind === "none") {
+			frappe.msgprint({
+				title: __("No number to use yet"),
+				indicator: "orange",
+				message: __(
+					"There is no shared number to use just now. Link your own number with “Link my own number instead”, and press this again to add your team."
+				),
+			});
+			return;
+		}
+		const has_number = number.kind === "own" || number.kind === "shared";
+		// Nothing to choose: straight to who has arrived.
+		if (has_number && !people.length && !me.needs_number && number.answers !== false) {
+			let now;
+			try {
+				now = (await frappe.call({ method: ONBOARD + "progress" })).message || {};
+			} catch (e) {
+				return;
+			}
+			return this.waiting_dialog(now, { without: plan.without_a_number || [] });
+		}
+
+		const about = {
+			own: number.answers
+				? __("Your own number, {0}, is linked and answering.", [this.esc(number.number)])
+				: __(
+						"Your own number, {0}, is linked. The assistant will be switched on for it.",
+						[this.esc(number.number)]
+				  ),
+			shared: __("You are using the shared number, {0}.", [this.esc(number.number)]),
+			shared_to_start: __(
+				"A shared WhatsApp number will be switched on for this site. There is nothing to scan and no spare phone is needed."
+			),
+		}[number.kind];
+		const caveats =
+			number.kind === "shared_to_start"
+				? `<ul class="aig-howto">
+					<li>${__(
+						"Each person sends a join code to it once, from their own phone. Their link types it for them."
+					)}</li>
+					<li>${__(
+						"It only replies. Briefings and alerts, which start a conversation, need a number of your own. You can link one at any time."
+					)}</li>
+					<li>${__(
+						"The chat shows the shared number's name, so every answer starts with this site's address."
+					)}</li>
+				</ul>`
+				: "";
+		const without = (plan.without_a_number || []).length
+			? `<p class="text-muted">${__(
+					"No usable Mobile No on the user profile of: {0}. Add it on their user and press this again.",
+					[this.esc(plan.without_a_number.join(", "))]
+			  )}</p>`
+			: "";
+		const fields = [
+			{
+				fieldtype: "HTML",
+				options: `<div class="aig-dialog aig-dialog-left"><p><b>${about}</b></p>${caveats}</div>`,
+			},
+		];
+		if (me.administrator)
+			fields.push({
+				fieldtype: "HTML",
+				options: `<p class="text-muted">${__(
+					"You are signed in as Administrator, who is never answered on a phone. To ask on WhatsApp yourself, sign in as your own user and add your number."
+				)}</p>`,
+			});
+		if (me.needs_number)
+			fields.push({
+				fieldtype: "Data",
+				fieldname: "my_number",
+				label: __("Your own WhatsApp number"),
+				description: __(
+					"With the country code, for example 91 98765 43210. Leave it empty to add yourself later."
+				),
+			});
+		if (people.length) {
+			fields.push({
+				fieldtype: "HTML",
+				options: `<p class="text-muted">${__(
+					"These people have a Mobile No on their user profile and are not on the WhatsApp list yet. Each is answered as their own ERP user. Untick anyone who should not be."
+				)}</p>`,
+			});
+			fields.push({
+				fieldname: "users",
+				fieldtype: "MultiCheck",
+				columns: 1,
+				options: people.map((p) => ({
+					label: `${this.esc(p.member_name)}${
+						p.you ? " (" + __("you") + ")" : ""
+					} · ${this.esc(p.phone)} · ${
+						p.can_give_tasks ? __("questions and tasks") : __("questions only")
+					}`,
+					value: p.user,
+					checked: 1,
+				})),
+			});
+		}
+		if (without) fields.push({ fieldtype: "HTML", options: without });
+		if (plan.can_email)
+			fields.push({
+				fieldtype: "Check",
+				fieldname: "send_email",
+				label: __("Email each person the link that opens the chat"),
+				default: 1,
+			});
+		else
+			fields.push({
+				fieldtype: "HTML",
+				options: `<p class="text-muted">${__(
+					"Email is not set up on this site, so nobody will be emailed. You will get the link to send them yourself."
+				)}</p>`,
+			});
+
 		const d = new frappe.ui.Dialog({
-			title: __("Use the shared number"),
-			fields: [{ fieldtype: "HTML", fieldname: "body" }],
-			primary_action_label: __("Use The Shared Number"),
-			primary_action: async () => {
+			title: __("Set up WhatsApp for your team"),
+			fields,
+			primary_action_label: has_number ? __("Add And Invite") : __("Set Up WhatsApp"),
+			primary_action: async (v) => {
 				d.disable_primary_action();
 				let res;
 				try {
 					res =
 						(
 							await frappe.call({
-								method: "ai_assist.whatsapp.shared.start",
+								method: ONBOARD + "run",
+								args: {
+									users: v.users || [],
+									my_number: v.my_number || "",
+									send_email: plan.can_email && v.send_email ? 1 : 0,
+								},
 								freeze: true,
+								freeze_message: __("Setting up") + "…",
 							})
 						).message || {};
 				} catch (e) {
@@ -883,55 +1028,146 @@ class AIAssistGuide {
 					return;
 				}
 				d.hide();
-				this.shared_dialog(res);
+				this.waiting_dialog(res, { without: plan.without_a_number || [], ran: true });
 			},
 		});
-		d.fields_dict.body.$wrapper.html(`
-			<div class="aig-dialog aig-dialog-left">
-				<p>${__("One WhatsApp number, kept connected for you. Nothing to scan and no spare phone.")}</p>
-				<ul class="aig-howto">
-					<li>${__(
-						"Each person sends a join code to it once, from their own phone. After that they just ask."
-					)}</li>
-					<li>${__(
-						"It still answers only the people on your WhatsApp team list, each with their own ERP permissions."
-					)}</li>
-					<li>${__(
-						"It only replies. Briefings and alerts, which start a conversation, need a number of your own."
-					)}</li>
-					<li>${__(
-						"The chat shows the shared number's name, not your company's, so every answer starts with this site's address. You can link your own number at any time."
-					)}</li>
-				</ul>
-			</div>`);
 		d.show();
 	}
 
-	shared_dialog(res) {
+	// Who has arrived and who has not. Redraws itself while it is open.
+	waiting_dialog(res, extra) {
+		const ONBOARD = "ai_assist.whatsapp.onboard.";
+		extra = extra || {};
 		const d = new frappe.ui.Dialog({
-			title: __("Send this to your team"),
+			title: __("WhatsApp is ready"),
 			fields: [{ fieldtype: "HTML", fieldname: "body" }],
 			primary_action_label: __("Copy The Link"),
 			primary_action: () => frappe.utils.copy_to_clipboard(res.link),
 		});
-		d.fields_dict.body.$wrapper.html(`
-			<div class="aig-dialog">
-				${
-					res.qr
-						? `<img class="aig-qr" src="${res.qr}" width="200" height="200" alt="${__(
-								"Code that opens the chat with the join message typed"
-						  )}">`
-						: ""
+		const said = [];
+		if (extra.ran) {
+			if ((res.added || []).length)
+				said.push(
+					res.added.length === 1
+						? __("1 person added to the list.")
+						: __("{0} people added to the list.", [res.added.length])
+				);
+			if (res.emailed)
+				said.push(
+					res.emailed === 1
+						? __("1 person emailed their link.")
+						: __("{0} people emailed their link.", [res.emailed])
+				);
+			if (res.email_problem) said.push(this.esc(res.email_problem));
+			(res.skipped || []).forEach((sk) =>
+				said.push(
+					`<b>${this.esc(sk.member_name)}</b> ${__("was not added")}: ${this.esc(
+						sk.why
+					)}`
+				)
+			);
+		}
+		const people_html = (now) => {
+			const people = now.people || [];
+			if (!people.length)
+				return `<p class="aig-small">${__(
+					"Nobody is on the WhatsApp list yet, so nobody will be answered. Add people from the guide."
+				)}</p>`;
+			const here = now.kind === "shared" ? __("Joined") : __("Has written");
+			return `
+				<div class="aig-wait-count">${__("{0} of {1} here", [now.arrived || 0, people.length])}</div>
+				<div class="aig-wait">${people
+					.map(
+						(p) => `<div class="aig-wait-row ${p.arrived ? "is-here" : ""}">
+							<span>${this.esc(p.member_name)}${p.you ? " (" + __("you") + ")" : ""}</span>
+							<span>${p.arrived ? here : p.emailed ? __("Waiting · link emailed") : __("Waiting")}</span>
+						</div>`
+					)
+					.join("")}</div>`;
+		};
+		const draw = (now) => {
+			const waiting = (now.people || []).some((p) => !p.arrived);
+			d.fields_dict.body.$wrapper.html(`
+				<div class="aig-dialog">
+					${
+						now.qr
+							? `<img class="aig-qr" src="${
+									now.qr
+							  }" width="180" height="180" alt="${__("Code that opens the chat")}">`
+							: ""
+					}
+					<div class="aig-number">${this.esc(now.number)}</div>
+					<p>${
+						now.kind === "shared"
+							? __(
+									"Scan this with your own phone to join now. Each person opens their link and sends the message it types: {0}",
+									[`<b>${this.esc(now.join_message)}</b>`]
+							  )
+							: __(
+									"Scan this with your own phone to open the chat. Each person opens their link and says hi."
+							  )
+					}</p>
+					${said.length ? `<p class="aig-small">${said.join("<br>")}</p>` : ""}
+					${people_html(now)}
+					${
+						now.can_email && waiting
+							? `<button class="btn btn-default btn-sm aig-remind" type="button">${__(
+									"Email those still waiting"
+							  )}</button>`
+							: ""
+					}
+					<p class="aig-small">${__("Then they just ask, by text or voice note. For example: {0}", [
+						(now.first_questions || []).map((q) => `“${this.esc(q)}”`).join(", "),
+					])}</p>
+					${
+						(extra.without || []).length
+							? `<p class="aig-small">${__(
+									"Not added, because there is no usable Mobile No on their user profile: {0}.",
+									[this.esc(extra.without.join(", "))]
+							  )}</p>`
+							: ""
+					}
+				</div>`);
+			d.fields_dict.body.$wrapper.find(".aig-remind").on("click", async function () {
+				$(this).prop("disabled", true);
+				try {
+					const r = (await frappe.call({ method: ONBOARD + "remind" })).message || {};
+					frappe.show_alert({
+						message: r.email_problem
+							? this.esc(r.email_problem)
+							: r.emailed
+							? __("{0} emailed again.", [r.emailed])
+							: __("Everyone waiting was emailed in the last hour."),
+						indicator: r.emailed ? "green" : "orange",
+					});
+					res = Object.assign(res, r);
+					draw(res);
+				} catch (e) {
+					$(this).prop("disabled", false);
 				}
-				<div class="aig-number">${this.esc(res.number)}</div>
-				<p>${__("Each person opens this link on their phone and sends the message it types:")}</p>
-				<p><b>${this.esc(res.join_message)}</b></p>
-				<p class="aig-small">${__(
-					"The reply they get names this site's address, so they can see they joined the right company. Joining lets nobody in by itself. Add each person to the WhatsApp team list, as the next step says."
-				)}</p>
-			</div>`);
-		d.onhide = () => this.load();
+			});
+		};
+		draw(res);
 		d.show();
+		// A look every ten seconds, for a quarter of an hour at most.
+		let looks = 0;
+		const poll = setInterval(async () => {
+			looks += 1;
+			if (looks > 90) return clearInterval(poll);
+			try {
+				const now = (await frappe.call({ method: ONBOARD + "progress" })).message || {};
+				res = Object.assign(res, now);
+				draw(res);
+				if ((now.people || []).length && now.people.every((p) => p.arrived))
+					clearInterval(poll);
+			} catch (e) {
+				clearInterval(poll);
+			}
+		}, 10000);
+		d.onhide = () => {
+			clearInterval(poll);
+			this.load();
+		};
 	}
 
 	async link_whatsapp($b) {
@@ -1361,6 +1597,13 @@ class AIAssistGuide {
 .aig-dialog .aig-number { font-size: 22px; font-weight: 700; margin-top: 12px; font-variant-numeric: tabular-nums; }
 .aig-dialog .aig-btn { margin-top: 14px; display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 10px; font-weight: 600; text-decoration: none; background: #25d366; color: #06301a; }
 .aig-howto { text-align: left; margin: 16px auto 0; max-width: 26em; padding-left: 20px; color: var(--text-color); line-height: 1.7; }
+.aig-wait-count { margin-top: 16px; font-weight: 600; }
+.aig-wait { margin: 8px auto 0; max-width: 26em; max-height: 220px; overflow-y: auto; border: 1px solid var(--border-color, #e5e5e5); border-radius: 12px; text-align: left; }
+.aig-wait-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--border-color, #e5e5e5); color: var(--text-muted); }
+.aig-wait-row:first-child { border-top: 0; }
+.aig-wait-row.is-here { color: var(--text-color); }
+.aig-wait-row.is-here span:last-child { color: var(--green-600, #16a34a); font-weight: 600; }
+.aig-dialog .aig-remind { margin-top: 12px; }
 
 @keyframes aig-pop { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes aig-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-4px); opacity: 1; } }
