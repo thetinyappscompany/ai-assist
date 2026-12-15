@@ -18,6 +18,7 @@ from unittest import mock
 import frappe
 
 from ai_assist import guide, reach
+from ai_assist.ai import enrol
 from ai_assist.whatsapp import api as wa
 from ai_assist.whatsapp import shared
 
@@ -67,8 +68,12 @@ class SharedCase(unittest.TestCase):
 		self.asked = []
 		self.answer = dict(USING)
 
-		def ask(action):
+		self.proofs = []  # what start() handed over, and what this site held at that moment
+
+		def ask(action, proof=None):
 			self.asked.append(action)
+			if action == "start":
+				self.proofs.append((proof, frappe.cache().get_value(enrol._PROOF)))
 			return dict(NOT_USING) if action == "stop" else dict(self.answer)
 
 		for patch in (
@@ -146,6 +151,30 @@ class TestChoosingTheSharedNumber(SharedCase):
 		name = shared.start()["instance"]
 		shared.stop()
 		self.assertEqual(shared.start()["instance"], name)
+
+	def test_starting_lets_the_supplier_check_this_site_is_where_it_says(self):
+		"""A value made up for the occasion, held only while the supplier asks about it."""
+		shared.start()
+		shared.start()
+		(first, held), (second, _held) = self.proofs
+		self.assertEqual(first, held)
+		self.assertGreaterEqual(len(first), 40)
+		self.assertNotEqual(first, second)
+		self.assertIsNone(frappe.cache().get_value(enrol._PROOF))
+		self.assertEqual(enrol.confirm(proof=first), {"ok": False})
+
+	def test_it_is_not_kept_when_the_supplier_says_no(self):
+		with mock.patch.object(shared, "_ask", side_effect=frappe.ValidationError("no")):
+			with self.assertRaises(frappe.ValidationError):
+				shared.start()
+		self.assertIsNone(frappe.cache().get_value(enrol._PROOF))
+		self.assertIsNone(shared.instance_name())
+
+	def test_a_start_that_did_not_start_makes_no_record(self):
+		self.answer = dict(NOT_USING)
+		with self.assertRaises(frappe.ValidationError):
+			shared.start()
+		self.assertIsNone(frappe.db.get_value("WhatsApp Instance", {"shared": 1}, "name"))
 
 	def test_a_site_not_connected_yet_cannot_start(self):
 		with mock.patch("ai_assist.ai.enrol.already_connected", return_value=False):
@@ -275,6 +304,38 @@ class TestWhatThisSiteMayDoWithIt(SharedCase):
 		self.assertEqual(method, "ai_assist_control.whatsapp.wa_node")
 		self.assertEqual(asked["shared"], 1)
 		self.assertEqual(asked["action"], "send")
+
+	def test_a_reply_waits_its_turn_when_the_number_is_busy(self):
+		"""One number sends a few messages a minute for everybody. A full minute is not a lost reply."""
+		answers = [{"busy": 1, "retry_in": 30}, {"busy": 1, "retry_in": 9999}, {"id": "wamid.late"}]
+		frappe.local.request = None
+		with (
+			mock.patch("ai_assist.ai.brain._call", side_effect=lambda *a, **k: answers.pop(0)),
+			mock.patch.object(wa.time, "sleep") as slept,
+		):
+			out = wa._node("send", self.name, {"to": PHONE, "type": "text", "text": "Three customers."})
+		self.assertEqual(out, {"id": "wamid.late"})
+		self.assertEqual([c.args[0] for c in slept.call_args_list], [30, wa.BUSY_WAIT_SECONDS])
+
+	def test_it_does_not_wait_for_ever(self):
+		frappe.local.request = None
+		with (
+			mock.patch("ai_assist.ai.brain._call", return_value={"busy": 1, "retry_in": 5}) as call,
+			mock.patch.object(wa.time, "sleep"),
+		):
+			with self.assertRaises(frappe.ValidationError):
+				wa._node("send", self.name, {"to": PHONE, "type": "text", "text": "Three customers."})
+		self.assertEqual(call.call_count, wa.BUSY_TRIES)
+
+	def test_somebody_at_a_screen_is_told_and_not_kept_waiting(self):
+		frappe.local.request = _Request({})
+		with (
+			mock.patch("ai_assist.ai.brain._call", return_value={"busy": 1, "retry_in": 5}),
+			mock.patch.object(wa.time, "sleep") as slept,
+		):
+			with self.assertRaises(frappe.ValidationError):
+				wa._node("send", self.name, {"to": PHONE, "type": "text", "text": "Three customers."})
+		slept.assert_not_called()
 
 	def test_a_linked_number_is_asked_for_as_before(self):
 		wa._node("send", OWN, {"to": PHONE, "type": "text", "text": "Three customers."})

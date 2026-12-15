@@ -60,17 +60,41 @@ def join_link(number, code):
 	return f"https://wa.me/{number}?text={quote(f'{JOIN} {code}')}"
 
 
-def _ask(action):
+def _ask(action, proof=None):
 	from ai_assist.ai import brain
 	from ai_assist.whatsapp import api as wa
 
 	if wa._direct():
 		frappe.throw(_("This site runs its own WhatsApp gateway, so it has no shared number to use."))
+	asked = {"action": action}
+	if proof:
+		asked["proof"] = proof
 	try:
-		return _checked(brain._call("ai_assist_control.whatsapp.wa_shared", {"action": action}))
+		return _checked(brain._call("ai_assist_control.whatsapp.wa_shared", asked))
 	except brain.BrainError as e:
 		# Already phrased for the person reading it.
 		frappe.throw(str(e))
+
+
+def _start_with_proof():
+	"""Ask to start, and let the supplier check that this site is where it says it is.
+
+	People who join are told this site's address, so the supplier makes sure of
+	it first. We hand over a value made up this moment. The supplier sends it
+	to the address it delivers our messages to, and goes on only if the site
+	there says the value is its own. Kept for two minutes and then gone.
+	"""
+	import secrets
+
+	from ai_assist.ai import enrol
+
+	proof = secrets.token_urlsafe(32)
+	cache = frappe.cache()
+	cache.set_value(enrol._PROOF, proof, expires_in_sec=enrol.PROOF_LIVES)
+	try:
+		return _ask("start", proof)
+	finally:
+		cache.delete_value(enrol._PROOF)
 
 
 # What a status and a join code may look like. What the supplier sends is
@@ -167,7 +191,9 @@ def start():
 
 	if not enrol.already_connected():
 		frappe.throw(_("Connect this site to AI Assist first."))
-	found = _ask("start")
+	found = _start_with_proof()
+	if not found.get("using"):
+		frappe.throw(_("The shared number could not be started. Please try again."))
 
 	name = frappe.db.get_value(INSTANCE, {"shared": 1}, "name")
 	if name:

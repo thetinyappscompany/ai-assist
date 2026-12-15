@@ -27,10 +27,18 @@ is treated exactly like one on a number you linked:
 | Briefings and alerts | No | Yes |
 | Name on the chat | The shared number's | Your company's |
 
-The shared number **only replies**. It writes to a person for 24 hours after
-they last wrote to it, and never starts a conversation. That is what keeps one
-number safe for many companies to share, so it is not a setting. Briefings and
-alerts start conversations, so they need a number of your own.
+The shared number **only replies**. Each message a person writes lets it send
+a few back, within 24 hours, and it never starts a conversation. That is what
+keeps one number safe for many companies to share, so it is not a setting.
+Briefings and alerts start conversations, so they need a number of your own.
+
+Every answer begins with your ERP's address in square brackets, like
+`[erp.yourcompany.com]`. Several companies answer from this one number, and
+that line is how a person can see which one is speaking. It cannot be turned
+off or changed from your site. Documents go out as PDF.
+
+It is also slower than a number of your own when many companies are busy at
+once: one number sends about ten messages a minute in all.
 
 ## Switch it on
 
@@ -40,7 +48,8 @@ alerts start conversations, so they need a number of your own.
 2. You are shown the number, a link and a code to scan. Send the link to your
    team.
 3. Each person opens the link on their phone. WhatsApp opens with a message
-   already typed, `JOIN` and your code. They send it once.
+   already typed, `JOIN` and your code. They send it once. The reply names
+   your ERP's address, so they can see they joined the right company.
 4. Add each person to the team list, as you would for any number. Joining says
    which company a phone is writing to. It lets nobody in by itself.
 
@@ -52,7 +61,18 @@ who on the team list has joined.
 ## Someone who works for two companies
 
 A phone belongs to one company at a time on the shared number. To move, the
-person sends the other company's join code. To leave, they send `LEAVE`.
+person sends `LEAVE` and then the other company's join code. A join code sent
+by a phone that already belongs to a company changes nothing, so a link from
+a stranger cannot move anybody.
+
+## Before it starts, your address is checked
+
+When you press the button, AI Assist checks that your site really answers at
+the address it has for it, because that address is what your people are shown
+when they join. Nothing for you to do. If your site moves to a new address,
+update it under **Setup & Status**, press **Use The Shared Number** again,
+and ask your team to send the join code once more: nothing is passed on to the
+new address until each person has seen it and agreed.
 
 ## Change the code, or stop
 

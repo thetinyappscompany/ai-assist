@@ -182,7 +182,7 @@ function shared_number(frm) {
 	);
 	frm.set_intro(
 		__(
-			"This is the shared number. Each person sends {0} to it once, from their own phone, and is then answered here if they are on the WhatsApp team list. It only replies: briefings and alerts need a number of your own.",
+			"This is the shared number. Each person sends {0} to it once, from their own phone, and is then answered here if they are on the WhatsApp team list. It only replies, and every reply starts with this site's address: briefings and alerts need a number of your own.",
 			[`<b>JOIN ${frappe.utils.escape_html(frm.doc.join_code || "")}</b>`]
 		),
 		"blue"

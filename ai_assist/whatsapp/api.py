@@ -13,6 +13,7 @@
 import hashlib
 import hmac
 import json
+import time
 
 import frappe
 import requests
@@ -23,6 +24,10 @@ from ai_assist import sealed
 from ai_assist.acting import acting_as
 
 DEFAULT_NODE_URL = "http://127.0.0.1:8088"
+# The shared number told us its minute is full: how many times a reply written
+# in the background asks in all, and the longest it waits between.
+BUSY_TRIES = 3
+BUSY_WAIT_SECONDS = 45
 NODE_TIMEOUT = 30
 # A document sent as a PDF. One answer carries a few and no more, and one that
 # prints to more than this is not something to push to a phone.
@@ -158,7 +163,18 @@ def _node(action, instance=None, payload=None, method="POST"):
 		# do for this site, and to whom.
 		asked["shared"] = 1
 	try:
-		return brain._call("ai_assist_control.whatsapp.wa_node", asked)
+		out = brain._call("ai_assist_control.whatsapp.wa_node", asked)
+		tried = 1
+		while isinstance(out, dict) and out.get("busy"):
+			# The shared number sends a few messages a minute for everybody
+			# together, and this minute is full. A reply being written in the
+			# background waits its turn. Somebody at a screen is told instead.
+			if frappe.request or tried >= BUSY_TRIES:
+				frappe.throw(_("The shared number is busy. Please try again in a minute."))
+			time.sleep(max(2, min(cint(out.get("retry_in")), BUSY_WAIT_SECONDS)))
+			out = brain._call("ai_assist_control.whatsapp.wa_node", asked)
+			tried += 1
+		return out
 	except brain.BrainError as e:
 		# The supplier already phrased this for the person reading it.
 		frappe.throw(str(e))
@@ -578,17 +594,6 @@ def autoreply(message_name):
 	if not inst.get("auto_reply"):
 		return
 
-	# Licence first, before transcription: a voice note costs a model call, so
-	# checking after we had already paid for it would defeat the point. WhatsApp
-	# gets no exemption from the key that every other channel needs.
-	from ai_assist.ai import licence
-
-	lic = licence.check()
-	if not lic.get("ok"):
-		_set_typing(inst, msg.from_number, False)
-		_send_reply(inst, msg, lic.get("message") or licence.NO_KEY_MESSAGE)
-		return
-
 	gate = _contact_gate(msg.contact)
 	if gate["blocked"]:
 		# Blocked means nothing goes back, the holding text included.
@@ -610,6 +615,21 @@ def autoreply(message_name):
 			_send_reply(inst, msg, fallback)
 		else:
 			# Nothing is going out, so leave no indicator running on their phone.
+			_set_typing(inst, msg.from_number, False)
+		return
+
+	# Licence before transcription: a voice note costs a model call, so checking
+	# after we had already paid for it would defeat the point. WhatsApp gets no
+	# exemption from the key that every other channel needs. And after the team
+	# list, not before: what is wrong with this site's licence is for its own
+	# people to hear, once in a while, not for every number that writes in.
+	from ai_assist.ai import licence
+
+	lic = licence.check()
+	if not lic.get("ok"):
+		if _once(f"ai_assist:wa:licence-said:{msg.contact}", 3600):
+			_send_reply(inst, msg, lic.get("message") or licence.NO_KEY_MESSAGE)
+		else:
 			_set_typing(inst, msg.from_number, False)
 		return
 

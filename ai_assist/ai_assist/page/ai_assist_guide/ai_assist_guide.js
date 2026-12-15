@@ -900,7 +900,7 @@ class AIAssistGuide {
 						"It only replies. Briefings and alerts, which start a conversation, need a number of your own."
 					)}</li>
 					<li>${__(
-						"The chat shows the shared number's name, not your company's. You can link your own number at any time."
+						"The chat shows the shared number's name, not your company's, so every answer starts with this site's address. You can link your own number at any time."
 					)}</li>
 				</ul>
 			</div>`);
@@ -927,7 +927,7 @@ class AIAssistGuide {
 				<p>${__("Each person opens this link on their phone and sends the message it types:")}</p>
 				<p><b>${this.esc(res.join_message)}</b></p>
 				<p class="aig-small">${__(
-					"Joining lets nobody in by itself. Add each person to the WhatsApp team list, as the next step says."
+					"The reply they get names this site's address, so they can see they joined the right company. Joining lets nobody in by itself. Add each person to the WhatsApp team list, as the next step says."
 				)}</p>
 			</div>`);
 		d.onhide = () => this.load();

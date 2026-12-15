@@ -240,7 +240,7 @@ class TestWhoANumberIs(unittest.TestCase):
 		self.assertEqual(wa._contact_gate("no-such-contact"), self.NOBODY)
 
 
-def _autoreply(gate, raw=None, fallback="", over_limit=False, once=True, body="hello"):
+def _autoreply(gate, raw=None, fallback="", over_limit=False, once=True, body="hello", licence=None):
 	"""Drive autoreply once and report what it did."""
 	seen = {"replies": [], "composed": 0, "transcribed": 0}
 	msg = _Doc(
@@ -266,7 +266,7 @@ def _autoreply(gate, raw=None, fallback="", over_limit=False, once=True, body="h
 			wa.frappe, "get_doc", side_effect=lambda dt, *a, **k: msg if dt == "WhatsApp Message" else inst
 		),
 		mock.patch.object(wa, "_is_direct_chat", return_value=True),
-		mock.patch("ai_assist.ai.licence.check", return_value={"ok": True}),
+		mock.patch("ai_assist.ai.licence.check", return_value=licence or {"ok": True}),
 		mock.patch("ai_assist.ai.telemetry.set_context"),
 		mock.patch("ai_assist.ai.telemetry.clear_context"),
 		mock.patch.object(wa, "_contact_gate", return_value=gate),
@@ -293,6 +293,20 @@ class TestWhatGoesBack(unittest.TestCase):
 	def test_a_known_person_is_answered(self):
 		seen = _autoreply(SOMEBODY)
 		self.assertEqual((seen["composed"], seen["replies"]), (1, ["Done."]))
+
+	def test_what_is_wrong_with_the_licence_is_for_the_team_to_hear(self):
+		"""Not for every number that writes in: that is this site telling strangers its business."""
+		expired = {"ok": False, "message": "The licence has expired."}
+		for gate in (NOBODY, BLOCKED):
+			seen = _autoreply(gate, licence=expired)
+			self.assertEqual((seen["composed"], seen["replies"]), (0, []), gate)
+		seen = _autoreply(SOMEBODY, licence=expired)
+		self.assertEqual((seen["composed"], seen["replies"]), (0, ["The licence has expired."]))
+
+	def test_and_they_hear_it_once_in_a_while_not_every_time(self):
+		expired = {"ok": False, "message": "The licence has expired."}
+		seen = _autoreply(SOMEBODY, licence=expired, once=False)
+		self.assertEqual((seen["composed"], seen["transcribed"], seen["replies"]), (0, 0, []))
 
 	def test_a_group_message_is_not_answered_even_if_it_reached_here(self):
 		# Second fence. incoming() should never have queued it.
