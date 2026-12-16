@@ -1,5 +1,5 @@
 // No spare phone to link? The shared number is the other way in.
-frappe.listview_settings["WhatsApp Instance"] = {
+frappe.listview_settings["AI Assist WhatsApp Instance"] = {
 	onload(listview) {
 		if (!frappe.user.has_role("System Manager")) return;
 		listview.page.add_inner_button(__("Use The Shared Number"), () =>
@@ -12,7 +12,8 @@ frappe.listview_settings["WhatsApp Instance"] = {
 						.call({ method: "ai_assist.whatsapp.shared.start", freeze: true })
 						.then((r) => {
 							const name = (r.message || {}).instance;
-							if (name) frappe.set_route("Form", "WhatsApp Instance", name);
+							if (name)
+								frappe.set_route("Form", "AI Assist WhatsApp Instance", name);
 						})
 			)
 		);

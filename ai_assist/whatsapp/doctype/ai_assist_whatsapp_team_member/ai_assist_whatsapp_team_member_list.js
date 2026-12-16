@@ -1,7 +1,8 @@
 // Copyright (c) 2026, The Tiny App Company and contributors
 // For license information, please see license.txt
 
-const TEAM = "ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member.";
+const TEAM =
+	"ai_assist.whatsapp.doctype.ai_assist_whatsapp_team_member.ai_assist_whatsapp_team_member.";
 
 // Most of a team's numbers are on their user profiles already. This offers
 // everyone who has one and is not on the list yet, ticked, with what their
@@ -96,7 +97,7 @@ async function add_from_users(listview) {
 	dialog.show();
 }
 
-frappe.listview_settings["WhatsApp Team Member"] = {
+frappe.listview_settings["AI Assist WhatsApp Team Member"] = {
 	onload(listview) {
 		if (!frappe.user.has_role("System Manager")) return;
 		listview.page.add_inner_button(__("Add From Users"), () => add_from_users(listview));

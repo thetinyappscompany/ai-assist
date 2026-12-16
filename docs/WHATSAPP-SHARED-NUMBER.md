@@ -43,7 +43,7 @@ once: one number sends about ten messages a minute in all.
 ## Switch it on
 
 1. Open **AI Assist → Guide** and press **Set up WhatsApp**. (Or: **WhatsApp →
-   WhatsApp Instance → Use The Shared Number**, and then add and invite people
+   Numbers / Instances → Use The Shared Number**, and then add and invite people
    yourself.)
 2. You are shown what is about to happen: the shared number switched on, and
    the people who will be added, read from their user profiles. Untick anyone

@@ -2,5 +2,5 @@
 from frappe.model.document import Document
 
 
-class WhatsAppContact(Document):
+class AIAssistWhatsAppContact(Document):
 	pass

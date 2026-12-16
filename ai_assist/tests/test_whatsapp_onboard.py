@@ -18,9 +18,9 @@ from frappe.utils import add_to_date, now_datetime
 
 from ai_assist.tests.test_whatsapp_whitelist import ADMIN_ONLY, MEMBER, OTHER, USER, _Base
 from ai_assist.whatsapp import onboard, shared
-from ai_assist.whatsapp.doctype.whatsapp_team_member import whatsapp_team_member as team
+from ai_assist.whatsapp.doctype.ai_assist_whatsapp_team_member import ai_assist_whatsapp_team_member as team
 
-INSTANCE = "WhatsApp Instance"
+INSTANCE = "AI Assist WhatsApp Instance"
 SHARED_NUMBER = "919900000000"
 USING = {
 	"available": True,
@@ -384,7 +384,7 @@ class TestTheWaitingList(_Setup):
 		frappe.db.delete(INSTANCE)
 		self._own_number()
 		self.assertEqual(onboard.progress()["arrived"], 0)
-		frappe.get_doc({"doctype": "WhatsApp Contact", "phone": "919812300002"}).insert(
+		frappe.get_doc({"doctype": "AI Assist WhatsApp Contact", "phone": "919812300002"}).insert(
 			ignore_permissions=True
 		)
 		now = onboard.progress()

@@ -37,7 +37,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint
 
-DOCTYPE = "WhatsApp Team Member"
+DOCTYPE = "AI Assist WhatsApp Team Member"
 
 # The shortest and longest a full international number can be (E.164).
 MIN_DIGITS, MAX_DIGITS = 8, 15
@@ -174,7 +174,7 @@ def _arrived_with_a_key():
 		return False
 
 
-class WhatsAppTeamMember(Document):
+class AIAssistWhatsAppTeamMember(Document):
 	def autoname(self):
 		self.phone = digits(self.phone)
 		self.name = self.phone
@@ -209,12 +209,12 @@ class WhatsAppTeamMember(Document):
 		# already written to us from a number that ends in these digits, say so,
 		# because an entry that never matches looks exactly like one that works.
 		seen = frappe.get_all(
-			"WhatsApp Contact",
+			"AI Assist WhatsApp Contact",
 			filters={"phone": ("like", "%" + self.phone), "name": ("!=", self.phone)},
 			pluck="phone",
 			limit=3,
 		)
-		if seen and not frappe.db.exists("WhatsApp Contact", {"phone": self.phone}):
+		if seen and not frappe.db.exists("AI Assist WhatsApp Contact", {"phone": self.phone}):
 			frappe.throw(
 				_(
 					"No message has come from {0}, but one has come from {1}. "

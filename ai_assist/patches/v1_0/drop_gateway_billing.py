@@ -28,8 +28,8 @@ def execute():
 	# The link is dropped first. A Link field pointing at a doctype that is
 	# about to stop existing is the kind of thing that survives a migration and
 	# then throws on the next form load.
-	if frappe.db.has_column("WhatsApp Instance", "plan"):
-		frappe.db.sql_ddl("ALTER TABLE `tabWhatsApp Instance` DROP COLUMN `plan`")
+	if frappe.db.has_column("AI Assist WhatsApp Instance", "plan"):
+		frappe.db.sql_ddl("ALTER TABLE `tabAI Assist WhatsApp Instance` DROP COLUMN `plan`")
 
 	for name in DEAD:
 		if not frappe.db.exists("DocType", name):

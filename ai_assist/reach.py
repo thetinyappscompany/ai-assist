@@ -22,8 +22,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, now_datetime
 
-INSTANCE = "WhatsApp Instance"
-MEMBER = "WhatsApp Team Member"
+INSTANCE = "AI Assist WhatsApp Instance"
+MEMBER = "AI Assist WhatsApp Team Member"
 
 # For the whole site, across every briefing and alert. A team reads a handful
 # of these a day; a number that sends hundreds an hour gets banned.
@@ -44,7 +44,9 @@ def changed_with_a_key():
 	with a key in a header. Rules that send messages on their own are set up by
 	a person at a screen, the same as the team whitelist they send to.
 	"""
-	from ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member import _arrived_with_a_key
+	from ai_assist.whatsapp.doctype.ai_assist_whatsapp_team_member.ai_assist_whatsapp_team_member import (
+		_arrived_with_a_key,
+	)
 
 	return _arrived_with_a_key()
 
@@ -119,7 +121,7 @@ def _within_the_hour():
 
 
 def send(to, text):
-	"""Send one text to a team member. Returns the WhatsApp Message's name.
+	"""Send one text to a team member. Returns the AI Assist WhatsApp Message's name.
 
 	`to` is what `member()` returned. Raises CannotReach when it did not go.
 	"""
@@ -139,7 +141,7 @@ def send(to, text):
 	contact, chat = wa._resolve_inbox(inst, to.phone, push_name=to.member_name)
 	out = frappe.get_doc(
 		{
-			"doctype": "WhatsApp Message",
+			"doctype": "AI Assist WhatsApp Message",
 			"instance": inst,
 			"contact": contact,
 			"chat": chat,
@@ -158,6 +160,6 @@ def send(to, text):
 	out.db_set({"status": "Sent", "wa_message_id": (res or {}).get("id")})
 	if chat:
 		frappe.db.set_value(
-			"WhatsApp Chat", chat, {"last_message": text[:140], "last_message_on": now_datetime()}
+			"AI Assist WhatsApp Chat", chat, {"last_message": text[:140], "last_message_on": now_datetime()}
 		)
 	return out.name

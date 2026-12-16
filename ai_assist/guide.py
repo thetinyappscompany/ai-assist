@@ -21,8 +21,8 @@ from frappe.utils import cint, flt
 # Kept on the user, so the guide opens itself once per person and never again.
 SEEN = "ai_assist_guide_seen"
 
-INSTANCE = "WhatsApp Instance"
-MEMBER = "WhatsApp Team Member"
+INSTANCE = "AI Assist WhatsApp Instance"
+MEMBER = "AI Assist WhatsApp Team Member"
 
 # What the guide's "say hello" link types into the chat for you.
 HELLO = "Hi"

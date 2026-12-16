@@ -11,8 +11,8 @@ import frappe
 
 from ai_assist.whatsapp import api as wa
 
-INSTANCE = "WhatsApp Instance"
-MEMBER = "WhatsApp Team Member"
+INSTANCE = "AI Assist WhatsApp Instance"
+MEMBER = "AI Assist WhatsApp Team Member"
 LABEL = "Reach test number"
 
 MANAGER = "reach-manager@example.com"
@@ -26,9 +26,9 @@ def clean():
 	for doctype in ("AI Assist Briefing", "AI Assist Alert", "AI Assist Note"):
 		for name in frappe.get_all(doctype, pluck="name"):
 			frappe.delete_doc(doctype, name, force=True, ignore_permissions=True)
-	frappe.db.delete("WhatsApp Message", {"to_number": ("in", PHONES)})
-	frappe.db.delete("WhatsApp Chat", {"contact": ("in", PHONES)})
-	frappe.db.delete("WhatsApp Contact", {"phone": ("in", PHONES)})
+	frappe.db.delete("AI Assist WhatsApp Message", {"to_number": ("in", PHONES)})
+	frappe.db.delete("AI Assist WhatsApp Chat", {"contact": ("in", PHONES)})
+	frappe.db.delete("AI Assist WhatsApp Contact", {"phone": ("in", PHONES)})
 	frappe.db.delete(MEMBER, {"phone": ("in", PHONES)})
 	frappe.db.delete(INSTANCE, {"label": LABEL})
 	for user in (MANAGER, CLERK):
@@ -89,7 +89,7 @@ class Base:
 		self._who = frappe.session.user
 		frappe.local.request = None
 		frappe.set_user("Administrator")
-		frappe.db.sql("update `tabWhatsApp Instance` set enabled = 0")
+		frappe.db.sql("update `tabAI Assist WhatsApp Instance` set enabled = 0")
 		clean()
 		team()
 

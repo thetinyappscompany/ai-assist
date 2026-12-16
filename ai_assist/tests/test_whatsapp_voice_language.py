@@ -21,7 +21,7 @@ from ai_assist.ai import brain
 from ai_assist.ai import transcribe as T
 from ai_assist.whatsapp import api as wa
 
-MEMBER = "WhatsApp Team Member"
+MEMBER = "AI Assist WhatsApp Team Member"
 INDIAN = {
 	"Assamese",
 	"Bengali",
@@ -60,7 +60,7 @@ def _speaks(member):
 	with (
 		mock.patch.object(wa.frappe.db, "get_value", return_value="919812300001"),
 		mock.patch(
-			"ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member.member_for",
+			"ai_assist.whatsapp.doctype.ai_assist_whatsapp_team_member.ai_assist_whatsapp_team_member.member_for",
 			return_value=member,
 		),
 	):
@@ -77,7 +77,9 @@ class TestTheListSaysWhatSomeoneSpeaks(unittest.TestCase):
 		self.assertFalse(field.default)
 
 	def test_the_entry_for_a_number_carries_it(self):
-		from ai_assist.whatsapp.doctype.whatsapp_team_member import whatsapp_team_member as team
+		from ai_assist.whatsapp.doctype.ai_assist_whatsapp_team_member import (
+			ai_assist_whatsapp_team_member as team,
+		)
 
 		entry = {"name": "919812300077", "user": "a@example.com", "speaks": "Odia"}
 		with mock.patch.object(team.frappe.db, "get_value", return_value=entry) as get_value:

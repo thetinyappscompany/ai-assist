@@ -20,9 +20,9 @@ import frappe
 from ai_assist.mcp import execute
 from ai_assist.patches.v1_0 import whatsapp_team_whitelist as carry_over
 from ai_assist.whatsapp import api as wa
-from ai_assist.whatsapp.doctype.whatsapp_team_member import whatsapp_team_member as team
+from ai_assist.whatsapp.doctype.ai_assist_whatsapp_team_member import ai_assist_whatsapp_team_member as team
 
-MEMBER = "WhatsApp Team Member"
+MEMBER = "AI Assist WhatsApp Team Member"
 USER = "wa-team@example.com"
 OTHER = "wa-team-two@example.com"
 NUMBERS = ("919812300001", "919812300002", "9812300001", "6591230001")
@@ -31,7 +31,7 @@ NUMBERS = ("919812300001", "919812300002", "9812300001", "6591230001")
 def _clean():
 	for phone in NUMBERS:
 		frappe.db.delete(MEMBER, {"phone": phone})
-		frappe.db.delete("WhatsApp Contact", {"phone": phone})
+		frappe.db.delete("AI Assist WhatsApp Contact", {"phone": phone})
 	frappe.db.delete("User", {"name": ("in", (USER, OTHER))})
 
 
@@ -94,7 +94,7 @@ class TestANumberIsStoredTheWayWhatsAppReportsIt(_Base):
 	def test_a_number_missing_its_country_code_is_caught_when_we_can_tell(self):
 		# They have written to us from 919812300001. Someone adds 9812300001.
 		# Saved as typed it would never match, and would look fine on the list.
-		frappe.get_doc({"doctype": "WhatsApp Contact", "phone": "919812300001"}).insert(
+		frappe.get_doc({"doctype": "AI Assist WhatsApp Contact", "phone": "919812300001"}).insert(
 			ignore_permissions=True
 		)
 		with self.assertRaises(frappe.ValidationError) as caught:
@@ -247,14 +247,14 @@ class TestAnUpgradeKeepsWhatPeopleHad(_Base):
 		self.added = []
 		for column in self.COLUMNS:
 			name = column.split()[0]
-			if not frappe.db.has_column("WhatsApp Contact", name):
-				frappe.db.sql_ddl(f"alter table `tabWhatsApp Contact` add column {column}")
+			if not frappe.db.has_column("AI Assist WhatsApp Contact", name):
+				frappe.db.sql_ddl(f"alter table `tabAI Assist WhatsApp Contact` add column {column}")
 				self.added.append(name)
 		self._columns_changed()
 
 	def tearDown(self):
 		for name in self.added:
-			frappe.db.sql_ddl(f"alter table `tabWhatsApp Contact` drop column {name}")
+			frappe.db.sql_ddl(f"alter table `tabAI Assist WhatsApp Contact` drop column {name}")
 		self._columns_changed()
 		super().tearDown()
 
@@ -263,14 +263,14 @@ class TestAnUpgradeKeepsWhatPeopleHad(_Base):
 		# here, behind the framework's back, is not seen until that is forgotten:
 		# on a site that never had the old columns the patch found none and left.
 		if self.added:
-			frappe.client_cache.delete_value("table_columns::tabWhatsApp Contact")
+			frappe.client_cache.delete_value("table_columns::tabAI Assist WhatsApp Contact")
 
 	def _old_contact(self, phone, user, enabled=1, create=0, build=0, name="Asha"):
-		frappe.get_doc({"doctype": "WhatsApp Contact", "phone": phone, "full_name": name}).insert(
+		frappe.get_doc({"doctype": "AI Assist WhatsApp Contact", "phone": phone, "full_name": name}).insert(
 			ignore_permissions=True
 		)
 		frappe.db.sql(
-			"""update `tabWhatsApp Contact` set ai_enabled=%s, ai_user=%s, allow_create=%s,
+			"""update `tabAI Assist WhatsApp Contact` set ai_enabled=%s, ai_user=%s, allow_create=%s,
 			   allow_build=%s where phone=%s""",
 			(enabled, user, create, build, phone),
 		)
@@ -515,14 +515,14 @@ class TestAddingTheTeamInOneGo(_Base):
 
 	def test_one_entry_being_refused_does_not_lose_the_others(self):
 		frappe.db.set_value("User", OTHER, "mobile_no", "98123 00002")
-		real = team.WhatsAppTeamMember._check_user
+		real = team.AIAssistWhatsAppTeamMember._check_user
 
 		def refuse_one(doc):
 			if doc.user == USER:
 				frappe.throw("Not this one.")
 			return real(doc)
 
-		with mock.patch.object(team.WhatsAppTeamMember, "_check_user", refuse_one):
+		with mock.patch.object(team.AIAssistWhatsAppTeamMember, "_check_user", refuse_one):
 			out = team.add_people([USER, OTHER])
 		self.assertEqual(out["added"], ["Second"])
 		self.assertEqual([(s["member_name"], s["why"]) for s in out["skipped"]], [("Team", "Not this one.")])

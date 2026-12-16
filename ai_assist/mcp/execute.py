@@ -69,7 +69,7 @@ NO_WRITE_DOCTYPES = SECRET_DOCTYPES | {
 	"User",
 	# Who the assistant takes work from over WhatsApp. An assistant that could
 	# add a number to that list could let anyone in.
-	"WhatsApp Team Member",
+	"AI Assist WhatsApp Team Member",
 }
 
 

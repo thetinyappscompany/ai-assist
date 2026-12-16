@@ -5,7 +5,8 @@
 // boxes on their own do not: "Active" with a disabled user answers nobody, and
 // that is the case someone is most likely to be puzzled by.
 
-const DETAILS = "ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member.details_for";
+const DETAILS =
+	"ai_assist.whatsapp.doctype.ai_assist_whatsapp_team_member.ai_assist_whatsapp_team_member.details_for";
 
 // What a person's roles amount to, in a line. The roles decide what is seen
 // and created on every message; this says so where the entry is made.
@@ -38,7 +39,7 @@ function show_what_roles_allow(frm, found) {
 	);
 }
 
-frappe.ui.form.on("WhatsApp Team Member", {
+frappe.ui.form.on("AI Assist WhatsApp Team Member", {
 	refresh(frm) {
 		if (frm.is_new()) {
 			frm.dashboard.set_headline(

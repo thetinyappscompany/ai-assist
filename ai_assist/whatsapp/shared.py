@@ -33,8 +33,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-INSTANCE = "WhatsApp Instance"
-MEMBER = "WhatsApp Team Member"
+INSTANCE = "AI Assist WhatsApp Instance"
+MEMBER = "AI Assist WhatsApp Team Member"
 # The word a person sends in front of the code.
 JOIN = "JOIN"
 

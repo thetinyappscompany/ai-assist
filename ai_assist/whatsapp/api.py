@@ -62,10 +62,10 @@ def _client_instance():
 	if not key or not secret:
 		frappe.throw(_("Missing API credentials."), frappe.AuthenticationError)
 
-	name = frappe.db.get_value("WhatsApp Instance", {"api_key": key}, "name")
+	name = frappe.db.get_value("AI Assist WhatsApp Instance", {"api_key": key}, "name")
 	if not name:
 		frappe.throw(_("Invalid API credentials."), frappe.AuthenticationError)
-	doc = frappe.get_doc("WhatsApp Instance", name)
+	doc = frappe.get_doc("AI Assist WhatsApp Instance", name)
 	expected = sealed.read(doc.doctype, doc.name, "api_secret") or ""
 	if not hmac.compare_digest(str(secret), str(expected)):
 		frappe.throw(_("Invalid API credentials."), frappe.AuthenticationError)
@@ -219,7 +219,7 @@ def send(
 
 	msg = frappe.get_doc(
 		{
-			"doctype": "WhatsApp Message",
+			"doctype": "AI Assist WhatsApp Message",
 			"instance": instance.name,
 			"direction": "Outgoing",
 			"status": "Queued",
@@ -281,12 +281,12 @@ def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None
 	if not digits:
 		return None, None
 
-	contact = frappe.db.get_value("WhatsApp Contact", {"phone": digits}, "name")
+	contact = frappe.db.get_value("AI Assist WhatsApp Contact", {"phone": digits}, "name")
 	if not contact:
 		contact = (
 			frappe.get_doc(
 				{
-					"doctype": "WhatsApp Contact",
+					"doctype": "AI Assist WhatsApp Contact",
 					"phone": digits,
 					"push_name": push_name,
 					"full_name": push_name,
@@ -296,8 +296,10 @@ def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None
 			.insert(ignore_permissions=True)
 			.name
 		)
-	elif push_name and not frappe.db.get_value("WhatsApp Contact", contact, "push_name"):
-		frappe.db.set_value("WhatsApp Contact", contact, {"push_name": push_name, "full_name": push_name})
+	elif push_name and not frappe.db.get_value("AI Assist WhatsApp Contact", contact, "push_name"):
+		frappe.db.set_value(
+			"AI Assist WhatsApp Contact", contact, {"push_name": push_name, "full_name": push_name}
+		)
 
 	# A group is its own conversation. Looked up by contact alone, a message a
 	# person posts in a group lands in that person's one-to-one chat, and from
@@ -305,12 +307,12 @@ def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None
 	where = {"contact": contact, "instance": instance, "is_group": 1 if is_group else 0}
 	if is_group:
 		where["group_subject"] = subject
-	chat = frappe.db.get_value("WhatsApp Chat", where, "name")
+	chat = frappe.db.get_value("AI Assist WhatsApp Chat", where, "name")
 	if not chat:
 		chat = (
 			frappe.get_doc(
 				{
-					"doctype": "WhatsApp Chat",
+					"doctype": "AI Assist WhatsApp Chat",
 					"contact": contact,
 					"instance": instance,
 					"status": "Open",
@@ -346,7 +348,7 @@ def _attach_media(msg, data):
 			{
 				"doctype": "File",
 				"file_name": f"{msg.name}.{ext}",
-				"attached_to_doctype": "WhatsApp Message",
+				"attached_to_doctype": "AI Assist WhatsApp Message",
 				"attached_to_name": msg.name,
 				"is_private": 1,
 				"content": raw,
@@ -380,7 +382,7 @@ def incoming():
 	_require_node()
 	data = frappe.request.get_json(silent=True) or {}
 	instance = _instance_of(data)
-	if not instance or not frappe.db.exists("WhatsApp Instance", instance):
+	if not instance or not frappe.db.exists("AI Assist WhatsApp Instance", instance):
 		frappe.throw(_("Unknown instance."))
 
 	# The same message can arrive twice: WhatsApp redelivers what it did not see
@@ -390,7 +392,7 @@ def incoming():
 	wa_id = (data.get("id") or "").strip()
 	if wa_id:
 		seen = frappe.db.get_value(
-			"WhatsApp Message",
+			"AI Assist WhatsApp Message",
 			{"instance": instance, "wa_message_id": wa_id, "direction": "Incoming"},
 			"name",
 		)
@@ -407,7 +409,7 @@ def incoming():
 
 	msg = frappe.get_doc(
 		{
-			"doctype": "WhatsApp Message",
+			"doctype": "AI Assist WhatsApp Message",
 			"instance": instance,
 			"contact": contact,
 			"chat": chat,
@@ -436,16 +438,17 @@ def incoming():
 
 	if chat:
 		frappe.db.set_value(
-			"WhatsApp Chat",
+			"AI Assist WhatsApp Chat",
 			chat,
 			{
 				"last_message": (data.get("text") or "")[:140],
 				"last_message_on": now_datetime(),
-				"unread_count": (frappe.db.get_value("WhatsApp Chat", chat, "unread_count") or 0) + 1,
+				"unread_count": (frappe.db.get_value("AI Assist WhatsApp Chat", chat, "unread_count") or 0)
+				+ 1,
 				"status": "Open",
 			},
 		)
-		frappe.db.set_value("WhatsApp Contact", contact, "last_seen", now_datetime())
+		frappe.db.set_value("AI Assist WhatsApp Contact", contact, "last_seen", now_datetime())
 
 	# Forwarding happens in the background so a slow tenant site can never stall
 	# the gateway's receive loop.
@@ -523,10 +526,12 @@ def _contact_gate(contact):
 
 	And a contact blocked in the inbox gets nothing at all, whitelisted or not.
 	"""
-	from ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member import member_for
+	from ai_assist.whatsapp.doctype.ai_assist_whatsapp_team_member.ai_assist_whatsapp_team_member import (
+		member_for,
+	)
 
 	nobody = {"blocked": False, "user": None, "allow_create": False, "allow_build": False}
-	row = frappe.db.get_value("WhatsApp Contact", contact, ["phone", "blocked"], as_dict=True) or {}
+	row = frappe.db.get_value("AI Assist WhatsApp Contact", contact, ["phone", "blocked"], as_dict=True) or {}
 	if cint(row.get("blocked")):
 		return dict(nobody, blocked=True)
 	member = member_for(row.get("phone"))
@@ -581,7 +586,7 @@ def autoreply(message_name):
 	figures would be a data breach wearing a chatbot costume, so unknown numbers
 	get the fallback text or nothing at all.
 	"""
-	msg = frappe.get_doc("WhatsApp Message", message_name)
+	msg = frappe.get_doc("AI Assist WhatsApp Message", message_name)
 	if msg.direction != "Incoming":
 		return
 	# Defence in depth: the node already drops status/channel traffic, but an
@@ -590,7 +595,7 @@ def autoreply(message_name):
 	# not a conversation with us and gets no reply.
 	if not _is_direct_chat(msg) or _was_group(msg):
 		return
-	inst = frappe.get_doc("WhatsApp Instance", msg.instance)
+	inst = frappe.get_doc("AI Assist WhatsApp Instance", msg.instance)
 	if not inst.get("auto_reply"):
 		return
 
@@ -677,7 +682,7 @@ def autoreply(message_name):
 				channel="WhatsApp",
 				user=as_user,
 				agent=inst.get("auto_reply_agent") or "analyst",
-				reference_doctype="WhatsApp Message",
+				reference_doctype="AI Assist WhatsApp Message",
 				reference_name=msg.name,
 			)
 			reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst", gate, attach=wanted)
@@ -718,7 +723,7 @@ def _is_direct_chat(msg):
 	to = "".join(c for c in str(msg.to_number or "") if c.isdigit())
 	if len(to) < 7:
 		return False  # "status", a channel handle, anything unaddressable
-	if msg.get("chat") and frappe.db.get_value("WhatsApp Chat", msg.chat, "is_group"):
+	if msg.get("chat") and frappe.db.get_value("AI Assist WhatsApp Chat", msg.chat, "is_group"):
 		return False
 	return True
 
@@ -739,10 +744,12 @@ def _set_typing(inst, to_number, on=True, ttl=90):
 
 def _speaks(msg):
 	"""The language the sender's entry on the team list says they speak, or None."""
-	from ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member import member_for
+	from ai_assist.whatsapp.doctype.ai_assist_whatsapp_team_member.ai_assist_whatsapp_team_member import (
+		member_for,
+	)
 
 	try:
-		phone = frappe.db.get_value("WhatsApp Contact", msg.contact, "phone")
+		phone = frappe.db.get_value("AI Assist WhatsApp Contact", msg.contact, "phone")
 		return ((member_for(phone) or {}).get("speaks") or "").strip() or None
 	except Exception:
 		# Never the reason a voice note goes unheard.
@@ -789,7 +796,7 @@ def _chat_history(msg, limit=12):
 	that makes creation safe can never complete.
 	"""
 	rows = frappe.get_all(
-		"WhatsApp Message",
+		"AI Assist WhatsApp Message",
 		# Voice notes too: their transcript is in `body`. Left out, a person who
 		# speaks to this instead of typing has every earlier thing they said
 		# forgotten, including the request their "yes" is answering.
@@ -890,7 +897,7 @@ def _send_reply(inst, msg, text):
 	"""Send through the node and log it against the same chat."""
 	out = frappe.get_doc(
 		{
-			"doctype": "WhatsApp Message",
+			"doctype": "AI Assist WhatsApp Message",
 			"instance": inst.name,
 			"contact": msg.contact,
 			"chat": msg.chat,
@@ -906,7 +913,9 @@ def _send_reply(inst, msg, text):
 		out.db_set({"status": "Sent", "wa_message_id": (res or {}).get("id")})
 		if msg.chat:
 			frappe.db.set_value(
-				"WhatsApp Chat", msg.chat, {"last_message": text[:140], "last_message_on": now_datetime()}
+				"AI Assist WhatsApp Chat",
+				msg.chat,
+				{"last_message": text[:140], "last_message_on": now_datetime()},
 			)
 	except Exception as e:
 		out.db_set({"status": "Failed", "error": str(e)[:500]})
@@ -982,7 +991,7 @@ def _send_document(inst, msg, wanted, as_user):
 
 	out = frappe.get_doc(
 		{
-			"doctype": "WhatsApp Message",
+			"doctype": "AI Assist WhatsApp Message",
 			"instance": inst.name,
 			"contact": msg.contact,
 			"chat": msg.chat,
@@ -1001,7 +1010,7 @@ def _send_document(inst, msg, wanted, as_user):
 			{
 				"doctype": "File",
 				"file_name": file_name,
-				"attached_to_doctype": "WhatsApp Message",
+				"attached_to_doctype": "AI Assist WhatsApp Message",
 				"attached_to_name": out.name,
 				"is_private": 1,
 				"content": pdf,
@@ -1077,7 +1086,7 @@ def _send_voice(inst, msg, text, as_user):
 
 	out = frappe.get_doc(
 		{
-			"doctype": "WhatsApp Message",
+			"doctype": "AI Assist WhatsApp Message",
 			"instance": inst.name,
 			"contact": msg.contact,
 			"chat": msg.chat,
@@ -1121,7 +1130,7 @@ def session_event():
 	_require_node()
 	data = frappe.request.get_json(silent=True) or {}
 	instance = data.get("instance")
-	if not instance or not frappe.db.exists("WhatsApp Instance", instance):
+	if not instance or not frappe.db.exists("AI Assist WhatsApp Instance", instance):
 		frappe.throw(_("Unknown instance."))
 	update = {"last_seen": now_datetime()}
 	if data.get("status") in ("Connected", "Disconnected", "Pairing"):
@@ -1135,7 +1144,7 @@ def session_event():
 		# refusing new conversations, so it has to be recorded separately.
 		update["restricted"] = 1 if data.get("restricted") else 0
 		update["restricted_detail"] = data.get("detail") or ""
-	frappe.db.set_value("WhatsApp Instance", instance, update)
+	frappe.db.set_value("AI Assist WhatsApp Instance", instance, update)
 	# The open form is told to reload a few lines down and reads the record at
 	# once, from another request, so the new status has to be there by then.
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit
@@ -1151,7 +1160,7 @@ def session_event():
 			"status": update.get("status"),
 			"phone_number": update.get("phone_number"),
 		},
-		doctype="WhatsApp Instance",
+		doctype="AI Assist WhatsApp Instance",
 		docname=instance,
 		after_commit=True,
 	)
@@ -1161,8 +1170,8 @@ def session_event():
 def forward_to_client(message_name):
 	"""Deliver an incoming message to the tenant's webhook, HMAC-signed so the
 	receiving site can prove it came from us."""
-	msg = frappe.get_doc("WhatsApp Message", message_name)
-	instance = frappe.get_doc("WhatsApp Instance", msg.instance)
+	msg = frappe.get_doc("AI Assist WhatsApp Message", message_name)
+	instance = frappe.get_doc("AI Assist WhatsApp Instance", msg.instance)
 	if not instance.webhook_url:
 		return
 	payload = {
@@ -1219,7 +1228,9 @@ def pair(instance: str):
 	frappe.only_for("System Manager")
 	_not_the_shared_number(instance)
 	res = _node("connect", instance, {})
-	frappe.db.set_value("WhatsApp Instance", instance, {"status": "Pairing", "pair_code": res.get("qr")})
+	frappe.db.set_value(
+		"AI Assist WhatsApp Instance", instance, {"status": "Pairing", "pair_code": res.get("qr")}
+	)
 	# The node has already started pairing, so what the form shows is saved whatever comes next.
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	if res.get("qr"):
@@ -1232,7 +1243,9 @@ def logout(instance: str):
 	frappe.only_for("System Manager")
 	_not_the_shared_number(instance)
 	res = _node("logout", instance, {})
-	frappe.db.set_value("WhatsApp Instance", instance, {"status": "Disconnected", "phone_number": None})
+	frappe.db.set_value(
+		"AI Assist WhatsApp Instance", instance, {"status": "Disconnected", "phone_number": None}
+	)
 	# The node has already signed the phone out, so the record says so whatever comes next.
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	return res
@@ -1243,7 +1256,7 @@ def client_credentials(instance: str):
 	"""Show an instance's credentials to a gateway operator (never to tenants)."""
 	frappe.only_for("System Manager")
 	_not_the_shared_number(instance)
-	doc = frappe.get_doc("WhatsApp Instance", instance)
+	doc = frappe.get_doc("AI Assist WhatsApp Instance", instance)
 	return {
 		"api_key": doc.api_key,
 		"api_secret": sealed.read(doc.doctype, doc.name, "api_secret"),
@@ -1270,7 +1283,7 @@ def regenerate_credentials(instance: str):
 	the client site must be updated at the same time."""
 	frappe.only_for("System Manager")
 	_not_the_shared_number(instance)
-	doc = frappe.get_doc("WhatsApp Instance", instance)
+	doc = frappe.get_doc("AI Assist WhatsApp Instance", instance)
 	doc.regenerate_credentials()
 	return {
 		"api_key": doc.api_key,

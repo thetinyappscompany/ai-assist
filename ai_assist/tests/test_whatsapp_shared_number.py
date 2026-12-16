@@ -52,12 +52,12 @@ class _Request:
 
 
 def _clean():
-	names = [*frappe.get_all("WhatsApp Instance", filters={"shared": 1}, pluck="name"), OWN]
-	for name in frappe.get_all("WhatsApp Contact", {"phone": PHONE}, pluck="name"):
-		frappe.db.delete("WhatsApp Chat", {"contact": name})
-		frappe.db.delete("WhatsApp Contact", {"name": name})
-	frappe.db.delete("WhatsApp Message", {"instance": ("in", names)})
-	frappe.db.delete("WhatsApp Instance", {"name": ("in", names)})
+	names = [*frappe.get_all("AI Assist WhatsApp Instance", filters={"shared": 1}, pluck="name"), OWN]
+	for name in frappe.get_all("AI Assist WhatsApp Contact", {"phone": PHONE}, pluck="name"):
+		frappe.db.delete("AI Assist WhatsApp Chat", {"contact": name})
+		frappe.db.delete("AI Assist WhatsApp Contact", {"name": name})
+	frappe.db.delete("AI Assist WhatsApp Message", {"instance": ("in", names)})
+	frappe.db.delete("AI Assist WhatsApp Instance", {"name": ("in", names)})
 
 
 class SharedCase(unittest.TestCase):
@@ -96,7 +96,7 @@ class TestChoosingTheSharedNumber(SharedCase):
 	def test_starting_makes_one_record_that_answers(self):
 		out = shared.start()
 		row = frappe.db.get_value(
-			"WhatsApp Instance",
+			"AI Assist WhatsApp Instance",
 			out["instance"],
 			["shared", "enabled", "auto_reply", "status", "phone_number", "join_code"],
 			as_dict=True,
@@ -108,7 +108,7 @@ class TestChoosingTheSharedNumber(SharedCase):
 	def test_starting_twice_does_not_make_a_second(self):
 		shared.start()
 		shared.start()
-		self.assertEqual(frappe.db.count("WhatsApp Instance", {"shared": 1}), 1)
+		self.assertEqual(frappe.db.count("AI Assist WhatsApp Instance", {"shared": 1}), 1)
 
 	def test_what_the_screen_is_given(self):
 		out = shared.start()
@@ -133,13 +133,18 @@ class TestChoosingTheSharedNumber(SharedCase):
 		shared.start()
 		self.answer["join_code"] = "WXYZ-2345"
 		shared.new_code()
-		self.assertEqual(frappe.db.get_value("WhatsApp Instance", {"shared": 1}, "join_code"), "WXYZ-2345")
+		self.assertEqual(
+			frappe.db.get_value("AI Assist WhatsApp Instance", {"shared": 1}, "join_code"), "WXYZ-2345"
+		)
 
 	def test_stopping_switches_the_record_off_and_keeps_the_history(self):
 		name = shared.start()["instance"]
 		shared.stop()
 		row = frappe.db.get_value(
-			"WhatsApp Instance", name, ["enabled", "status", "join_code", "phone_number"], as_dict=True
+			"AI Assist WhatsApp Instance",
+			name,
+			["enabled", "status", "join_code", "phone_number"],
+			as_dict=True,
 		)
 		self.assertEqual(
 			(row.enabled, row.status, row.join_code, row.phone_number), (0, "Disconnected", None, None)
@@ -174,7 +179,7 @@ class TestChoosingTheSharedNumber(SharedCase):
 		self.answer = dict(NOT_USING)
 		with self.assertRaises(frappe.ValidationError):
 			shared.start()
-		self.assertIsNone(frappe.db.get_value("WhatsApp Instance", {"shared": 1}, "name"))
+		self.assertIsNone(frappe.db.get_value("AI Assist WhatsApp Instance", {"shared": 1}, "name"))
 
 	def test_a_site_not_connected_yet_cannot_start(self):
 		with mock.patch("ai_assist.ai.enrol.already_connected", return_value=False):
@@ -241,13 +246,15 @@ class TestAMessageThatCameByIt(SharedCase):
 	def test_it_is_filed_under_the_shared_number_and_wakes_the_assistant(self):
 		name = shared.start()["instance"]
 		out = self._deliver()
-		self.assertEqual(frappe.db.get_value("WhatsApp Message", out["message"], "instance"), name)
+		self.assertEqual(frappe.db.get_value("AI Assist WhatsApp Message", out["message"], "instance"), name)
 		self.assertIn("autoreply", [kind for kind, _m in self.queued])
 
 	def test_a_site_not_using_it_takes_nothing_by_it(self):
 		with self.assertRaises(frappe.ValidationError):
 			self._deliver()
-		self.assertEqual(frappe.db.count("WhatsApp Message", {"wa_message_id": "WAMID-SHARED-1"}), 0)
+		self.assertEqual(
+			frappe.db.count("AI Assist WhatsApp Message", {"wa_message_id": "WAMID-SHARED-1"}), 0
+		)
 
 	def test_nor_does_one_that_stopped(self):
 		shared.start()
@@ -266,17 +273,17 @@ class TestAMessageThatCameByIt(SharedCase):
 	def test_the_flag_cannot_move_a_message_off_a_linked_number(self):
 		"""Without the flag, the instance named is the instance used."""
 		shared.start()
-		frappe.get_doc({"doctype": "WhatsApp Instance", "instance_id": OWN, "label": "Own"}).insert(
+		frappe.get_doc({"doctype": "AI Assist WhatsApp Instance", "instance_id": OWN, "label": "Own"}).insert(
 			ignore_permissions=True
 		)
 		out = self._deliver(instance=OWN, shared=0)
-		self.assertEqual(frappe.db.get_value("WhatsApp Message", out["message"], "instance"), OWN)
+		self.assertEqual(frappe.db.get_value("AI Assist WhatsApp Message", out["message"], "instance"), OWN)
 
 	def test_the_team_list_still_decides_who_is_answered(self):
 		"""Joining says which company. It is not a place on the list."""
 		shared.start()
 		out = self._deliver()
-		contact = frappe.db.get_value("WhatsApp Message", out["message"], "contact")
+		contact = frappe.db.get_value("AI Assist WhatsApp Message", out["message"], "contact")
 		gate = wa._contact_gate(contact)
 		self.assertIsNone(gate["user"])
 
@@ -285,7 +292,7 @@ class TestWhatThisSiteMayDoWithIt(SharedCase):
 	def setUp(self):
 		super().setUp()
 		self.name = shared.start()["instance"]
-		frappe.get_doc({"doctype": "WhatsApp Instance", "instance_id": OWN, "label": "Own"}).insert(
+		frappe.get_doc({"doctype": "AI Assist WhatsApp Instance", "instance_id": OWN, "label": "Own"}).insert(
 			ignore_permissions=True
 		)
 		self.calls = []
@@ -348,7 +355,7 @@ class TestWhatThisSiteMayDoWithIt(SharedCase):
 			with self.assertRaises(frappe.ValidationError, msg=fn.__name__):
 				fn(self.name)
 		self.assertEqual(self.calls, [])
-		self.assertEqual(frappe.db.get_value("WhatsApp Instance", self.name, "status"), "Connected")
+		self.assertEqual(frappe.db.get_value("AI Assist WhatsApp Instance", self.name, "status"), "Connected")
 
 
 class TestAMessageThisSiteStarts(unittest.TestCase):
@@ -430,7 +437,7 @@ class TestItHasNoKeyThatSends(SharedCase):
 		self.name = shared.start()["instance"]
 
 	def _as_client(self):
-		doc = frappe.get_doc("WhatsApp Instance", self.name)
+		doc = frappe.get_doc("AI Assist WhatsApp Instance", self.name)
 		request = _Request({})
 		request.headers = {
 			"X-WA-Key": doc.api_key,
@@ -445,14 +452,14 @@ class TestItHasNoKeyThatSends(SharedCase):
 				with self.assertRaises(frappe.AuthenticationError, msg=fn.__name__):
 					fn(**args)
 		self.assertFalse(call.called)
-		self.assertEqual(frappe.db.count("WhatsApp Message", {"instance": self.name}), 0)
+		self.assertEqual(frappe.db.count("AI Assist WhatsApp Message", {"instance": self.name}), 0)
 
 	def test_its_credentials_are_neither_shown_nor_renewed(self):
-		before = frappe.db.get_value("WhatsApp Instance", self.name, "api_key")
+		before = frappe.db.get_value("AI Assist WhatsApp Instance", self.name, "api_key")
 		for fn in (wa.client_credentials, wa.regenerate_credentials):
 			with self.assertRaises(frappe.ValidationError, msg=fn.__name__):
 				fn(self.name)
-		self.assertEqual(frappe.db.get_value("WhatsApp Instance", self.name, "api_key"), before)
+		self.assertEqual(frappe.db.get_value("AI Assist WhatsApp Instance", self.name, "api_key"), before)
 
 
 class TestWhatTheSupplierSaysIsHeldToAShape(unittest.TestCase):

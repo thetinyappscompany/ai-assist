@@ -29,10 +29,10 @@ from frappe import _
 from frappe.utils import add_to_date, cint, escape_html, get_datetime, get_fullname, now_datetime
 
 from ai_assist.whatsapp import shared
-from ai_assist.whatsapp.doctype.whatsapp_team_member import whatsapp_team_member as team
+from ai_assist.whatsapp.doctype.ai_assist_whatsapp_team_member import ai_assist_whatsapp_team_member as team
 
-INSTANCE = "WhatsApp Instance"
-MEMBER = "WhatsApp Team Member"
+INSTANCE = "AI Assist WhatsApp Instance"
+MEMBER = "AI Assist WhatsApp Team Member"
 
 # How often one person may be emailed their link.
 INVITE_EVERY_SECONDS = 3600
@@ -134,7 +134,7 @@ def _number_now():
 		out.update(kind="own", number=_pretty(digits), link=f"https://wa.me/{digits}?text={HELLO}")
 		# On a number of your own there is nothing to join: somebody has
 		# arrived once they have written to it.
-		out["arrived"] = {_digits(p) for p in frappe.get_all("WhatsApp Contact", pluck="phone")}
+		out["arrived"] = {_digits(p) for p in frappe.get_all("AI Assist WhatsApp Contact", pluck="phone")}
 	else:
 		found = _shared_state() or {}
 		if found.get("using"):

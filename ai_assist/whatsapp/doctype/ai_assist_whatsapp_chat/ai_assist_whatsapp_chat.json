@@ -25,7 +25,7 @@
   {
    "fieldname": "contact",
    "fieldtype": "Link",
-   "options": "WhatsApp Contact",
+   "options": "AI Assist WhatsApp Contact",
    "label": "Contact",
    "reqd": 1,
    "in_list_view": 1
@@ -33,7 +33,7 @@
   {
    "fieldname": "instance",
    "fieldtype": "Link",
-   "options": "WhatsApp Instance",
+   "options": "AI Assist WhatsApp Instance",
    "label": "Instance",
    "in_standard_filter": 1
   },
@@ -117,7 +117,7 @@
  "modified": "2026-10-06 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "WhatsApp",
- "name": "WhatsApp Chat",
+ "name": "AI Assist WhatsApp Chat",
  "owner": "Administrator",
  "permissions": [
   {

@@ -5,13 +5,13 @@
 // answers them is decided on the team whitelist, not here, so this form says
 // which it is and offers the one click that changes it.
 
-frappe.ui.form.on("WhatsApp Contact", {
+frappe.ui.form.on("AI Assist WhatsApp Contact", {
 	refresh(frm) {
 		if (frm.is_new() || !frappe.user.has_role("System Manager")) return;
 
 		frappe
 			.call({
-				method: "ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member.status_for",
+				method: "ai_assist.whatsapp.doctype.ai_assist_whatsapp_team_member.ai_assist_whatsapp_team_member.status_for",
 				args: { phone: frm.doc.phone },
 			})
 			.then((r) => {
@@ -27,7 +27,7 @@ frappe.ui.form.on("WhatsApp Contact", {
 							cint(m.enabled) ? "green" : "gray"
 						}">${frappe.utils.escape_html(
 							what
-						)}</span> <a href="/app/whatsapp-team-member/${encodeURIComponent(
+						)}</span> <a href="/app/ai-assist-whatsapp-team-member/${encodeURIComponent(
 							m.name
 						)}">${__("Open")}</a>`
 					);
@@ -39,7 +39,7 @@ frappe.ui.form.on("WhatsApp Contact", {
 					)}</span>`
 				);
 				frm.add_custom_button(__("Add To Team Whitelist"), () => {
-					frappe.new_doc("WhatsApp Team Member", {
+					frappe.new_doc("AI Assist WhatsApp Team Member", {
 						phone: frm.doc.phone,
 						member_name: frm.doc.full_name || frm.doc.push_name || "",
 					});

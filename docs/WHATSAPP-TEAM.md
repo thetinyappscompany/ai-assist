@@ -12,8 +12,8 @@ No spare phone to link a number with? The list works the same on the
 
 ## Add someone
 
-Open **WhatsApp → Team Whitelist** (`/app/whatsapp-team-member`) and press
-**Add WhatsApp Team Member**.
+Open **WhatsApp → Team Whitelist** (`/app/ai-assist-whatsapp-team-member`) and press
+**Add**.
 
 Choose the person under **Acts As (ERP User)** first. The rest is filled in
 from their user:
