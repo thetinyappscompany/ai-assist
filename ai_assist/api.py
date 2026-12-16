@@ -484,9 +484,47 @@ def desk_chat(
 
 
 @frappe.whitelist(methods=["POST"])
-def vision_extract(image: str):
-	"""Read an uploaded bill. The PDF is rendered here; the reading happens upstream."""
+def vision_extract(image: str, agent: str | None = None, screen: str | dict | None = None):
+	"""Read an uploaded bill. The PDF is rendered here; the reading happens upstream.
+
+	For an agent that may draft, the reading is first held against this site's
+	own books. A bill whose supplier and lines are all found is filled in on
+	the screen, or drafted where there is no screen, and nothing but the
+	reading is charged. Anything else comes back as a `message` for the
+	assistant, as it always did, with what was found here said in it.
+	"""
+	from ai_assist import bills, live
 	from ai_assist.ai import vision
 
 	extracted, message = vision.read(image)
-	return {"success": True, "extracted": extracted, "message": message}
+	out = {"success": True, "extracted": extracted, "message": message}
+	if not agent or not _agent_allows_drafts(agent):
+		return out
+
+	if isinstance(screen, str):
+		try:
+			screen = json.loads(screen or "null")
+		except ValueError:
+			screen = None
+	try:
+		found = bills.match(extracted)
+		booked = bills.book(found, screen=live.seen(screen))
+	except Exception:
+		# Matching is a saving, never a reason for a bill not to be booked.
+		frappe.log_error(
+			title="A bill could not be matched on this site", message=frappe.get_traceback()[:2000]
+		)
+		return out
+
+	if booked:
+		if booked.get("draft"):
+			_remember(
+				"creation",
+				f'{nowdate()}: drafted {booked["draft"]["doctype"]} "{booked["draft"]["docname"]}"',
+			)
+		return {**out, **booked, "message": ""}
+
+	known = bills.already_found(found)
+	if known:
+		out["message"] = message + "\n\n" + _("Already checked on this site:") + " " + known
+	return out

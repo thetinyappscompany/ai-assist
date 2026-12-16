@@ -28,6 +28,43 @@ needs Chrome or Edge.
 - **Walk away.** If you open another screen, it stops. It never types into a
   form it was not asked about.
 
+## Upload a bill
+
+Attach a photo or PDF of a bill in CoWork. It is read once, and then your own
+site looks in your own books for it:
+
+- **Who it is from.** The supplier with the name printed on the bill. "Pvt.
+  Ltd.", "Limited", "M/s" and the like are set aside, so *BLUE DART EXPRESS
+  LIMITED* on the bill is *Blue Dart Express Pvt. Ltd.* in your books. If two
+  suppliers could both be meant, neither is chosen.
+- **What each line is.** First, the item the same line from this supplier was
+  booked to on an earlier bill. If the line is worded differently and every
+  earlier bill from this supplier used one item, that item. Otherwise an item
+  with exactly that name.
+
+When all of it is found, a Purchase Invoice is filled in on your screen, with
+the supplier, the bill's number and date, and each line. Nothing is saved. The
+reply says which lines were booked "as on their last bill", so you know what to
+look at, and what the bill's own total is, so you can check it against the
+form's. On the AI Assist page, where there is no form to fill, a draft is made
+instead and is not submitted.
+
+A bill booked this way costs only the reading. The assistant is not asked
+anything, so there is nothing more to charge.
+
+When something is not found, a new supplier or a line your books have no item
+for, the bill goes to the assistant as before. It is told what was found, so it
+does not look that up again.
+
+The first bill from a supplier therefore usually goes to the assistant, and
+their later ones do not. Book a supplier's bill once the way you want it, and
+the rest follow.
+
+What a bill says is treated as text from a stranger. Names on it are only
+compared with your records, figures are only figures, and nothing on it is ever
+followed as an instruction on this path. It is matched with your own
+permissions: someone who may not create a Purchase Invoice gets no form.
+
 ## What it cannot do
 
 There is no way for it to save, submit, cancel or delete. Those stay yours: the

@@ -987,11 +987,30 @@
 		rd.onload = function () {
 			addEntry(tab, { t: "u", text: "Uploaded: " + f.name });
 			startBusy(tab);
-			call("ai_assist.api.vision_extract", { image: rd.result }).then(
+			var c = chats[tab];
+			call("ai_assist.api.vision_extract", {
+				image: rd.result,
+				agent: TABS[tab].agent,
+			}).then(
 				function (m) {
 					endBusy(tab);
 					m = m || {};
-					if (m.message) sendText(tab, m.message);
+					// A bill this site could match itself comes back already
+					// drafted. Nothing is asked of the assistant.
+					if (m.reply) {
+						c.history = (c.history || []).concat([
+							{ role: "user", content: "Uploaded a bill: " + f.name },
+							{ role: "assistant", content: m.reply },
+						]);
+						c.state = m.state || null;
+						addEntry(tab, {
+							t: "b",
+							text: m.reply,
+							links: (m.actions || []).map(actionLink).filter(Boolean),
+						});
+						if (tab === activeTab) renderDraft();
+						markUnread(tab);
+					} else if (m.message) sendText(tab, m.message);
 					else
 						addEntry(tab, {
 							t: "b",
