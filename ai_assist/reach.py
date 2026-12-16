@@ -84,12 +84,22 @@ def instance():
 	rows = frappe.get_all(
 		INSTANCE,
 		filters={"enabled": 1},
-		fields=["name", "status", "auto_reply"],
+		fields=["name", "status", "auto_reply", "shared"],
 		order_by="auto_reply desc, creation asc",
 	)
-	for row in rows:
+	own = [row for row in rows if not cint(row.shared)]
+	for row in own:
 		if row.status == "Connected":
 			return row.name
+	if rows and not own:
+		# The shared number answers people who write to it and does nothing
+		# else. A message this site starts has to leave by a number of its own.
+		raise CannotReach(
+			_(
+				"Briefings and alerts need a WhatsApp number of your own. "
+				"The shared number only replies to people who write to it."
+			)
+		)
 	if rows:
 		raise CannotReach(_("The company WhatsApp number is not connected just now."))
 	raise CannotReach(_("No WhatsApp number is linked to this site yet."))

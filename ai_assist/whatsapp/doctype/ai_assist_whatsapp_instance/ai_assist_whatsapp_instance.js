@@ -2,6 +2,9 @@
 frappe.ui.form.on("AI Assist WhatsApp Instance", {
 	refresh(frm) {
 		if (frm.is_new()) return;
+		// The shared number is not ours to link, disconnect or hand out keys
+		// for. Its form is about joining it.
+		if (frm.doc.shared) return shared_number(frm);
 
 		if (frm.doc.status !== "Connected") {
 			frm.add_custom_button(__("Pair Number"), () => pair(frm)).addClass("btn-primary");
@@ -130,4 +133,118 @@ function showCredentials(frm) {
   -d '{"to":"919999999999","text":"Hello from ERPNext"}'</pre>`,
 			});
 		});
+}
+
+// ── the shared number ────────────────────────────────────────────────────────
+function shared_number(frm) {
+	const ask = (method) =>
+		frappe
+			.call({ method: "ai_assist.whatsapp.shared." + method, freeze: true })
+			.then((r) => r.message || {});
+
+	frm.add_custom_button(__("Team Whitelist"), () =>
+		frappe.set_route("List", "AI Assist WhatsApp Team Member")
+	);
+	if (!frm.doc.enabled) {
+		frm.set_intro(__("You have stopped using the shared number."), "orange");
+		frm.add_custom_button(__("Use The Shared Number"), () =>
+			ask("start").then(() => frm.reload_doc())
+		).addClass("btn-primary");
+		return;
+	}
+
+	frm.add_custom_button(__("Join Link"), () => ask("state").then(join_dialog)).addClass(
+		"btn-primary"
+	);
+	frm.add_custom_button(__("New Join Code"), () =>
+		frappe.confirm(
+			__(
+				"Make a new join code? People who have already joined stay joined. The old link stops working for anyone new."
+			),
+			() => ask("new_code").then(() => frm.reload_doc())
+		)
+	);
+	frm.add_custom_button(__("Stop Using The Shared Number"), () =>
+		frappe.confirm(
+			__(
+				"Stop using the shared number? Everyone who joined it for this company stops being answered there."
+			),
+			() => ask("stop").then(() => frm.reload_doc())
+		)
+	);
+
+	const colour =
+		{ Connected: "green", Pairing: "orange", Disconnected: "red" }[frm.doc.status] || "gray";
+	frm.dashboard.set_headline(
+		`<span class="indicator ${colour}">${__(frm.doc.status)}${
+			frm.doc.phone_number ? " — +" + frappe.utils.escape_html(frm.doc.phone_number) : ""
+		}</span>`
+	);
+	frm.set_intro(
+		__(
+			"This is the shared number. Each person sends {0} to it once, from their own phone, and is then answered here if they are on the WhatsApp team list. It only replies, and every reply starts with this site's address: briefings and alerts need a number of your own.",
+			[`<b>JOIN ${frappe.utils.escape_html(frm.doc.join_code || "")}</b>`]
+		),
+		"blue"
+	);
+
+	// What this record shows is a copy. Ask once per opening whether it is
+	// still true, and redraw only if it was not.
+	if (frm.__shared_checked === frm.doc.name) return;
+	frm.__shared_checked = frm.doc.name;
+	frappe.call({ method: "ai_assist.whatsapp.shared.state" }).then((r) => {
+		const now = r.message || {};
+		const status = now.connected ? "Connected" : "Disconnected";
+		if (status !== frm.doc.status || (now.join_code || "") !== (frm.doc.join_code || ""))
+			frm.reload_doc();
+	});
+}
+
+function join_dialog(res) {
+	const esc = frappe.utils.escape_html;
+	const team = res.team || [];
+	const joined = team.filter((m) => m.joined).length;
+	const d = new frappe.ui.Dialog({
+		title: __("Send this to your team"),
+		fields: [{ fieldtype: "HTML", fieldname: "body" }],
+		primary_action_label: __("Copy The Link"),
+		primary_action: () => frappe.utils.copy_to_clipboard(res.link),
+	});
+	d.fields_dict.body.$wrapper.html(`
+		<div style="text-align:center">
+			${
+				res.qr
+					? `<img src="${res.qr}" width="220" height="220" alt="${__(
+							"Code that opens the chat with the join message typed"
+					  )}" style="padding:10px;background:#fff;border-radius:8px">`
+					: ""
+			}
+			<h4 style="margin-top:12px">${esc(res.number || "")}</h4>
+			<p class="text-muted">${__(
+				"Each person opens this link on their phone and sends the message it types:"
+			)}</p>
+			<p><b>${esc(res.join_message || "")}</b></p>
+			<p><a href="${esc(res.link || "")}" target="_blank" rel="noopener">${esc(res.link || "")}</a></p>
+		</div>
+		${
+			team.length
+				? `<p class="text-muted small" style="margin-top:12px">${__(
+						"{0} of {1} people on the team list have joined.",
+						[joined, team.length]
+				  )}</p>
+				<table class="table table-bordered small"><tbody>${team
+					.map(
+						(m) =>
+							`<tr><td>${esc(m.member_name)}</td><td>${
+								m.joined
+									? `<span class="indicator green">${__("Joined")}</span>`
+									: `<span class="indicator gray">${__("Not yet")}</span>`
+							}</td></tr>`
+					)
+					.join("")}</tbody></table>`
+				: `<p class="text-muted small" style="margin-top:12px">${__(
+						"Nobody is on the WhatsApp team list yet. Joining lets nobody in by itself: add each person there."
+				  )}</p>`
+		}`);
+	d.show();
 }

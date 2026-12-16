@@ -28,7 +28,12 @@ customer installs on their own ERPNext site.
   list or report.
 - **Instant answers.** Ready-made questions for Accounts, Sales, Purchase, Inventory, HR, Manufacturing and
   Projects that come back in under a second. You choose which departments appear.
-- **CoWork: have a draft made.** Quotations, invoices, orders, payments, stock entries. A person checks and submits.
+- **CoWork: say it and watch it typed.** "Sales order for Ramesh, 10 bags of rice at 450." The form opens in front
+  of you and fills in as you watch. Correct it by saying so ("make it 12"), stop it at any moment, and save it
+  yourself: it has no way to save or submit. See `docs/TYPING-ON-SCREEN.md`.
+- **The same on WhatsApp.** Ask by text or voice note and the form comes back in the chat with your ERP's own
+  prices and totals. Correct it by replying, and it is saved as a draft only when you reply "save".
+- **Or have a draft made.** Quotations, invoices, orders, payments, stock entries. A person checks and submits.
 - **Read a bill or receipt.** Upload a photo or PDF of a supplier bill and get it filled in as a draft.
 - **A full page at `/assist`** for longer work, with light and dark themes and voice input.
 
@@ -87,7 +92,9 @@ Open the Desk. Whoever administers the site is taken once to **AI Assist → Sta
 is left to do and does each step from its own button:
 
 1. **Connect this site.** One form, and the trial credits are loaded.
-2. **Link your WhatsApp number.** Scan one code with the phone that holds the business number, as for WhatsApp Web.
+2. **Set up WhatsApp.** One press: a number that answers at once with nothing to scan, your team added from their
+   user profiles, and each person emailed the link that opens the chat. Or link your own business number by scanning
+   one code, as for WhatsApp Web.
 3. **Add your team.** Only the numbers on this list are answered. Each person is answered with their own permissions.
 4. **Ask your first question**, on WhatsApp or from the round button at the bottom right of any Desk page.
 

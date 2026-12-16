@@ -29,10 +29,11 @@ def run_agent(
 	deny_drafts=False,
 	deny_build=False,
 	can_attach=False,
+	screen=None,
 ):
 	"""One conversational turn, reasoned upstream.
 
-	Returns {reply, history, last_draft?, actions?, attachments?}."""
+	Returns {reply, history, last_draft?, actions?, attachments?, screen?}."""
 	from ai_assist.ai import telemetry
 
 	ctx = telemetry.get_context() or {}
@@ -48,12 +49,16 @@ def run_agent(
 		user=ctx.get("user") or frappe.session.user,
 		allow_instant=allow_instant,
 		can_attach=can_attach,
+		screen=screen,
 	)
-	res = {"reply": out.get("reply") or "Done.", "history": out.get("history") or []}
+	# With a form to show there may be nothing else to say, and the caller shows it.
+	nothing_to_say = "" if out.get("screen") else "Done."
+	res = {"reply": out.get("reply") or nothing_to_say, "history": out.get("history") or []}
 	for key in (
 		"last_draft",
 		"last_build",
 		"actions",
+		"screen",
 		"attachments",
 		"credits",
 		"credits_spent",

@@ -10,6 +10,8 @@
  *  - compact window above the launcher, docked to the right edge, or dragged anywhere
  *    (persisted); conversations survive a reload of this browser tab
  *  - the agent can answer AND navigate the Desk (list/form/report with filters)
+ *  - CoWork can type on the screen (assist_live.bundle.js): the form opens and fills in
+ *    front of the person, unsaved, and a correction ("make it 12") goes to that form
  * Backend: ai_assist.api.desk_chat (Frappe session auth; frappe.call handles CSRF). */
 (function () {
 	"use strict";
@@ -58,6 +60,8 @@
 				"Tell me what to create, or upload a bill. I'll make a draft for you to check before anything is submitted.",
 			placeholder: "Create a payment for…",
 			hint: "Drafts only. You approve every submit.",
+			// Shown instead while forms are typed on screen.
+			liveHint: "I type it on your screen. You check it and save.",
 			hintIcon: "shield",
 			suggestions: [
 				{ text: "Record a customer payment", icon: "wallet" },
@@ -621,6 +625,7 @@
 			"</button>" +
 			'<div class="aiassist-menu" role="menu" hidden>' +
 			'<button type="button" role="menuitem" data-act="dock"></button>' +
+			'<button type="button" role="menuitem" data-act="live" aria-pressed="false"></button>' +
 			'<a role="menuitem" data-act="full" href="/assist#chat" target="_blank" rel="noopener">' +
 			ICONS.full +
 			"Open full page</a>" +
@@ -694,6 +699,12 @@
 			toggleMenu(false);
 			applyDock(panel.classList.contains("aiassist-dock-right") ? null : "right");
 			patchState({ dock: currentDock(), left: null, top: null });
+		});
+		panel.querySelector('[data-act="live"]').addEventListener("click", function () {
+			toggleMenu(false);
+			patchState({ live: !liveOn() });
+			if (!liveOn() && liveKit()) liveKit().stop();
+			renderChrome();
 		});
 		panel.querySelector('[data-act="full"]').addEventListener("click", function () {
 			toggleMenu(false);
@@ -941,11 +952,16 @@
 		if (e.t === "nav") {
 			var nav = div(
 				"aiassist-nav",
-				ICONS.nav + "<span>Opened <b>" + esc(e.label) + "</b></span>"
+				ICONS.nav +
+					"<span>" +
+					(e.typed ? "Typed on screen: " : "Opened ") +
+					"<b>" +
+					esc(e.label) +
+					"</b></span>"
 			);
 			// Back only on the page the agent just opened: after a reload, or once the
 			// talk moves on, the browser's history no longer lines up with it.
-			if (live) {
+			if (live && !e.typed) {
 				dropBack(tab);
 				var back = button("aiassist-back", ICONS.back + "Back", "", function () {
 					back.remove();
@@ -1060,7 +1076,11 @@
 		ta.setAttribute("aria-label", tab.placeholder.replace(/…$/, ""));
 		attachBtn.style.display = tab.upload ? "" : "none";
 		sendBtn.disabled = chats[activeTab].busy;
-		setHint(agentsNotice || tab.hint, agentsNotice ? "info" : tab.hintIcon);
+		var typing = tab.liveHint && liveOn() && liveKit();
+		setHint(
+			agentsNotice || (typing ? tab.liveHint : tab.hint),
+			agentsNotice ? "info" : tab.hintIcon
+		);
 		var status = panel.querySelector(".aiassist-status");
 		status.classList.toggle("aiassist-limited", !!agentsNotice);
 		status.querySelector("span").textContent = agentsNotice
@@ -1071,6 +1091,11 @@
 		panel.querySelector('[data-act="dock"]').innerHTML = docked
 			? ICONS.undock + "Back to a small window"
 			: ICONS.dock + "Dock to side";
+		var liveBtn = panel.querySelector('[data-act="live"]');
+		liveBtn.hidden = !liveKit();
+		liveBtn.setAttribute("aria-pressed", liveOn() ? "true" : "false");
+		liveBtn.innerHTML =
+			ICONS.nav + (liveOn() ? "Type on my screen: on" : "Type on my screen: off");
 		renderDraftCard();
 	}
 
@@ -1095,6 +1120,35 @@
 		renderTab(activeTab);
 		renderChrome();
 		ta.focus();
+	}
+
+	/* ── typing on the screen ───────────────────────────────────────────── */
+	function liveKit() {
+		return window.__ai_assist_live || null;
+	}
+
+	// On unless the person turned it off: a form filled in front of you is the
+	// quicker way to the same draft, and nothing about it is saved.
+	function liveOn() {
+		return loadState().live !== false;
+	}
+
+	// What is on screen, for an agent that may type there. Null says "no screen".
+	function screenFor(tab) {
+		if (!TABS[tab].liveHint || !liveOn() || !liveKit()) return null;
+		return liveKit().capture();
+	}
+
+	function typeOnScreen(tab, plan) {
+		var steps = (plan && plan.steps) || [];
+		if (!steps.length || !liveKit()) return;
+		var first = steps[0];
+		addEntry(tab, {
+			t: "nav",
+			typed: true,
+			label: first.op === "new" ? "New " + first.doctype : (first.on || {}).doctype || "",
+		});
+		liveKit().play(plan);
 	}
 
 	/* ── talking to the agent ───────────────────────────────────────────── */
@@ -1168,12 +1222,18 @@
 	function sendText(tab, txt) {
 		var c = chats[tab];
 		if (c.busy) return;
+		// A new instruction while it is still typing is an interruption: stop,
+		// then say what the form looks like now, so the correction lands on it.
+		if (liveKit() && liveKit().busy()) liveKit().stop();
+		var args = { message: txt, history: c.history, agent: TABS[tab].agent, state: c.state };
+		var screen = screenFor(tab);
+		if (screen) args.screen = JSON.stringify(screen);
 		dropBack(tab);
 		addEntry(tab, { t: "u", text: txt });
 		startBusy(tab);
 		frappe.call({
 			method: "ai_assist.api.desk_chat",
-			args: { message: txt, history: c.history, agent: TABS[tab].agent, state: c.state },
+			args: args,
 			callback: function (r) {
 				var m = r.message || {};
 				endBusy(tab);
@@ -1182,14 +1242,16 @@
 				var open = (m.actions || []).filter(function (a) {
 					return a.type !== "new";
 				})[0];
+				var left = ((m.screen || {}).skipped || []).join(" ");
 				addEntry(tab, {
 					t: "b",
-					text: m.reply || m.error || "…",
+					text: (m.reply || m.error || "…") + (left ? "\n\nLeft out: " + left : ""),
 					result: slimResult(m.result),
 					open: slimAction(open),
 					err: !m.reply,
 				});
 				runActions(tab, m.actions);
+				typeOnScreen(tab, m.screen);
 				if (tab === activeTab) renderDraftCard();
 				saveChats();
 				markUnread(tab, m.reply || m.error);
@@ -1256,6 +1318,8 @@
 			return;
 		}
 		var base = ta.value.trim() ? ta.value.trim() + " " : "";
+		var heard = false;
+		var spokenOn = activeTab;
 		rec = new SR();
 		rec.lang = "en-IN";
 		rec.interimResults = true;
@@ -1263,16 +1327,23 @@
 			var t = "";
 			for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
 			ta.value = base + t;
+			heard = heard || !!t.trim();
 			autosize();
 		};
 		// The words land in the box for a look before sending; a misheard
-		// amount should not become a draft on its own.
+		// amount should not become a draft on its own. Typing on screen is the
+		// exception: what was heard becomes an unsaved form the person is
+		// watching, so there it is sent as soon as they stop speaking.
 		rec.onend = function () {
 			rec = null;
 			micBtn.classList.remove("aiassist-listening");
 			ta.focus();
+			if (heard && spokenOn === activeTab && screenFor(activeTab)) send();
 		};
-		rec.onerror = rec.onend;
+		rec.onerror = function () {
+			heard = false;
+			rec.onend();
+		};
 		micBtn.classList.add("aiassist-listening");
 		rec.start();
 	}

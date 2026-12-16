@@ -79,15 +79,18 @@ def _whatsapp(user, admin):
 		return out
 	out["available"] = True
 
+	# A number of the company's own comes before the shared one: it is the one
+	# with their name on it, and the only one a briefing or an alert can use.
 	rows = frappe.get_all(
 		INSTANCE,
 		filters={"enabled": 1},
-		fields=["name", "status", "phone_number", "auto_reply"],
-		order_by="creation asc",
+		fields=["name", "status", "phone_number", "auto_reply", "shared", "join_code"],
+		order_by="shared asc, creation asc",
 	)
 	linked = [r for r in rows if r.status == "Connected"]
 	answering = [r for r in linked if cint(r.auto_reply)]
 	number = (answering or linked or [frappe._dict()])[0]
+	out["shared"] = bool(cint(number.get("shared")))
 
 	me = frappe.db.get_value(MEMBER, {"user": user, "enabled": 1}, ["name", "allow_create"], as_dict=True)
 	out["linked"] = bool(linked)
@@ -99,6 +102,12 @@ def _whatsapp(user, admin):
 	if digits and (admin or me):
 		out["number"] = _pretty(digits)
 		out["link"] = f"https://wa.me/{digits}?text={HELLO}"
+		if out["shared"]:
+			# The shared number does not know a phone until it has joined, so
+			# the link types the join message, not a greeting.
+			from ai_assist.whatsapp import shared
+
+			out["link"] = shared.join_link(digits, number.get("join_code")) or out["link"]
 		try:
 			from ai_assist.whatsapp.api import qr_data_url
 
@@ -171,8 +180,13 @@ def link_whatsapp():
 	if not enrol.already_connected():
 		frappe.throw(_("Connect this site to AI Assist first. That is step 1."))
 
+	# Linking is always about a number of the company's own. A site already on
+	# the shared number can still link one, and then has both.
 	rows = frappe.get_all(
-		INSTANCE, filters={"enabled": 1}, fields=["name", "status", "phone_number"], order_by="creation asc"
+		INSTANCE,
+		filters={"enabled": 1, "shared": 0},
+		fields=["name", "status", "phone_number"],
+		order_by="creation asc",
 	)
 	connected = [r for r in rows if r.status == "Connected"]
 	if connected:

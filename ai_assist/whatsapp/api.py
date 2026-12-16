@@ -13,6 +13,7 @@
 import hashlib
 import hmac
 import json
+import time
 
 import frappe
 import requests
@@ -23,6 +24,10 @@ from ai_assist import sealed
 from ai_assist.acting import acting_as
 
 DEFAULT_NODE_URL = "http://127.0.0.1:8088"
+# The shared number told us its minute is full: how many times a reply written
+# in the background asks in all, and the longest it waits between.
+BUSY_TRIES = 3
+BUSY_WAIT_SECONDS = 45
 NODE_TIMEOUT = 30
 # A document sent as a PDF. One answer carries a few and no more, and one that
 # prints to more than this is not something to push to a phone.
@@ -66,6 +71,11 @@ def _client_instance():
 		frappe.throw(_("Invalid API credentials."), frappe.AuthenticationError)
 	if not doc.enabled:
 		frappe.throw(_("This instance is disabled."), frappe.PermissionError)
+	if cint(doc.get("shared")):
+		# The shared number answers the people who write to it and does nothing
+		# else. It is not a number of ours to send from, so it has no key that
+		# sends: the same answer as a key that does not exist.
+		frappe.throw(_("Invalid API credentials."), frappe.AuthenticationError)
 	return doc
 
 
@@ -145,12 +155,26 @@ def _node(action, instance=None, payload=None, method="POST"):
 		return _call_node(path, payload, method)
 
 	from ai_assist.ai import brain
+	from ai_assist.whatsapp import shared
 
+	asked = {"action": action, "instance": instance, "payload": payload or {}}
+	if shared.is_shared(instance):
+		# Not a session of ours. The supplier decides what the shared number may
+		# do for this site, and to whom.
+		asked["shared"] = 1
 	try:
-		return brain._call(
-			"ai_assist_control.whatsapp.wa_node",
-			{"action": action, "instance": instance, "payload": payload or {}},
-		)
+		out = brain._call("ai_assist_control.whatsapp.wa_node", asked)
+		tried = 1
+		while isinstance(out, dict) and out.get("busy"):
+			# The shared number sends a few messages a minute for everybody
+			# together, and this minute is full. A reply being written in the
+			# background waits its turn. Somebody at a screen is told instead.
+			if frappe.request or tried >= BUSY_TRIES:
+				frappe.throw(_("The shared number is busy. Please try again in a minute."))
+			time.sleep(max(2, min(cint(out.get("retry_in")), BUSY_WAIT_SECONDS)))
+			out = brain._call("ai_assist_control.whatsapp.wa_node", asked)
+			tried += 1
+		return out
 	except brain.BrainError as e:
 		# The supplier already phrased this for the person reading it.
 		frappe.throw(str(e))
@@ -336,13 +360,28 @@ def _attach_media(msg, data):
 		frappe.log_error(title="WhatsApp media save failed", message=str(e)[:500])
 
 
+def _instance_of(data):
+	"""Which of this site's numbers an event is about.
+
+	An event names a number we linked. One that came by the shared number names
+	none, because that session is not ours: the supplier marks it, and it is
+	filed under our record of the shared number, if we are using it. Only the
+	supplier can say so. A node of our own has no shared number to speak for.
+	"""
+	if data.get("shared") and not _direct():
+		from ai_assist.whatsapp import shared
+
+		return shared.instance_name()
+	return data.get("instance")
+
+
 # Open to guests on purpose: _require_node() checks the node's secret or the supplier's signature.
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 def incoming():
 	"""A message arrived on some session. Log it, then hand it to the tenant."""
 	_require_node()
 	data = frappe.request.get_json(silent=True) or {}
-	instance = data.get("instance")
+	instance = _instance_of(data)
 	if not instance or not frappe.db.exists("AI Assist WhatsApp Instance", instance):
 		frappe.throw(_("Unknown instance."))
 
@@ -560,17 +599,6 @@ def autoreply(message_name):
 	if not inst.get("auto_reply"):
 		return
 
-	# Licence first, before transcription: a voice note costs a model call, so
-	# checking after we had already paid for it would defeat the point. WhatsApp
-	# gets no exemption from the key that every other channel needs.
-	from ai_assist.ai import licence
-
-	lic = licence.check()
-	if not lic.get("ok"):
-		_set_typing(inst, msg.from_number, False)
-		_send_reply(inst, msg, lic.get("message") or licence.NO_KEY_MESSAGE)
-		return
-
 	gate = _contact_gate(msg.contact)
 	if gate["blocked"]:
 		# Blocked means nothing goes back, the holding text included.
@@ -592,6 +620,21 @@ def autoreply(message_name):
 			_send_reply(inst, msg, fallback)
 		else:
 			# Nothing is going out, so leave no indicator running on their phone.
+			_set_typing(inst, msg.from_number, False)
+		return
+
+	# Licence before transcription: a voice note costs a model call, so checking
+	# after we had already paid for it would defeat the point. WhatsApp gets no
+	# exemption from the key that every other channel needs. And after the team
+	# list, not before: what is wrong with this site's licence is for its own
+	# people to hear, once in a while, not for every number that writes in.
+	from ai_assist.ai import licence
+
+	lic = licence.check()
+	if not lic.get("ok"):
+		if _once(f"ai_assist:wa:licence-said:{msg.contact}", 3600):
+			_send_reply(inst, msg, lic.get("message") or licence.NO_KEY_MESSAGE)
+		else:
 			_set_typing(inst, msg.from_number, False)
 		return
 
@@ -800,6 +843,7 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 	text = (msg.body or "").strip()
 
 	try:
+		from ai_assist import form_in_hand
 		from ai_assist.ai.agent import run_agent
 		from ai_assist.ai_assist.doctype.ai_assist_note import ai_assist_note as notes
 
@@ -809,6 +853,12 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 		# and that can only ever take the right away.
 		gates = gate if gate is not None else _contact_gate(msg.contact)
 		builds = _agent_builds(agent_id)
+		# There is no screen here to watch a form fill in on, so a form is held
+		# for this person and shown back to them in the chat. Only for a number
+		# trusted to create, and only for the person this job is answering as.
+		holds = bool(gates.get("allow_create")) and not builds and frappe.session.user != "Guest"
+		holder, person = msg.contact, frappe.session.user
+		form = form_in_hand.get(holder, person) if holds else None
 		out = run_agent(
 			text,
 			_chat_history(msg),
@@ -817,11 +867,13 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 			extra_system=notes.as_context() or None,
 			# Builder is a conversation, never a one-liner: an instant canned
 			# answer mid-way through "what should I call it" would throw the
-			# thread away and the user would have to start again.
-			allow_instant=not builds,
+			# thread away and the user would have to start again. So is a form
+			# in hand: "add 5 sugar" is a correction, not a question about sugar.
+			allow_instant=not builds and not form,
 			deny_drafts=not gates.get("allow_create"),
 			deny_build=not gates.get("allow_build"),
 			can_attach=attach is not None,
+			screen=form_in_hand.seen(form) if holds else None,
 		)
 		if attach is not None:
 			attach.extend(a for a in (out.get("attachments") or []) if isinstance(a, dict))
@@ -829,6 +881,12 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 		if out.get("instant"):
 			# WhatsApp bolds with one asterisk; markdown's two render literally.
 			reply = reply.replace("**", "*")
+		if holds and out.get("screen"):
+			# What was asked for is a request. What is done with the form, and
+			# every figure in it, is this site's own.
+			reply = form_in_hand.answer(holder, person, out["screen"], said=reply[:600])
+		elif form:
+			form_in_hand.another_answer_went(holder, person)
 		return reply[:3000]
 	except Exception as e:
 		frappe.log_error(title="WhatsApp auto-reply failed", message=str(e)[:500])
@@ -1151,10 +1209,24 @@ def forward_to_client(message_name):
 
 
 # ── admin (gateway operators, normal Frappe auth) ────────────────────────────
+def _not_the_shared_number(instance):
+	from ai_assist.whatsapp import shared
+
+	if shared.is_shared(instance):
+		frappe.throw(
+			_(
+				"This is the shared number. It is kept connected for you, so it cannot be "
+				"linked or disconnected here and has no credentials of its own. "
+				"To stop using it, press Stop Using The Shared Number."
+			)
+		)
+
+
 @frappe.whitelist(methods=["POST"])
 def pair(instance: str):
 	"""Start pairing: ask the node to connect and return a QR to scan."""
 	frappe.only_for("System Manager")
+	_not_the_shared_number(instance)
 	res = _node("connect", instance, {})
 	frappe.db.set_value(
 		"AI Assist WhatsApp Instance", instance, {"status": "Pairing", "pair_code": res.get("qr")}
@@ -1169,6 +1241,7 @@ def pair(instance: str):
 @frappe.whitelist(methods=["POST"])
 def logout(instance: str):
 	frappe.only_for("System Manager")
+	_not_the_shared_number(instance)
 	res = _node("logout", instance, {})
 	frappe.db.set_value(
 		"AI Assist WhatsApp Instance", instance, {"status": "Disconnected", "phone_number": None}
@@ -1182,6 +1255,7 @@ def logout(instance: str):
 def client_credentials(instance: str):
 	"""Show an instance's credentials to a gateway operator (never to tenants)."""
 	frappe.only_for("System Manager")
+	_not_the_shared_number(instance)
 	doc = frappe.get_doc("AI Assist WhatsApp Instance", instance)
 	return {
 		"api_key": doc.api_key,
@@ -1208,6 +1282,7 @@ def regenerate_credentials(instance: str):
 	"""Rotate a tenant's key+secret. The old pair stops working immediately, so
 	the client site must be updated at the same time."""
 	frappe.only_for("System Manager")
+	_not_the_shared_number(instance)
 	doc = frappe.get_doc("AI Assist WhatsApp Instance", instance)
 	doc.regenerate_credentials()
 	return {
