@@ -80,7 +80,11 @@ function showQR(frm, qr) {
 	if (img) {
 		d.fields_dict.qr.$wrapper
 			.find("#wa-qr")
-			.html(`<img src="${img}" width="264" height="264" alt="WhatsApp pairing QR">`);
+			.html(
+				`<img src="${frappe.utils.escape_html(
+					img
+				)}" width="264" height="264" alt="WhatsApp pairing QR">`
+			);
 	} else {
 		d.fields_dict.qr.$wrapper.find("#wa-qr").text(qr);
 	}
