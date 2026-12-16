@@ -14,7 +14,7 @@ from ai_assist.whatsapp import api as wa
 
 
 class _Msg(dict):
-	"""Stands in for a WhatsApp Message document."""
+	"""Stands in for an AI Assist WhatsApp Message document."""
 
 	def __getattr__(self, k):
 		return self.get(k)

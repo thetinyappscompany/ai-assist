@@ -60,7 +60,7 @@ def _autoreply(
 	)
 
 	def _get_doc(doctype, *a, **kw):
-		return msg if doctype == "WhatsApp Message" else inst
+		return msg if doctype == "AI Assist WhatsApp Message" else inst
 
 	def _voice_text(m):
 		m["body"] = m["transcript"] = "how much do customers owe"
@@ -248,7 +248,7 @@ class TestSendingTheVoice(unittest.TestCase):
 
 class TestTheSettingIsThere(unittest.TestCase):
 	def test_each_number_chooses_and_the_default_is_never(self):
-		field = frappe.get_meta("WhatsApp Instance").get_field("voice_replies")
+		field = frappe.get_meta("AI Assist WhatsApp Instance").get_field("voice_replies")
 		self.assertEqual(field.options.split("\n"), [wa.VOICE_NEVER, wa.VOICE_FOR_VOICE, wa.VOICE_ALWAYS])
 		self.assertEqual(field.default, wa.VOICE_NEVER)
 

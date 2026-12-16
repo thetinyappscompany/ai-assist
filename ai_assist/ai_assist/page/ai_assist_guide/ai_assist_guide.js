@@ -765,7 +765,7 @@ class AIAssistGuide {
 				<span class="aig-foot-links">
 					${admin ? `<a href="/app/ai-assist-setup">${__("Setup & Status")}</a>` : ""}
 					${admin ? `<a href="/app/ai-assist-account">${__("Account & Credits")}</a>` : ""}
-					${admin ? `<a href="/app/whatsapp-team-member">${__("WhatsApp team list")}</a>` : ""}
+					${admin ? `<a href="/app/ai-assist-whatsapp-team-member">${__("WhatsApp team list")}</a>` : ""}
 					<a href="/assist" target="_blank" rel="noopener">${__("Open AI Assist")}</a>
 				</span>
 			</footer>
@@ -789,7 +789,8 @@ class AIAssistGuide {
 		const q = $b.attr("data-q") || "";
 		const tab = $b.attr("data-tab") || "chat";
 		if (name === "open-setup") return frappe.set_route("ai-assist-setup");
-		if (name === "open-team") return frappe.set_route("List", "WhatsApp Team Member");
+		if (name === "open-team")
+			return frappe.set_route("List", "AI Assist WhatsApp Team Member");
 		if (name === "open-briefings") return frappe.set_route("List", "AI Assist Briefing");
 		if (name === "open-alerts") return frappe.set_route("List", "AI Assist Alert");
 		if (name === "open-notes") return frappe.set_route("List", "AI Assist Note");
@@ -971,7 +972,10 @@ class AIAssistGuide {
 					await frappe.call({
 						method: "frappe.client.insert",
 						args: {
-							doc: Object.assign({ doctype: "WhatsApp Team Member", enabled: 1 }, v),
+							doc: Object.assign(
+								{ doctype: "AI Assist WhatsApp Team Member", enabled: 1 },
+								v
+							),
 						},
 					});
 					d.hide();

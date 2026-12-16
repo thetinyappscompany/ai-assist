@@ -9,8 +9,8 @@ holding text you set on the WhatsApp number, once a day, and nothing else.
 
 ## Add someone
 
-Open **WhatsApp → Team Whitelist** (`/app/whatsapp-team-member`) and press
-**Add WhatsApp Team Member**.
+Open **WhatsApp → Team Whitelist** (`/app/ai-assist-whatsapp-team-member`) and press
+**Add**.
 
 | Field | What to put |
 |---|---|

@@ -1,5 +1,5 @@
 // Operator UI: pair a number by QR, hand the tenant their credentials.
-frappe.ui.form.on("WhatsApp Instance", {
+frappe.ui.form.on("AI Assist WhatsApp Instance", {
 	refresh(frm) {
 		if (frm.is_new()) return;
 
@@ -23,7 +23,7 @@ frappe.ui.form.on("WhatsApp Instance", {
 		// Who this number takes questions and tasks from is one list, not a
 		// setting on each contact, and this is the form people look for it on.
 		frm.add_custom_button(__("Team Whitelist"), () =>
-			frappe.set_route("List", "WhatsApp Team Member")
+			frappe.set_route("List", "AI Assist WhatsApp Team Member")
 		);
 
 		const colour =
@@ -85,7 +85,7 @@ function showQR(frm, qr) {
 
 	// Poll until the session flips to Connected, then close.
 	const poll = setInterval(() => {
-		frappe.db.get_value("WhatsApp Instance", frm.doc.name, "status").then((r) => {
+		frappe.db.get_value("AI Assist WhatsApp Instance", frm.doc.name, "status").then((r) => {
 			if ((r.message || {}).status === "Connected") {
 				clearInterval(poll);
 				d.hide();

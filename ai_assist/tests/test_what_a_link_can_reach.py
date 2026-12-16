@@ -65,7 +65,7 @@ ONLY_READS = {
 	"whatsapp/api.py:node_health",
 	# Signed with the instance's own key and secret, never a browser session.
 	"whatsapp/api.py:status",
-	"whatsapp/doctype/whatsapp_team_member/whatsapp_team_member.py:status_for",
+	"whatsapp/doctype/ai_assist_whatsapp_team_member/ai_assist_whatsapp_team_member.py:status_for",
 }
 
 

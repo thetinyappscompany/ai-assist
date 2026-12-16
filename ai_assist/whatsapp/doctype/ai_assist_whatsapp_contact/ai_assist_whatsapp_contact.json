@@ -50,7 +50,7 @@
   {
    "fieldname": "instance",
    "fieldtype": "Link",
-   "options": "WhatsApp Instance",
+   "options": "AI Assist WhatsApp Instance",
    "label": "Instance",
    "in_standard_filter": 1
   },
@@ -107,7 +107,7 @@
  "modified": "2026-12-03 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "WhatsApp",
- "name": "WhatsApp Contact",
+ "name": "AI Assist WhatsApp Contact",
  "owner": "Administrator",
  "permissions": [
   {

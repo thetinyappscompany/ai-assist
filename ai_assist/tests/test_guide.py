@@ -22,8 +22,8 @@ from ai_assist import guide
 from ai_assist.ai import enrol
 from ai_assist.whatsapp import api as wa
 
-INSTANCE = "WhatsApp Instance"
-MEMBER = "WhatsApp Team Member"
+INSTANCE = "AI Assist WhatsApp Instance"
+MEMBER = "AI Assist WhatsApp Team Member"
 STAFF = "guide-staff@example.com"
 OTHER = "guide-other@example.com"
 PHONE = "919812377001"
@@ -77,7 +77,7 @@ class _Base(unittest.TestCase):
 		_user(STAFF)
 		_user(OTHER)
 		# Numbers other tests left behind would answer for this one.
-		frappe.db.sql("update `tabWhatsApp Instance` set enabled = 0")
+		frappe.db.sql("update `tabAI Assist WhatsApp Instance` set enabled = 0")
 		self._connected = mock.patch.object(enrol, "already_connected", return_value=True)
 		self._connected.start()
 

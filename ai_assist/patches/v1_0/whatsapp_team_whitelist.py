@@ -5,7 +5,7 @@
 
 Who the assistant answers on WhatsApp used to be four boxes on each contact:
 AI Replies, Answer As, Allow Creating Records, Allow Changing How The ERP
-Works. It is now one list, WhatsApp Team Member, and the gate reads only that.
+Works. It is now one list, AI Assist WhatsApp Team Member, and the gate reads only that.
 
 So every contact that was being answered becomes an entry on the list, with
 exactly the rights it had: nobody loses access on upgrade, and nobody gains a
@@ -18,8 +18,8 @@ The contact's own columns are left in the table. Nothing reads them any more.
 
 import frappe
 
-CONTACT = "WhatsApp Contact"
-MEMBER = "WhatsApp Team Member"
+CONTACT = "AI Assist WhatsApp Contact"
+MEMBER = "AI Assist WhatsApp Team Member"
 
 
 def execute():
@@ -30,12 +30,14 @@ def execute():
 	columns = ", ".join(["name", "phone", "full_name", "push_name", "ai_user", *optional])
 	# Only column names from the fixed list above are interpolated. Nothing here comes from a caller.
 	rows = frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
-		f"""select {columns} from `tabWhatsApp Contact`
+		f"""select {columns} from `tabAI Assist WhatsApp Contact`
 		    where ifnull(ai_enabled, 0) = 1 and ifnull(ai_user, '') != ''""",
 		as_dict=True,
 	)
 
-	from ai_assist.whatsapp.doctype.whatsapp_team_member.whatsapp_team_member import digits
+	from ai_assist.whatsapp.doctype.ai_assist_whatsapp_team_member.ai_assist_whatsapp_team_member import (
+		digits,
+	)
 
 	for row in rows:
 		phone = digits(row.phone)

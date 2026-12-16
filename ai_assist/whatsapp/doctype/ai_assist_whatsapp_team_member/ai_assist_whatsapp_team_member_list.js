@@ -1,7 +1,7 @@
 // Copyright (c) 2026, The Tiny App Company and contributors
 // For license information, please see license.txt
 
-frappe.listview_settings["WhatsApp Team Member"] = {
+frappe.listview_settings["AI Assist WhatsApp Team Member"] = {
 	add_fields: ["enabled", "allow_create", "allow_build"],
 	get_indicator(doc) {
 		if (!cint(doc.enabled)) return [__("Paused"), "gray", "enabled,=,0"];

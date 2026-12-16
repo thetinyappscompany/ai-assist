@@ -13,13 +13,13 @@ def slugify(text):
 	return re.sub(r"-{2,}", "-", s)[:40]
 
 
-class WhatsAppInstance(Document):
+class AIAssistWhatsAppInstance(Document):
 	def autoname(self):
 		"""The id is derived, never typed. Operators name the tenant; we keep the
 		identifier URL-safe and unique because it ends up in API paths."""
 		base = slugify(self.instance_id) or slugify(self.label) or "wa"
 		candidate, n = base, 1
-		while frappe.db.exists("WhatsApp Instance", candidate):
+		while frappe.db.exists("AI Assist WhatsApp Instance", candidate):
 			n += 1
 			candidate = f"{base}-{n}"
 		self.instance_id = candidate
