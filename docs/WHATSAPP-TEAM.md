@@ -10,7 +10,7 @@ holding text you set on the WhatsApp number, once a day, and nothing else.
 ## Add someone
 
 Open **WhatsApp → Team Whitelist** (`/app/ai-assist-whatsapp-team-member`) and press
-**Add AI Assist WhatsApp Team Member**.
+**Add**.
 
 | Field | What to put |
 |---|---|
@@ -118,7 +118,7 @@ Traders", "I need the PDF of that order".
 - It prints in the document's usual print format, with its letterhead. A
   particular format can be asked for by name.
 - At most 3 documents come with one answer. Ask again for more.
-- A copy of every PDF sent is kept, privately, on its **AI Assist WhatsApp Message**
+- A copy of every PDF sent is kept, privately, on its **WhatsApp Message**
   record, so there is a record of what went to whom.
 - If a document cannot be sent, the reply says why in a line of its own.
 - Reports and statements are answered in text. Only documents are attached.

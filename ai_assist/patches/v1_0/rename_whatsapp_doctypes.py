@@ -51,8 +51,9 @@ def execute():
 			continue
 		if frappe.db.get_value("DocType", old, "module") != MODULE:
 			continue  # another app's now; see copy_rows_left_behind
-		frappe.rename_doc("DocType", old, new, force=True)
+		frappe.rename_doc("DocType", old, new, force=True, ignore_permissions=True)
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+	report_code_that_names_old_doctypes()
 
 
 def copy_rows_left_behind():
@@ -80,3 +81,31 @@ def copy_rows_left_behind():
 			    select {listed} from `tab{old}` where ifnull(`{marker}`, '') != ''"""
 		)
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit
+
+
+# Places where a site keeps its own code. A rename moves links, not text inside
+# code, so a script that names an old doctype breaks after it. Which app's
+# doctype such a script means cannot be told from here, so they are listed for
+# a person rather than rewritten.
+CODE = {
+	"Client Script": "script",
+	"Server Script": "script",
+	"Report": "query",
+	"Notification": "message",
+	"Print Format": "html",
+}
+
+
+def report_code_that_names_old_doctypes():
+	found = []
+	for doctype, field in CODE.items():
+		if not frappe.db.table_exists(doctype) or not frappe.db.has_column(doctype, field):
+			continue
+		for old, new in RENAMES.items():
+			for name in frappe.get_all(doctype, filters={field: ("like", f"%{old}%")}, pluck="name"):
+				found.append(f"{doctype} {name!r} names {old!r}: use {new!r}")
+	if found:
+		frappe.log_error(
+			title="AI Assist WhatsApp rename: update these scripts",
+			message="\n".join(sorted(set(found))),
+		)
