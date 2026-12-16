@@ -140,7 +140,12 @@ class TestSettingOneUp(_Base):
 		self.assertRaises(frappe.PermissionError, alerts.watchable)
 
 	def test_it_cannot_watch_its_own_records_or_rows_of_a_table(self):
-		for bad in ("WhatsApp Message", "AI Call Log", "AI Assist Alert Recipient", "System Settings"):
+		for bad in (
+			"AI Assist WhatsApp Message",
+			"AI Call Log",
+			"AI Assist Alert Recipient",
+			"System Settings",
+		):
 			with self.subTest(document=bad):
 				self.assertRaises(frappe.ValidationError, _alert(document_type=bad, event="Created").insert)
 
@@ -164,7 +169,7 @@ class TestSettingOneUp(_Base):
 		self.assertEqual([r.member for r in doc.recipients], [MANAGER_PHONE, CLERK_PHONE])
 
 	def test_only_people_who_can_be_answered_may_be_named(self):
-		frappe.db.set_value("WhatsApp Team Member", CLERK_PHONE, "enabled", 0)
+		frappe.db.set_value("AI Assist WhatsApp Team Member", CLERK_PHONE, "enabled", 0)
 		self.assertRaises(frappe.ValidationError, _alert(to=(CLERK_PHONE,)).insert)
 
 	def test_a_message_naming_a_field_the_document_does_not_have_is_refused(self):
@@ -370,7 +375,7 @@ class TestTelling(_Base):
 
 	def test_someone_who_has_left_is_skipped_and_the_others_still_hear(self):
 		rule = _alert(to=(CLERK_PHONE, MANAGER_PHONE)).insert()
-		frappe.db.set_value("WhatsApp Team Member", CLERK_PHONE, "enabled", 0)
+		frappe.db.set_value("AI Assist WhatsApp Team Member", CLERK_PHONE, "enabled", 0)
 		order = _order()
 		with reaching.phones() as sent:
 			alerts.deliver(rule.name, ORDER, order.name)
@@ -411,7 +416,7 @@ class TestTelling(_Base):
 		with reaching.phones():
 			alerts.deliver(rule.name, ORDER, order.name)
 		kept = frappe.get_all(
-			"WhatsApp Message",
+			"AI Assist WhatsApp Message",
 			filters={"to_number": MANAGER_PHONE, "direction": "Outgoing"},
 			fields=["status", "body", "wa_message_id"],
 		)

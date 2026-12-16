@@ -70,7 +70,9 @@ def _autoreply(attachments=(), reply=ANSWER, voice="Never"):
 
 	with (
 		mock.patch.object(
-			wa.frappe, "get_doc", side_effect=lambda dt, *a, **k: msg if dt == "WhatsApp Message" else inst
+			wa.frappe,
+			"get_doc",
+			side_effect=lambda dt, *a, **k: msg if dt == "AI Assist WhatsApp Message" else inst,
 		),
 		mock.patch.object(wa, "_is_direct_chat", return_value=True),
 		mock.patch.object(wa, "_was_group", return_value=False),
@@ -266,7 +268,7 @@ class TestSendingIt(IntegrationTestCase):
 	def setUp(self):
 		self._clean()
 		frappe.get_doc(
-			{"doctype": "WhatsApp Instance", "instance_id": "wa-doc-test", "label": "Document test"}
+			{"doctype": "AI Assist WhatsApp Instance", "instance_id": "wa-doc-test", "label": "Document test"}
 		).insert(ignore_permissions=True)
 		self.inst = _Doc(name="wa-doc-test")
 		self.msg = _Doc(name="WAM-IN", contact=None, chat=None, from_number="919800000001")
@@ -277,9 +279,11 @@ class TestSendingIt(IntegrationTestCase):
 		frappe.db.commit()
 
 	def _clean(self):
-		for name in frappe.get_all("WhatsApp Message", filters={"instance": "wa-doc-test"}, pluck="name"):
-			frappe.delete_doc("WhatsApp Message", name, force=True, ignore_permissions=True)
-		frappe.db.delete("WhatsApp Instance", {"name": "wa-doc-test"})
+		for name in frappe.get_all(
+			"AI Assist WhatsApp Message", filters={"instance": "wa-doc-test"}, pluck="name"
+		):
+			frappe.delete_doc("AI Assist WhatsApp Message", name, force=True, ignore_permissions=True)
+		frappe.db.delete("AI Assist WhatsApp Instance", {"name": "wa-doc-test"})
 
 	def _send(self, printed=("SINV-1.pdf", PDF), node=None):
 		node = node or mock.Mock(return_value={"id": "WA-ID-1"})
@@ -296,7 +300,7 @@ class TestSendingIt(IntegrationTestCase):
 		):
 			sent = wa._send_document(self.inst, self.msg, _doc("SINV-1"), "Administrator")
 		rows = frappe.get_all(
-			"WhatsApp Message",
+			"AI Assist WhatsApp Message",
 			filters={"instance": "wa-doc-test"},
 			fields=[
 				"name",
@@ -332,7 +336,7 @@ class TestSendingIt(IntegrationTestCase):
 			("Sent", "document", "SINV-1.pdf", "application/pdf"),
 		)
 		kept = frappe.get_doc(
-			"File", {"attached_to_doctype": "WhatsApp Message", "attached_to_name": row.name}
+			"File", {"attached_to_doctype": "AI Assist WhatsApp Message", "attached_to_name": row.name}
 		)
 		self.assertTrue(kept.is_private)
 		self.assertTrue(kept.get_content().startswith(b"%PDF"))

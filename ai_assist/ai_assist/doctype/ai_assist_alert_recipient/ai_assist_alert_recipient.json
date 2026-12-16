@@ -12,7 +12,7 @@
    "fieldname": "member",
    "fieldtype": "Link",
    "label": "Team Member",
-   "options": "WhatsApp Team Member",
+   "options": "AI Assist WhatsApp Team Member",
    "reqd": 1,
    "in_list_view": 1
   }

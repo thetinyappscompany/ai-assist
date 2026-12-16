@@ -49,11 +49,11 @@ class _Request:
 
 
 def _clean():
-	for name in frappe.get_all("WhatsApp Contact", {"phone": PHONE}, pluck="name"):
-		frappe.db.delete("WhatsApp Chat", {"contact": name})
-		frappe.db.delete("WhatsApp Contact", {"name": name})
-	frappe.db.delete("WhatsApp Message", {"instance": INSTANCE})
-	frappe.db.delete("WhatsApp Instance", {"name": INSTANCE})
+	for name in frappe.get_all("AI Assist WhatsApp Contact", {"phone": PHONE}, pluck="name"):
+		frappe.db.delete("AI Assist WhatsApp Chat", {"contact": name})
+		frappe.db.delete("AI Assist WhatsApp Contact", {"name": name})
+	frappe.db.delete("AI Assist WhatsApp Message", {"instance": INSTANCE})
+	frappe.db.delete("AI Assist WhatsApp Instance", {"name": INSTANCE})
 
 
 def _deliver(queued, **over):
@@ -87,7 +87,7 @@ class TestWhatWakesTheAssistant(unittest.TestCase):
 		self._request = getattr(frappe.local, "request", None)
 		_clean()
 		frappe.get_doc(
-			{"doctype": "WhatsApp Instance", "instance_id": INSTANCE, "label": "Safety test"}
+			{"doctype": "AI Assist WhatsApp Instance", "instance_id": INSTANCE, "label": "Safety test"}
 		).insert(ignore_permissions=True)
 		self.queued = []
 
@@ -106,7 +106,7 @@ class TestWhatWakesTheAssistant(unittest.TestCase):
 		self.assertTrue(again.get("duplicate"))
 		self.assertEqual(again["message"], first["message"])
 		self.assertEqual(len(self._woken()), 1, "a redelivery must not become a second draft")
-		self.assertEqual(frappe.db.count("WhatsApp Message", {"instance": INSTANCE}), 1)
+		self.assertEqual(frappe.db.count("AI Assist WhatsApp Message", {"instance": INSTANCE}), 1)
 
 	def test_a_different_message_is_still_answered(self):
 		_deliver(self.queued)
@@ -122,7 +122,7 @@ class TestWhatWakesTheAssistant(unittest.TestCase):
 		_deliver(self.queued, is_group=True, to="120363024512345678", group_subject="120363024512345678@g.us")
 		self.assertEqual(self._woken(), [])
 		# Stored all the same: the inbox is for people too.
-		self.assertEqual(frappe.db.count("WhatsApp Message", {"instance": INSTANCE}), 1)
+		self.assertEqual(frappe.db.count("AI Assist WhatsApp Message", {"instance": INSTANCE}), 1)
 
 	def test_a_group_message_is_not_filed_in_the_persons_own_chat(self):
 		# The bug: chats were found by contact alone, so a group message from a
@@ -136,15 +136,15 @@ class TestWhatWakesTheAssistant(unittest.TestCase):
 			to="120363024512345678",
 			group_subject="120363024512345678@g.us",
 		)
-		chat = lambda m: frappe.db.get_value("WhatsApp Message", m["message"], "chat")  # noqa: E731
+		chat = lambda m: frappe.db.get_value("AI Assist WhatsApp Message", m["message"], "chat")  # noqa: E731
 		self.assertNotEqual(chat(direct), chat(grouped))
-		self.assertEqual(frappe.db.get_value("WhatsApp Chat", chat(grouped), "is_group"), 1)
-		self.assertEqual(frappe.db.get_value("WhatsApp Chat", chat(direct), "is_group"), 0)
+		self.assertEqual(frappe.db.get_value("AI Assist WhatsApp Chat", chat(grouped), "is_group"), 1)
+		self.assertEqual(frappe.db.get_value("AI Assist WhatsApp Chat", chat(direct), "is_group"), 0)
 
 	def test_an_instruction_from_hours_ago_is_kept_but_not_carried_out(self):
 		_deliver(self.queued, text="raise the invoice for ACME", timestamp=int(time.time()) - 3 * 3600)
 		self.assertEqual(self._woken(), [])
-		self.assertEqual(frappe.db.count("WhatsApp Message", {"instance": INSTANCE}), 1)
+		self.assertEqual(frappe.db.count("AI Assist WhatsApp Message", {"instance": INSTANCE}), 1)
 
 	def test_a_message_from_a_minute_ago_is_acted_on(self):
 		_deliver(self.queued, timestamp=int(time.time()) - 60)
@@ -166,20 +166,20 @@ class TestWhoANumberIs(unittest.TestCase):
 
 	def setUp(self):
 		_clean()
-		frappe.db.delete("WhatsApp Team Member", {"phone": PHONE})
+		frappe.db.delete("AI Assist WhatsApp Team Member", {"phone": PHONE})
 		frappe.db.delete("User", {"name": self.USER})
 		frappe.get_doc(
 			{"doctype": "User", "email": self.USER, "first_name": "Safety", "send_welcome_email": 0}
 		).insert(ignore_permissions=True)
 		self.contact = (
-			frappe.get_doc({"doctype": "WhatsApp Contact", "phone": PHONE})
+			frappe.get_doc({"doctype": "AI Assist WhatsApp Contact", "phone": PHONE})
 			.insert(ignore_permissions=True)
 			.name
 		)
 		self.member = (
 			frappe.get_doc(
 				{
-					"doctype": "WhatsApp Team Member",
+					"doctype": "AI Assist WhatsApp Team Member",
 					"member_name": "Safety",
 					"phone": PHONE,
 					"user": self.USER,
@@ -193,7 +193,7 @@ class TestWhoANumberIs(unittest.TestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 		_clean()
-		frappe.db.delete("WhatsApp Team Member", {"phone": PHONE})
+		frappe.db.delete("AI Assist WhatsApp Team Member", {"phone": PHONE})
 		frappe.db.delete("User", {"name": self.USER})
 		frappe.db.commit()
 
@@ -204,16 +204,18 @@ class TestWhoANumberIs(unittest.TestCase):
 		)
 
 	def test_what_it_may_do_comes_from_its_entry(self):
-		frappe.db.set_value("WhatsApp Team Member", self.member, {"allow_create": 1, "allow_build": 1})
+		frappe.db.set_value(
+			"AI Assist WhatsApp Team Member", self.member, {"allow_create": 1, "allow_build": 1}
+		)
 		gate = wa._contact_gate(self.contact)
 		self.assertTrue(gate["allow_create"] and gate["allow_build"])
 
 	def test_a_number_that_is_not_on_the_list_is_nobody(self):
-		frappe.db.delete("WhatsApp Team Member", {"phone": PHONE})
+		frappe.db.delete("AI Assist WhatsApp Team Member", {"phone": PHONE})
 		self.assertEqual(wa._contact_gate(self.contact), self.NOBODY)
 
 	def test_a_paused_entry_is_nobody(self):
-		frappe.db.set_value("WhatsApp Team Member", self.member, "enabled", 0)
+		frappe.db.set_value("AI Assist WhatsApp Team Member", self.member, "enabled", 0)
 		self.assertEqual(wa._contact_gate(self.contact), self.NOBODY)
 
 	def test_someone_who_has_left_is_not_answered(self):
@@ -223,17 +225,17 @@ class TestWhoANumberIs(unittest.TestCase):
 		self.assertEqual(wa._contact_gate(self.contact), self.NOBODY)
 
 	def test_a_deleted_user_is_not_answered(self):
-		frappe.db.set_value("WhatsApp Team Member", self.member, "user", "nobody@example.com")
+		frappe.db.set_value("AI Assist WhatsApp Team Member", self.member, "user", "nobody@example.com")
 		self.assertIsNone(wa._contact_gate(self.contact)["user"])
 
 	def test_a_blocked_contact_is_blocked_even_on_the_list(self):
-		frappe.db.set_value("WhatsApp Contact", self.contact, "blocked", 1)
+		frappe.db.set_value("AI Assist WhatsApp Contact", self.contact, "blocked", 1)
 		gate = wa._contact_gate(self.contact)
 		self.assertTrue(gate["blocked"])
 		self.assertIsNone(gate["user"])
 
 	def test_guest_is_never_somebody(self):
-		frappe.db.set_value("WhatsApp Team Member", self.member, "user", "Guest")
+		frappe.db.set_value("AI Assist WhatsApp Team Member", self.member, "user", "Guest")
 		self.assertIsNone(wa._contact_gate(self.contact)["user"])
 
 	def test_a_number_nobody_has_seen_is_nobody(self):
@@ -263,7 +265,9 @@ def _autoreply(gate, raw=None, fallback="", over_limit=False, once=True, body="h
 
 	with (
 		mock.patch.object(
-			wa.frappe, "get_doc", side_effect=lambda dt, *a, **k: msg if dt == "WhatsApp Message" else inst
+			wa.frappe,
+			"get_doc",
+			side_effect=lambda dt, *a, **k: msg if dt == "AI Assist WhatsApp Message" else inst,
 		),
 		mock.patch.object(wa, "_is_direct_chat", return_value=True),
 		mock.patch("ai_assist.ai.licence.check", return_value={"ok": True}),

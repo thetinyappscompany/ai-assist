@@ -125,9 +125,9 @@ class TestSettingOneUp(reaching.Base, unittest.TestCase):
 			)
 
 	def test_it_can_only_go_to_someone_who_can_be_answered(self):
-		frappe.db.set_value("WhatsApp Team Member", CLERK_PHONE, "enabled", 0)
+		frappe.db.set_value("AI Assist WhatsApp Team Member", CLERK_PHONE, "enabled", 0)
 		self.assertRaises(frappe.ValidationError, _briefing(send_to=CLERK_PHONE).insert)
-		frappe.db.set_value("WhatsApp Team Member", CLERK_PHONE, "enabled", 1)
+		frappe.db.set_value("AI Assist WhatsApp Team Member", CLERK_PHONE, "enabled", 1)
 		frappe.db.set_value("User", CLERK, "enabled", 0)
 		self.assertRaises(frappe.ValidationError, _briefing(send_to=CLERK_PHONE).insert)
 
@@ -193,7 +193,9 @@ class TestSendingOne(reaching.Base, unittest.TestCase):
 		self.assertEqual(frappe.db.get_value(DOCTYPE, doc.name, "credits_spent"), 212.5)
 
 	def test_no_question_is_paid_for_when_there_is_no_number_to_send_from(self):
-		frappe.db.set_value("WhatsApp Instance", {"label": reaching.LABEL}, "status", "Disconnected")
+		frappe.db.set_value(
+			"AI Assist WhatsApp Instance", {"label": reaching.LABEL}, "status", "Disconnected"
+		)
 		doc = _briefing().insert()
 		seen, answering = _answering()
 		with answering, reaching.phones() as sent:
@@ -298,7 +300,7 @@ class TestSendNow(reaching.Base, unittest.TestCase):
 		enqueue.assert_not_called()
 
 	def test_it_says_so_when_there_is_no_number_linked(self):
-		frappe.db.set_value("WhatsApp Instance", {"label": reaching.LABEL}, "enabled", 0)
+		frappe.db.set_value("AI Assist WhatsApp Instance", {"label": reaching.LABEL}, "enabled", 0)
 		doc = _briefing().insert()
 		with mock.patch.object(frappe, "enqueue") as enqueue:
 			self.assertRaises(frappe.ValidationError, briefings.send_now, doc.name)

@@ -30,7 +30,7 @@
   {
    "fieldname": "instance",
    "fieldtype": "Link",
-   "options": "WhatsApp Instance",
+   "options": "AI Assist WhatsApp Instance",
    "label": "Instance",
    "reqd": 1,
    "in_list_view": 1,
@@ -148,14 +148,14 @@
   {
    "fieldname": "chat",
    "fieldtype": "Link",
-   "options": "WhatsApp Chat",
+   "options": "AI Assist WhatsApp Chat",
    "label": "Chat",
    "in_standard_filter": 1
   },
   {
    "fieldname": "contact",
    "fieldtype": "Link",
-   "options": "WhatsApp Contact",
+   "options": "AI Assist WhatsApp Contact",
    "label": "Contact",
    "in_standard_filter": 1
   }
@@ -165,7 +165,7 @@
  "modified": "2026-09-29 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "WhatsApp",
- "name": "WhatsApp Message",
+ "name": "AI Assist WhatsApp Message",
  "owner": "Administrator",
  "permissions": [
   {

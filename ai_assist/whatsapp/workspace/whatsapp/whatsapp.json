@@ -25,7 +25,7 @@
    "is_query_report": 0,
    "label": "Chats",
    "link_count": 0,
-   "link_to": "WhatsApp Chat",
+   "link_to": "AI Assist WhatsApp Chat",
    "link_type": "DocType",
    "onboard": 1,
    "type": "Link"
@@ -36,7 +36,7 @@
    "is_query_report": 0,
    "label": "Contacts",
    "link_count": 0,
-   "link_to": "WhatsApp Contact",
+   "link_to": "AI Assist WhatsApp Contact",
    "link_type": "DocType",
    "onboard": 1,
    "type": "Link"
@@ -47,7 +47,7 @@
    "is_query_report": 0,
    "label": "Messages",
    "link_count": 0,
-   "link_to": "WhatsApp Message",
+   "link_to": "AI Assist WhatsApp Message",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -66,7 +66,7 @@
    "is_query_report": 0,
    "label": "Numbers / Instances",
    "link_count": 0,
-   "link_to": "WhatsApp Instance",
+   "link_to": "AI Assist WhatsApp Instance",
    "link_type": "DocType",
    "onboard": 1,
    "type": "Link"
@@ -77,7 +77,7 @@
    "is_query_report": 0,
    "label": "Team Whitelist",
    "link_count": 0,
-   "link_to": "WhatsApp Team Member",
+   "link_to": "AI Assist WhatsApp Team Member",
    "link_type": "DocType",
    "onboard": 1,
    "type": "Link"
@@ -138,28 +138,28 @@
    "color": "Blue",
    "doc_view": "List",
    "label": "Open Chats",
-   "link_to": "WhatsApp Chat",
+   "link_to": "AI Assist WhatsApp Chat",
    "type": "DocType"
   },
   {
    "color": "Orange",
    "doc_view": "List",
    "label": "Team Whitelist",
-   "link_to": "WhatsApp Team Member",
+   "link_to": "AI Assist WhatsApp Team Member",
    "type": "DocType"
   },
   {
    "color": "Green",
    "doc_view": "List",
    "label": "Numbers",
-   "link_to": "WhatsApp Instance",
+   "link_to": "AI Assist WhatsApp Instance",
    "type": "DocType"
   },
   {
    "color": "Grey",
    "doc_view": "List",
    "label": "Contacts",
-   "link_to": "WhatsApp Contact",
+   "link_to": "AI Assist WhatsApp Contact",
    "type": "DocType"
   }
  ],

@@ -41,7 +41,7 @@ def _autoreply(ai_enabled=1, as_user="Administrator", fallback=""):
 	inst = _Doc(name="khan", auto_reply=1, auto_reply_agent="analyst", auto_reply_fallback=fallback)
 
 	def _get_doc(doctype, *a, **kw):
-		return msg if doctype == "WhatsApp Message" else inst
+		return msg if doctype == "AI Assist WhatsApp Message" else inst
 
 	def _voice_text(m):
 		seen["transcribed"] += 1

@@ -5,7 +5,7 @@
 // boxes on their own do not: "Active" with a disabled user answers nobody, and
 // that is the case someone is most likely to be puzzled by.
 
-frappe.ui.form.on("WhatsApp Team Member", {
+frappe.ui.form.on("AI Assist WhatsApp Team Member", {
 	refresh(frm) {
 		if (frm.is_new()) {
 			frm.dashboard.set_headline(
