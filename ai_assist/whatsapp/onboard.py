@@ -37,6 +37,12 @@ MEMBER = "AI Assist WhatsApp Team Member"
 # How often one person may be emailed their link.
 INVITE_EVERY_SECONDS = 3600
 
+# The link in the email, drawn as a button.
+_BUTTON = (
+	'<p><a href="{0}" style="display:inline-block;padding:10px 18px;border-radius:8px;'
+	'background:#25d366;color:#06301a;font-weight:600;text-decoration:none">{1}</a></p>'
+)
+
 
 def first_questions():
 	"""What the email and the waiting list suggest asking first."""
@@ -241,10 +247,7 @@ def _email_body(member, number, by):
 				"{0} has set up WhatsApp for {1}'s ERP. You can now ask it questions from your phone, {2}, by text or by voice note."
 			).format(escape_html(by), escape_html(company), escape_html(_pretty(member.phone)))
 		),
-		'<p><a href="{0}" style="display:inline-block;padding:10px 18px;border-radius:8px;'
-		'background:#25d366;color:#06301a;font-weight:600;text-decoration:none">{1}</a></p>'.format(
-			escape_html(number["link"]), _("Open WhatsApp")
-		),
+		_BUTTON.format(escape_html(number["link"]), _("Open WhatsApp")),
 	]
 	if number["kind"] == "shared":
 		lines.append(
