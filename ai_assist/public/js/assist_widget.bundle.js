@@ -1281,13 +1281,35 @@
 		rd.onload = function () {
 			addEntry(tab, { t: "file", name: f.name, pdf: f.type === "application/pdf" });
 			startBusy(tab);
+			var c = chats[tab];
+			var args = { image: rd.result, agent: TABS[tab].agent };
+			var screen = screenFor(tab);
+			if (screen) args.screen = JSON.stringify(screen);
 			frappe.call({
 				method: "ai_assist.api.vision_extract",
-				args: { image: rd.result },
+				args: args,
 				callback: function (r) {
 					endBusy(tab);
 					var m = r.message || {};
-					if (m.message) sendText(tab, m.message);
+					// A bill this site could match itself comes back already
+					// booked: typed on the screen, or drafted. Nothing is asked
+					// of the assistant, so nothing more is spent.
+					if (m.reply) {
+						c.history = (c.history || []).concat([
+							{ role: "user", content: "Uploaded a bill: " + f.name },
+							{ role: "assistant", content: m.reply },
+						]);
+						c.state = m.state || null;
+						var open = (m.actions || []).filter(function (a) {
+							return a.type !== "new";
+						})[0];
+						addEntry(tab, { t: "b", text: m.reply, open: slimAction(open) });
+						runActions(tab, m.actions);
+						typeOnScreen(tab, m.screen);
+						if (tab === activeTab) renderDraftCard();
+						saveChats();
+						markUnread(tab, m.reply);
+					} else if (m.message) sendText(tab, m.message);
 					else
 						addEntry(tab, {
 							t: "b",
