@@ -13,6 +13,7 @@
 import hashlib
 import hmac
 import json
+import re
 import time
 
 import frappe
@@ -1264,6 +1265,16 @@ def client_credentials(instance: str):
 	}
 
 
+# A picture as a gateway may hand one back. Nothing in it can end the attribute
+# it is placed in, and it is no larger than a pairing code drawn generously.
+_PICTURE = re.compile(r"data:image/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}")
+MAX_PICTURE_CHARS = 400_000
+
+
+def _is_a_picture(value):
+	return isinstance(value, str) and len(value) <= MAX_PICTURE_CHARS and bool(_PICTURE.fullmatch(value))
+
+
 def qr_data_url(code):
 	"""Pairing string -> inline SVG data URL (pyqrcode ships with Frappe, so the
 	code never leaves this server to be rendered).
@@ -1272,9 +1283,15 @@ def qr_data_url(code):
 	string, and that picture is already what the form needs. Encoding it a
 	second time would produce a QR of the image's own base64, which scans as
 	nothing at all.
+
+	What comes back from a gateway is put on an administrator's screen, so only
+	a picture is let through as one: a PNG, JPEG, GIF or WebP in base64 and
+	nothing else. Anything else that calls itself a data URL is shown as no
+	picture at all. It is not drawn as a code either, because a code made from
+	it would scan as nothing and look as if it should work.
 	"""
 	if str(code or "").startswith("data:"):
-		return code
+		return code if _is_a_picture(code) else ""
 
 	import base64
 	import io

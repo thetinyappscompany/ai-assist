@@ -1205,7 +1205,7 @@ class AIAssistGuide {
 		});
 		d.fields_dict.body.$wrapper.html(`
 			<div class="aig-dialog">
-				<img class="aig-qr" src="${res.qr_image}" width="232" height="232" alt="${__(
+				<img class="aig-qr" src="${this.esc(res.qr_image)}" width="232" height="232" alt="${__(
 			"Code to scan with WhatsApp"
 		)}">
 				<ol class="aig-howto">
