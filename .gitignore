@@ -57,3 +57,8 @@ jspm_packages/
 # Launch-video renders (large, regenerated on demand)
 brag-output/
 brag-output-*/
+
+# The WhatsApp node is built and kept in the supplier's repository, not here.
+# A build left behind by an older checkout must never be committed from this one.
+gateway/
+whatsapp_worker/
