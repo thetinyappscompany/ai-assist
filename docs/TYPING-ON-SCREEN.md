@@ -30,9 +30,27 @@ needs Chrome or Edge.
 
 ## Upload a bill
 
-Attach a photo or PDF of a bill in CoWork. It is read once, and you are shown
-what was read and asked what to do with it, as buttons. Nothing has to be
-typed, and nothing is booked until you press one.
+Attach a photo or PDF of a bill in CoWork. It is not read yet. It waits above
+the message box, with its name and a cross to take it away, until you send it.
+That gives you time to say what you want done with it:
+
+- **Type your own instruction** and send. For example: *Create a Purchase
+  Invoice and book the courier line to Freight Inward*. The bill is read, and
+  the assistant gets your instruction together with what was read.
+- **Start from a ready-made request.** Press **Purchase Invoice**, **Expense
+  Claim**, **Journal Entry** or **What does it say?** and its words are put in
+  the box. They are not sent. Add to them if you want, then send.
+- **Send it with nothing typed.** The bill is read, and you are shown what was
+  read and asked what to do with it, as buttons.
+
+Nothing is read, and nothing is charged, until you send. Take the file away
+with the cross and nothing has happened at all.
+
+A ready-made request sent exactly as it was is carried out like the button of
+the same name below, by your own site where it can be. Once you change its
+words it is your instruction, and goes to the assistant.
+
+### The buttons, when you send it with nothing typed
 
 What is offered depends on the document, on what your site has installed and
 on what you may create:
@@ -46,13 +64,13 @@ on what you may create:
 | Any of them | Just show me what it says |
 
 **Just show me what it says** lists every line that was read so you can check
-it against the paper. It asks nobody and costs nothing, and the other buttons
-stay there afterwards.
+it against the paper. It asks nobody and costs nothing beyond the reading, and
+the other buttons stay there afterwards.
 
 ### Booking an invoice
 
-Press **Book as Purchase Invoice** and your own site looks in your own books
-for it:
+Press **Book as Purchase Invoice**, or send the ready-made **Purchase Invoice**
+request as it is, and your own site looks in your own books for it:
 
 - **Who it is from.** The supplier with the name printed on the bill. "Pvt.
   Ltd.", "Limited", "M/s" and the like are set aside, so *BLUE DART EXPRESS

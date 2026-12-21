@@ -347,6 +347,13 @@
 		".aiassist-acts{display:flex;align-items:center;gap:2px}",
 		".aiassist-openlist{border:1px solid var(--aiassist-accent-line);background:var(--aiassist-accent-soft);color:var(--aiassist-accent-strong);border-radius:8px;" +
 			"padding:6px 10px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer}",
+		".aiassist-staged{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}",
+		".aiassist-staged[hidden]{display:none}",
+		".aiassist-staged-file{display:flex;align-items:center;gap:6px;max-width:100%;padding:5px 6px 5px 10px;border-radius:9px;background:var(--control-bg,#f3f4f6);font-size:12px;font-weight:600}",
+		".aiassist-staged-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}",
+		".aiassist-staged-x{border:none;background:none;width:22px;height:22px;border-radius:6px;cursor:pointer;color:var(--text-muted,#6b7280);font-size:15px;line-height:1;padding:0}",
+		".aiassist-staged-x:hover{background:var(--border-color,#e6e6ee);color:var(--text-color,#111)}",
+		".aiassist-staged-say{flex-basis:100%;font-size:11.5px;color:var(--text-muted,#6b7280)}",
 		".aiassist-picks{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}",
 		".aiassist-pick{border:1px solid var(--aiassist-accent-line);background:var(--aiassist-accent-soft);color:var(--aiassist-accent-strong);border-radius:999px;" +
 			"padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer}",
@@ -605,6 +612,10 @@
 		fileInp,
 		bodies = {};
 	var activeTab = "chat";
+	// A file they attached and have not sent yet, for each tab. Nothing is read
+	// until they send: reading is what costs, and they may have something to
+	// say about it first.
+	var staged = {};
 	var unreadCount = 0,
 		bubbleTimer = null;
 
@@ -664,6 +675,7 @@
 			}).join("") +
 			'<div class="aiassist-draft" hidden></div>' +
 			'<div class="aiassist-foot">' +
+			'<div class="aiassist-staged" hidden></div>' +
 			'<div class="aiassist-box">' +
 			'<textarea rows="1"></textarea>' +
 			'<div class="aiassist-tools">' +
@@ -1089,8 +1101,10 @@
 		TAB_IDS.forEach(function (id) {
 			bodies[id].style.display = id === activeTab ? "flex" : "none";
 		});
-		ta.placeholder = tab.placeholder;
-		ta.setAttribute("aria-label", tab.placeholder.replace(/…$/, ""));
+		var said = staged[activeTab] ? "Say what to do with it, then send…" : tab.placeholder;
+		ta.placeholder = said;
+		ta.setAttribute("aria-label", said.replace(/…$/, ""));
+		renderStaged();
 		attachBtn.style.display = tab.upload ? "" : "none";
 		sendBtn.disabled = chats[activeTab].busy;
 		var typing = tab.liveHint && liveOn() && liveKit();
@@ -1259,7 +1273,15 @@
 
 	function send() {
 		var txt = ta.value.trim();
-		if (!txt || chats[activeTab].busy) return;
+		if (chats[activeTab].busy) return;
+		// A file is waiting: it goes now, with what they typed about it. Sent
+		// with nothing typed, it is read and they are offered what can be done.
+		if (staged[activeTab]) {
+			ta.value = "";
+			autosize();
+			return sendUpload(activeTab, txt);
+		}
+		if (!txt) return;
 		ta.value = "";
 		autosize();
 		sendText(activeTab, txt);
@@ -1353,6 +1375,62 @@
 		markUnread(tab, m.reply);
 	}
 
+	// Requests they can start from, as text put in the box for them to add to.
+	// Sent unchanged, one of these is carried out like the button of that name.
+	var UPLOAD_PROMPTS = [
+		{
+			id: "purchase_invoice",
+			label: "Purchase Invoice",
+			text: "Create a Purchase Invoice from this bill",
+		},
+		{
+			id: "expense_claim",
+			label: "Expense Claim",
+			text: "Create an Expense Claim from this bill",
+		},
+		{
+			id: "journal_entry",
+			label: "Journal Entry",
+			text: "Create a Journal Entry for this bill",
+		},
+		{ id: "summary", label: "What does it say?", text: "Just show me what it says" },
+	];
+
+	function renderStaged() {
+		var bar = panel.querySelector(".aiassist-staged");
+		var st = staged[activeTab];
+		bar.innerHTML = "";
+		bar.hidden = !st;
+		if (!st) return;
+		var file = div("aiassist-staged-file", ICONS.file + "<span>" + esc(st.name) + "</span>");
+		file.appendChild(
+			button("aiassist-staged-x", "&times;", "Remove this file", function () {
+				delete staged[activeTab];
+				renderChrome();
+				ta.focus();
+			})
+		);
+		bar.appendChild(file);
+		bar.appendChild(
+			div(
+				"aiassist-staged-say",
+				"Not read yet. Say what to do with it, or start from one of these:"
+			)
+		);
+		UPLOAD_PROMPTS.forEach(function (prompt) {
+			bar.appendChild(
+				button("aiassist-pick", esc(prompt.label), prompt.text, function () {
+					// Put in the box, not sent: they may want to add to it.
+					st.prompt = prompt;
+					ta.value = prompt.text;
+					autosize();
+					ta.focus();
+					ta.setSelectionRange(ta.value.length, ta.value.length);
+				})
+			);
+		});
+	}
+
 	function uploadFile() {
 		var f = fileInp.files && fileInp.files[0];
 		fileInp.value = "";
@@ -1369,42 +1447,65 @@
 		}
 		var rd = new FileReader();
 		rd.onload = function () {
-			addEntry(tab, { t: "file", name: f.name, pdf: f.type === "application/pdf" });
-			startBusy(tab);
-			var c = chats[tab];
-			var args = { image: rd.result, agent: TABS[tab].agent, filename: f.name };
-			var screen = screenFor(tab);
-			if (screen) args.screen = JSON.stringify(screen);
-			frappe.call({
-				method: "ai_assist.api.vision_extract",
-				args: args,
-				callback: function (r) {
-					endBusy(tab);
-					var m = r.message || {};
-					// Read, and now theirs to say what is done with it: the
-					// choices are buttons, so nothing has to be typed.
-					if (m.reply) {
-						c.history = (c.history || []).concat([
-							{ role: "user", content: "Uploaded a document: " + f.name },
-							{ role: "assistant", content: m.reply },
-						]);
-						c.upload = m.upload || null;
-						showHandled(tab, m);
-					} else if (m.message) sendText(tab, m.message);
-					else
-						addEntry(tab, {
-							t: "b",
-							text: m.error || "Couldn't read that document.",
-							err: true,
-						});
-				},
-				error: function () {
-					endBusy(tab);
-					addEntry(tab, { t: "b", text: "Couldn't read that document.", err: true });
-				},
-			});
+			staged[tab] = { name: f.name, pdf: f.type === "application/pdf", data: rd.result };
+			if (tab === activeTab) {
+				renderChrome();
+				ta.focus();
+			}
 		};
 		rd.readAsDataURL(f);
+	}
+
+	// The waiting file is sent, with whatever they typed about it.
+	function sendUpload(tab, txt) {
+		var st = staged[tab];
+		var c = chats[tab];
+		if (!st || c.busy) return;
+		delete staged[tab];
+		if (tab === activeTab) renderChrome();
+		if (liveKit() && liveKit().busy()) liveKit().stop();
+		dropBack(tab);
+		addEntry(tab, { t: "file", name: st.name, pdf: st.pdf });
+		if (txt) addEntry(tab, { t: "u", text: txt });
+		startBusy(tab);
+		var args = { image: st.data, agent: TABS[tab].agent, filename: st.name };
+		if (txt) args.instruction = txt;
+		// A ready-made request they left as it was.
+		if (st.prompt && st.prompt.text === txt) args.choice = st.prompt.id;
+		var screen = screenFor(tab);
+		if (screen) args.screen = JSON.stringify(screen);
+		frappe.call({
+			method: "ai_assist.api.vision_extract",
+			args: args,
+			callback: function (r) {
+				endBusy(tab);
+				var m = r.message || {};
+				c.upload = m.upload || null;
+				// More than this site can do alone: the assistant is asked, in
+				// their name. What they typed already stands as what they said.
+				if (m.message) return sendText(tab, m.message, true);
+				if (!m.reply) {
+					addEntry(tab, {
+						t: "b",
+						text: m.error || "Couldn't read that document.",
+						err: true,
+					});
+					return;
+				}
+				c.history = (c.history || []).concat([
+					{
+						role: "user",
+						content: "Uploaded a document: " + st.name + (txt ? ". " + txt : ""),
+					},
+					{ role: "assistant", content: m.reply },
+				]);
+				showHandled(tab, m);
+			},
+			error: function () {
+				endBusy(tab);
+				addEntry(tab, { t: "b", text: "Couldn't read that document.", err: true });
+			},
+		});
 	}
 
 	// One of the choices offered for an uploaded document was pressed.

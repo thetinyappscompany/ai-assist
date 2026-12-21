@@ -3,9 +3,10 @@
 
 """A bill uploaded in CoWork: what is offered for it, and where the file ends up.
 
-Two things changed for the person. They are no longer made to type what to do
-with a bill: they are shown what was read and press a choice. And the bill
-itself is attached to the document that comes of it, without being asked.
+Three things changed for the person. A file they attach waits until they send
+it, so they can say what they want done with it first. Sent with nothing said,
+it is read and they press a choice instead of typing one. And the bill itself
+is attached to the document that comes of it, without being asked.
 
 What is held here is the care around both:
 
@@ -350,6 +351,23 @@ class TestWhatIsOffered(unittest.TestCase):
 		for choice in ("invoice", "summary", "delete everything", "", None):
 			self.assertEqual(bills.request_for(choice, _bill()), "")
 
+	def test_a_ready_made_request_stands_for_a_choice_only_where_it_fits(self):
+		with mock.patch.object(bills, "_on_offer", return_value=True):
+			self.assertEqual(bills.picked("purchase_invoice", _bill()), "invoice")
+			self.assertEqual(bills.picked("expense_claim", _bill()), "expense_claim")
+			self.assertEqual(bills.picked("summary", _bill(doc_kind="unknown")), "summary")
+			sales = _bill(doc_kind="sales_invoice", party_role="customer")
+			self.assertEqual(bills.picked("sales_invoice", sales), "invoice")
+			# Not for a document of another kind, and never for a name that is not one.
+			self.assertIsNone(bills.picked("purchase_invoice", sales))
+			self.assertIsNone(bills.picked("purchase_invoice", _bill(doc_kind="quotation")))
+			self.assertIsNone(bills.picked("expense_claim", sales))
+			for choice in ("invoice ", "INVOICE", "", None, 7, ["invoice"], "__class__"):
+				self.assertIsNone(bills.picked(choice, _bill()), choice)
+			self.assertIsNone(bills.picked("summary", "not a reading"))
+		with mock.patch.object(bills, "_on_offer", return_value=False):
+			self.assertIsNone(bills.picked("purchase_invoice", _bill()), "not one they may make")
+
 	def test_showing_what_it_says_asks_nobody(self):
 		with mock.patch.object(brain, "ask") as asked:
 			said = bills.summary(_bill(adds_up=False))
@@ -397,6 +415,103 @@ class TestTheEndpoints(_AsSomebody):
 		asked.assert_not_called()
 		return out, made
 
+	def test_what_they_typed_with_it_goes_to_the_assistant_with_what_was_read(self):
+		said = "Create a Purchase Invoice and book the courier line to Freight Inward, cost centre Surat"
+		with mock.patch.object(bills, "match", return_value=None), mock.patch.object(bills, "book") as book:
+			out = self._read(instruction=said)
+		book.assert_not_called()
+		# Their words first, then what the document says. Nothing is decided for them.
+		self.assertTrue(out["message"].startswith(said + "\n\nThe document I uploaded says this."))
+		for fact in ("Blue Dart Express Ltd", "BD/118", "Courier charges qty 1 rate 1000"):
+			self.assertIn(fact, out["message"])
+		self.assertNotIn("reply", out)
+		self.assertNotIn("choices", out)
+		# The file follows the request, to be attached to what comes of it.
+		self.assertEqual(held_upload._held(out["upload"])["name"], "Blue Dart Nov.pdf")
+
+	def test_the_assistant_is_also_told_what_this_site_already_found(self):
+		found = {
+			"kind": "purchase",
+			"ready": False,
+			"party": frappe._dict(name="SUP-0002", label="Blue Dart"),
+			"party_said": "Blue Dart Express Ltd",
+			"lines": [{"said": "Courier charges", "item": None}],
+		}
+		with mock.patch.object(bills, "match", return_value=found):
+			out = self._read(instruction="Create a Purchase Invoice, the item is Courier Service")
+		self.assertIn("Already checked on this site:", out["message"])
+		self.assertIn("SUP-0002", out["message"])
+		# A matcher that breaks costs them only that help.
+		with mock.patch.object(bills, "match", side_effect=RuntimeError("books are odd")):
+			out = self._read(instruction="Create a Purchase Invoice")
+		self.assertTrue(out["message"].startswith("Create a Purchase Invoice\n\nThe document"))
+
+	def test_what_they_typed_is_one_line_of_theirs_and_no_longer_than_an_instruction(self):
+		out = self._read(instruction="  Create   a\nPurchase\tInvoice  " + "x" * 5000)
+		said = out["message"].split("\n\nThe document")[0]
+		self.assertTrue(said.startswith("Create a Purchase Invoice x"))
+		self.assertEqual(len(said), api.MAX_INSTRUCTION)
+
+	def test_a_ready_made_request_left_as_it_was_is_carried_out_like_its_button(self):
+		draft = {
+			"doctype": "Purchase Invoice",
+			"docname": "ACC-PINV-1",
+			"link": "/app/purchase-invoice/ACC-PINV-1",
+		}
+		booked = {
+			"reply": "Drafted.",
+			"screen": None,
+			"state": {"phase": "drafted", "draft": draft},
+			"draft": draft,
+		}
+		with (
+			mock.patch.object(bills, "match", return_value={"ready": True}),
+			mock.patch.object(bills, "book", return_value=dict(booked)) as book,
+			mock.patch.object(held_upload, "attach", return_value="Blue Dart Nov.pdf") as attach,
+			mock.patch.object(api, "_remember"),
+			mock.patch.object(brain, "ask") as asked,
+		):
+			out = self._read(
+				instruction="Create a Purchase Invoice from this bill", choice="purchase_invoice"
+			)
+		asked.assert_not_called()
+		book.assert_called_once()
+		attach.assert_called_once()
+		self.assertEqual((out["message"], out["attached"]), ("", "Blue Dart Nov.pdf"))
+		self.assertEqual(out["state"]["phase"], "drafted")
+
+		out = self._read(instruction="Just show me what it says", choice="summary")
+		self.assertIn("Courier charges", out["reply"])
+		self.assertEqual(out["message"], "")
+
+		out = self._read(instruction="Create an Expense Claim from this bill", choice="expense_claim")
+		self.assertTrue(out["message"].startswith("Create an Expense Claim from this bill I uploaded."))
+
+	def test_a_ready_made_request_that_does_not_fit_the_document_is_only_words(self):
+		# Chosen before the document was read. It turned out to be a quotation.
+		with (
+			mock.patch(
+				"ai_assist.ai.vision.read",
+				return_value=(_bill(doc_kind="quotation"), "I uploaded a QUOTATION"),
+			),
+			mock.patch.object(api, "_agent_allows_drafts", return_value=True),
+			mock.patch.object(bills, "_on_offer", return_value=True),
+			mock.patch.object(bills, "book") as book,
+		):
+			out = api.vision_extract(
+				_url(PDF),
+				agent="operator",
+				filename="q.pdf",
+				instruction="Create a Purchase Invoice from this bill",
+				choice="purchase_invoice",
+			)
+		book.assert_not_called()
+		self.assertTrue(out["message"].startswith("Create a Purchase Invoice from this bill\n\nThe document"))
+		# And something that is not a choice at all is words too.
+		for choice in ("delete", "", "INVOICE", "invoice "):
+			out = self._read(instruction="Do the usual", choice=choice)
+			self.assertTrue(out["message"].startswith("Do the usual\n\n"), choice)
+
 	def test_a_bill_is_read_and_its_choices_offered_with_nothing_typed(self):
 		out = self._read()
 		self.assertEqual(out["message"], "", "nothing is sent on to the assistant by itself")
@@ -415,6 +530,14 @@ class TestTheEndpoints(_AsSomebody):
 				out = self._read(can_draft=can, agent=agent)
 				self.assertEqual(out["message"], "Create a purchase invoice")
 				self.assertNotIn("choices", out)
+			# Asked about it, such an agent is told what they asked and what it says.
+			out = self._read(
+				can_draft=False, agent="analyst", instruction="What is the total?", choice="summary"
+			)
+			self.assertTrue(
+				out["message"].startswith("What is the total?\n\nThe document I uploaded says this.")
+			)
+			self.assertNotIn("reply", out)
 		held.assert_not_called()
 
 	def test_with_nowhere_to_hold_it_the_bill_is_still_booked(self):
@@ -611,22 +734,65 @@ class TestTheEndpoints(_AsSomebody):
 class TestTheScreensPassItAlong(unittest.TestCase):
 	"""The two chat screens are plain scripts. These hold the few lines the server relies on."""
 
+	SCREENS = ("assist_widget.bundle.js", "assist_page.bundle.js")
+
 	def _script(self, name):
 		path = frappe.get_app_path("ai_assist", "public", "js", name)
 		with open(path, encoding="utf-8") as f:
 			return f.read()
 
-	def test_both_send_the_file_s_name_and_carry_the_upload_with_the_next_request(self):
-		for name in ("assist_widget.bundle.js", "assist_page.bundle.js"):
+	def _between(self, script, start, end):
+		return script[script.index(start) : script.index(end, script.index(start))]
+
+	def test_attaching_a_file_reads_nothing(self):
+		# It waits for them to say what they want and send it. Reading is what costs.
+		for name in self.SCREENS:
+			attaching = self._between(self._script(name), "function uploadFile() {", "function sendUpload(")
+			self.assertNotIn("vision_extract", attaching, name)
+			self.assertNotIn("frappe.call", attaching, name)
+			self.assertIn("staged[tab] = ", attaching, name)
+
+	def test_a_file_is_read_only_when_it_is_sent_and_goes_with_what_they_typed(self):
+		for name in self.SCREENS:
 			script = self._script(name)
-			self.assertIn("filename: f.name", script, name)
+			self.assertEqual(script.count("ai_assist.api.vision_extract"), 1, name)
+			sending = self._between(script, "function sendUpload(", "\n\t}\n")
+			self.assertIn("if (txt) args.instruction = txt;", sending, name)
+			self.assertIn("filename: st.name", sending, name)
+			# A ready-made request counts as one only while it is word for word what was sent.
+			self.assertIn("st.prompt.text === txt", sending, name)
+			sent = self._between(script, "function send() {", "\n\t}\n")
+			self.assertIn("sendUpload(activeTab, txt)", sent, name)
+
+	def test_a_ready_made_request_is_put_in_the_box_and_not_sent(self):
+		widget = self._between(
+			self._script("assist_widget.bundle.js"), "function renderStaged() {", "function uploadFile()"
+		)
+		page = self._between(
+			self._script("assist_page.bundle.js"), "function prefill(id) {", "function uploadFile()"
+		)
+		for filling in (widget, page):
+			self.assertIn("ta.value = prompt.text;", filling)
+			self.assertNotIn("send", filling.replace("Not read yet", ""))
+
+	def test_both_carry_the_upload_with_the_next_request(self):
+		for name in self.SCREENS:
+			script = self._script(name)
 			self.assertIn("args.upload = c.upload", script, name)
 			self.assertIn("ai_assist.api.use_upload", script, name)
 
-	def test_a_choice_is_drawn_escaped(self):
-		self.assertIn('button("aiassist-pick", esc(choice.label)', self._script("assist_widget.bundle.js"))
+	def test_what_is_drawn_is_escaped(self):
+		widget = self._script("assist_widget.bundle.js")
+		self.assertIn('button("aiassist-pick", esc(choice.label)', widget)
+		self.assertIn("esc(st.name)", widget)
 		page = self._script("assist_page.bundle.js")
-		for drawn in ("esc(choice.id)", "esc(e.pick.upload)", "esc(choice.label)"):
+		for drawn in (
+			"esc(choice.id)",
+			"esc(e.pick.upload)",
+			"esc(choice.label)",
+			"esc(st.name)",
+			"esc(prompt.text)",
+		):
 			self.assertIn(drawn, page)
 
 	def test_the_widget_attaches_only_to_the_form_it_typed(self):

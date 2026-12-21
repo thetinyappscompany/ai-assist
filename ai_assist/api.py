@@ -525,38 +525,106 @@ def _booked_here(found, screen, upload):
 	return {**booked, "attached": attached, "upload": None}
 
 
+def _carry_out(upload, choice, read, message, screen):
+	"""Do one of the things offered for a document that was read.
+
+	Booking an invoice is tried on this site first, from its own books, and
+	costs nothing more. Anything this site cannot do alone comes back as a
+	`message` for the assistant, in the person's name.
+	"""
+	from ai_assist import bills
+
+	out = {"state": {"phase": "idle"}, "actions": [], "upload": upload}
+	if choice == bills.SUMMARY:
+		return {**out, "reply": bills.summary(read), "choices": bills.choices(read)}
+	if choice != "invoice":
+		return {**out, "message": bills.request_for(choice, read)}
+
+	try:
+		found = bills.match(read)
+		booked = _booked_here(found, screen, upload)
+	except Exception:
+		# Matching is a saving, never a reason for a bill not to be booked.
+		frappe.log_error(
+			title="A bill could not be matched on this site", message=frappe.get_traceback()[:2000]
+		)
+		found, booked = None, None
+	if booked:
+		return {**out, **booked}
+	return {**out, "message": message + _already_checked(found)}
+
+
+def _already_checked(found):
+	from ai_assist import bills
+
+	known = bills.already_found(found)
+	return "\n\n" + _("Already checked on this site:") + " " + known if known else ""
+
+
+# How much of what a person types with an upload is taken as their instruction.
+MAX_INSTRUCTION = 2000
+
+
 @frappe.whitelist(methods=["POST"])
 def vision_extract(
 	image: str,
 	agent: str | None = None,
 	screen: str | dict | None = None,
 	filename: str | None = None,
+	instruction: str | None = None,
+	choice: str | None = None,
 ):
-	"""Read an uploaded bill. The PDF is rendered here; the reading happens upstream.
+	"""Read an uploaded document, and do with it what the person said.
 
-	For an agent that may draft, the person is then shown what was read and
-	offered what can be done with it, as buttons: nothing is booked, and nothing
-	more is spent, until they press one (see `use_upload`). The file and the
-	reading are held for them meanwhile, so the file can be attached to whatever
-	document comes of it.
+	Nothing is read until they send it. A file they attach waits in their
+	browser while they say what they want done with it, and this is called once
+	they have: reading is the part that costs something.
 
-	Any other agent gets the reading as a `message`, as it always did.
+	What happens next depends on what came with it, for an agent that may draft:
+
+	- `choice`: one of the ready-made requests, sent as it was. It is carried
+	  out like the button of the same name (see `use_upload`), on this site
+	  alone when that is enough.
+	- `instruction`: their own words. That is for the assistant, so it comes
+	  back as a `message` that says what they asked and what was read.
+	- neither: they are shown what was read and offered what can be done with
+	  it, as buttons.
+
+	The file and the reading are held for them meanwhile, so the file can be
+	attached to whatever document comes of it. Any other agent gets the
+	reading, and what was asked of it, as a `message`.
 	"""
 	from ai_assist import bills, held_upload
 	from ai_assist.ai import vision
 
 	extracted, message = vision.read(image)
 	out = {"success": True, "extracted": extracted, "message": message}
+	said = " ".join(str(instruction or "").split())[:MAX_INSTRUCTION]
 	if not agent or not _agent_allows_drafts(agent):
+		if said:
+			out["message"] = said + "\n\n" + bills.about(extracted)
 		return out
 
 	try:
 		upload = held_upload.hold(image, filename, read=extracted, message=message)
 		offered = bills.choices(extracted) if upload else []
+		chosen = bills.picked(choice, extracted) if upload else None
 	except Exception:
-		# Offering a choice is a convenience, never a reason for a bill not to be booked.
+		# Holding it is a convenience, never a reason for a bill not to be booked.
 		frappe.log_error(title="An uploaded bill could not be held", message=frappe.get_traceback()[:2000])
-		upload, offered = None, []
+		upload, offered, chosen = None, [], None
+
+	if chosen:
+		return {**out, "message": "", **_carry_out(upload, chosen, extracted, message, screen)}
+	if said:
+		# Their own words are more than this site can follow by itself. The
+		# assistant is told what they asked, what was read, and what this site
+		# has already found, so that it does not look that up again.
+		try:
+			known = _already_checked(bills.match(extracted))
+		except Exception:
+			known = ""
+		return {**out, "message": said + "\n\n" + bills.about(extracted) + known, "upload": upload}
 	if upload and offered:
 		return {
 			**out,
@@ -569,7 +637,7 @@ def vision_extract(
 		}
 
 	# Nothing could be held, so nothing can be chosen later: book it now if it
-	# matches, and otherwise hand it to the assistant, as before there were buttons.
+	# matches, and otherwise hand it to the assistant.
 	try:
 		found = bills.match(extracted)
 		booked = _booked_here(found, screen, None)
@@ -580,9 +648,7 @@ def vision_extract(
 		return out
 	if booked:
 		return {**out, **booked, "message": ""}
-	known = bills.already_found(found)
-	if known:
-		out["message"] = message + "\n\n" + _("Already checked on this site:") + " " + known
+	out["message"] = message + _already_checked(found)
 	return out
 
 
@@ -596,9 +662,7 @@ def use_upload(
 	"""Do what the person chose for a document they uploaded.
 
 	The choice is one of those this site offered them for that document, and is
-	checked again here. Booking an invoice is tried on this site first, from its
-	own books, and costs nothing more. Anything this site cannot do alone comes
-	back as a `message` for the assistant, in the person's name.
+	checked again here.
 	"""
 	from ai_assist import bills, held_upload
 
@@ -614,30 +678,7 @@ def use_upload(
 		}
 	if choice not in {offer["id"] for offer in bills.choices(read)}:
 		frappe.throw(_("That is not something that can be done with this document."))
-
-	out = {"success": True, "state": {"phase": "idle"}, "actions": [], "upload": upload}
-	if choice == bills.SUMMARY:
-		return {**out, "reply": bills.summary(read), "choices": bills.choices(read)}
-
-	if choice != "invoice":
-		return {**out, "message": bills.request_for(choice, read)}
-
-	try:
-		found = bills.match(read)
-		booked = _booked_here(found, screen, upload)
-	except Exception:
-		# Matching is a saving, never a reason for a bill not to be booked.
-		frappe.log_error(
-			title="A bill could not be matched on this site", message=frappe.get_traceback()[:2000]
-		)
-		found, booked = None, None
-	if booked:
-		return {**out, **booked}
-	known = bills.already_found(found)
-	return {
-		**out,
-		"message": message + ("\n\n" + _("Already checked on this site:") + " " + known if known else ""),
-	}
+	return {"success": True, **_carry_out(upload, choice, read, message, screen)}
 
 
 @frappe.whitelist(methods=["POST"])

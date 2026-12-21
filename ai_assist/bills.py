@@ -495,6 +495,26 @@ def _facts(read):
 	return " ".join(parts)
 
 
+def about(read):
+	"""What was read, said as the person would say it when asking for something of their own."""
+	return f"The document I uploaded says this. {_facts(read)}".strip()
+
+
+def picked(choice, read):
+	"""The choice a ready-made request stands for, when it fits this document. None otherwise.
+
+	A ready-made request is chosen before the document has been read, so it can
+	turn out not to fit: "a purchase invoice" for what proves to be a quotation,
+	or a document this person may not create. Then it is only words, and is
+	treated as words.
+	"""
+	if not isinstance(read, dict) or not isinstance(choice, str):
+		return None
+	if choice in ("purchase_invoice", "sales_invoice"):
+		choice = "invoice" if _kind(read) == choice.split("_")[0] else None
+	return choice if choice in {offer["id"] for offer in choices(read)} else None
+
+
 def request_for(choice, read):
 	"""The request the assistant is sent for a choice, or "" when it is not one of those."""
 	asked = _REQUESTS.get(choice)

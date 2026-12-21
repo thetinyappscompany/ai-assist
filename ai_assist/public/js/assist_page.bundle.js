@@ -350,6 +350,31 @@
 	/* ── page state ─────────────────────────────────────────────────────── */
 	var B = null; // what ai_assist.api.boot said
 	var activeTab = "chat";
+	// A file they attached and have not sent yet, for each tab. Nothing is read
+	// until they send: reading is what costs, and they may have something to
+	// say about it first.
+	var staged = {};
+	var stagedBar;
+	// Requests they can start from, as text put in the box for them to add to.
+	// Sent unchanged, one of these is carried out like the button of that name.
+	var UPLOAD_PROMPTS = [
+		{
+			id: "purchase_invoice",
+			label: "Purchase Invoice",
+			text: "Create a Purchase Invoice from this bill",
+		},
+		{
+			id: "expense_claim",
+			label: "Expense Claim",
+			text: "Create an Expense Claim from this bill",
+		},
+		{
+			id: "journal_entry",
+			label: "Journal Entry",
+			text: "Create a Journal Entry for this bill",
+		},
+		{ id: "summary", label: "What does it say?", text: "Just show me what it says" },
+	];
 	var agentsNotice = "";
 	var app,
 		side,
@@ -987,10 +1012,17 @@
 
 	function send() {
 		var txt = ta.value.trim();
-		if (!txt) return;
+		if (!txt && !staged[activeTab]) return;
 		if (chats[activeTab].busy) {
 			flashHint("Still answering the last question. One moment.");
 			return;
+		}
+		// A file is waiting: it goes now, with what they typed about it. Sent
+		// with nothing typed, it is read and they are offered what can be done.
+		if (staged[activeTab]) {
+			ta.value = "";
+			autosize();
+			return sendUpload(activeTab, txt);
 		}
 		ta.value = "";
 		autosize();
@@ -1057,6 +1089,45 @@
 		);
 	}
 
+	function renderStaged() {
+		var st = staged[activeTab];
+		ta.placeholder = st ? "Say what to do with it, then send…" : TABS[activeTab].placeholder;
+		stagedBar.hidden = !st;
+		stagedBar.innerHTML = !st
+			? ""
+			: '<span class="aa-staged-file">' +
+			  esc(st.name) +
+			  '<button type="button" data-unstage="1" aria-label="Remove this file" title="Remove this file">&times;</button></span>' +
+			  '<span class="aa-staged-say">Not read yet. Say what to do with it, or start from one of these:</span>' +
+			  '<span class="aa-chips">' +
+			  UPLOAD_PROMPTS.map(function (prompt) {
+					return (
+						'<button type="button" class="aa-chip" data-prefill="' +
+						esc(prompt.id) +
+						'" title="' +
+						esc(prompt.text) +
+						'">' +
+						esc(prompt.label) +
+						"</button>"
+					);
+			  }).join("") +
+			  "</span>";
+	}
+
+	// A ready-made request is put in the box, not sent: they may want to add to it.
+	function prefill(id) {
+		var st = staged[activeTab];
+		var prompt = UPLOAD_PROMPTS.filter(function (p) {
+			return p.id === id;
+		})[0];
+		if (!st || !prompt) return;
+		st.prompt = prompt;
+		ta.value = prompt.text;
+		autosize();
+		ta.focus();
+		ta.setSelectionRange(ta.value.length, ta.value.length);
+	}
+
 	function uploadFile() {
 		var f = fileInp.files && fileInp.files[0];
 		fileInp.value = "";
@@ -1076,45 +1147,62 @@
 		}
 		var rd = new FileReader();
 		rd.onload = function () {
-			addEntry(tab, { t: "u", text: "Uploaded: " + f.name });
-			startBusy(tab);
-			var c = chats[tab];
-			call("ai_assist.api.vision_extract", {
-				image: rd.result,
-				agent: TABS[tab].agent,
-				filename: f.name,
-			}).then(
-				function (m) {
-					endBusy(tab);
-					m = m || {};
-					// Read, and now theirs to say what is done with it: the
-					// choices are buttons, so nothing has to be typed.
-					if (m.reply) {
-						c.history = (c.history || []).concat([
-							{ role: "user", content: "Uploaded a document: " + f.name },
-							{ role: "assistant", content: m.reply },
-						]);
-						c.upload = m.upload || null;
-						showHandled(tab, m);
-					} else if (m.message) sendText(tab, m.message);
-					else
-						addEntry(tab, {
-							t: "b",
-							text: m.error || "Couldn't read that document.",
-							error: true,
-						});
-				},
-				function (err) {
-					endBusy(tab);
-					addEntry(tab, {
-						t: "b",
-						text: err.message || "Couldn't read that document.",
-						error: true,
-					});
-				}
-			);
+			staged[tab] = { name: f.name, data: rd.result };
+			if (tab === activeTab) {
+				renderStaged();
+				ta.focus();
+			}
 		};
 		rd.readAsDataURL(f);
+	}
+
+	// The waiting file is sent, with whatever they typed about it.
+	function sendUpload(tab, txt) {
+		var st = staged[tab];
+		var c = chats[tab];
+		if (!st || c.busy) return;
+		delete staged[tab];
+		if (tab === activeTab) renderStaged();
+		addEntry(tab, { t: "u", text: "Uploaded: " + st.name + (txt ? "\n" + txt : "") });
+		startBusy(tab);
+		var args = { image: st.data, agent: TABS[tab].agent, filename: st.name };
+		if (txt) args.instruction = txt;
+		// A ready-made request they left as it was.
+		if (st.prompt && st.prompt.text === txt) args.choice = st.prompt.id;
+		call("ai_assist.api.vision_extract", args).then(
+			function (m) {
+				endBusy(tab);
+				m = m || {};
+				c.upload = m.upload || null;
+				// More than this site can do alone: the assistant is asked, in
+				// their name. What they typed already stands as what they said.
+				if (m.message) return sendText(tab, m.message, true);
+				if (!m.reply) {
+					addEntry(tab, {
+						t: "b",
+						text: m.error || "Couldn't read that document.",
+						error: true,
+					});
+					return;
+				}
+				c.history = (c.history || []).concat([
+					{
+						role: "user",
+						content: "Uploaded a document: " + st.name + (txt ? ". " + txt : ""),
+					},
+					{ role: "assistant", content: m.reply },
+				]);
+				showHandled(tab, m);
+			},
+			function (err) {
+				endBusy(tab);
+				addEntry(tab, {
+					t: "b",
+					text: err.message || "Couldn't read that document.",
+					error: true,
+				});
+			}
+		);
 	}
 
 	/* ── voice: the browser's own speech recognition ────────────────────── */
@@ -1421,7 +1509,7 @@
 		TAB_IDS.forEach(function (id) {
 			threads[id].hidden = id !== tab;
 		});
-		ta.placeholder = TABS[tab].placeholder;
+		renderStaged();
 		attachBtn.hidden = !TABS[tab].upload;
 		sendBtn.disabled = chats[tab].busy;
 		renderHint();
@@ -1502,10 +1590,16 @@
 	function bind() {
 		app.addEventListener("click", function (e) {
 			var t = e.target.closest(
-				"[data-tab],[data-act],[data-say],[data-q],[data-star],[data-dept],[data-task],[data-pick]"
+				"[data-tab],[data-act],[data-say],[data-q],[data-star],[data-dept],[data-task],[data-pick],[data-unstage],[data-prefill]"
 			);
 			if (!t) return;
 			if (t.hasAttribute("data-tab")) return setTab(t.getAttribute("data-tab"));
+			if (t.hasAttribute("data-unstage")) {
+				delete staged[activeTab];
+				renderStaged();
+				return ta.focus();
+			}
+			if (t.hasAttribute("data-prefill")) return prefill(t.getAttribute("data-prefill"));
 			if (t.hasAttribute("data-pick")) {
 				if (chats[activeTab].busy)
 					return flashHint("Still answering the last question. One moment.");
@@ -1614,6 +1708,9 @@
 			return threads[id];
 		});
 		form = app.querySelector(".aa-composer");
+		stagedBar = el("div", "aa-staged");
+		stagedBar.hidden = true;
+		form.parentNode.insertBefore(stagedBar, form);
 		ta = form.querySelector("textarea");
 		sendBtn = form.querySelector(".aa-send");
 		attachBtn = form.querySelector('[data-act="attach"]');
