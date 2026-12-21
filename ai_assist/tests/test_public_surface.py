@@ -45,6 +45,18 @@ TEXT = (
 )
 SKIP_DIRS = {".git", "node_modules", "__pycache__", "dist", "venv", ".venv"}
 
+# How a built program begins on Linux and on a Mac, either byte order.
+PROGRAMS = {
+	b"\x7fELF",
+	b"\xfe\xed\xfa\xce",
+	b"\xfe\xed\xfa\xcf",
+	b"\xce\xfa\xed\xfe",
+	b"\xcf\xfa\xed\xfe",
+	b"\xca\xfe\xba\xbe",
+}
+# Nothing written by hand for this app comes near this size.
+LARGEST_FILE = 5 * 1024 * 1024
+
 # Who we buy models and speech from. A name here tells a competitor the
 # shortlist, and tells a customer what to go and buy direct.
 VENDORS = re.compile(
@@ -119,6 +131,25 @@ class TestNothingOfTheBrainIsHere(unittest.TestCase):
 		paths = list(_files())
 		self.assertGreater(len(paths), 40)
 		self.assertTrue(any(p.endswith(os.path.join("ai", "brain.py")) for p in paths))
+
+	def test_no_compiled_program_is_committed(self):
+		# Everything a customer installs from here can be read. A built program
+		# cannot: nobody can say what it does, and it ships to every site. The
+		# WhatsApp node is the supplier's, built and checked in its repository.
+		found = []
+		for root, dirs, names in os.walk(REPO):
+			dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+			for name in names:
+				path = os.path.join(root, name)
+				try:
+					size = os.path.getsize(path)
+					with open(path, "rb") as f:
+						start = f.read(4)
+				except OSError:
+					continue
+				if start in PROGRAMS or start[:2] == b"MZ" or size > LARGEST_FILE:
+					found.append(os.path.relpath(path, REPO))
+		self.assertEqual(found, [])
 
 	def test_no_model_vendor_is_named(self):
 		self.assertEqual(_hits(VENDORS), [], "which model answers is decided, and named, upstream only")
