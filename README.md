@@ -34,7 +34,7 @@ customer installs on their own ERPNext site.
 - **The same on WhatsApp.** Ask by text or voice note and the form comes back in the chat with your ERP's own
   prices and totals. Correct it by replying, and it is saved as a draft only when you reply "save".
 - **Or have a draft made.** Quotations, invoices, orders, payments, stock entries. A person checks and submits.
-- **Read a bill or receipt.** Upload a photo or PDF of a supplier bill and get it filled in as a draft. A bill from a supplier already in your books is matched on your own site, to the item it was booked to last time, and costs only the reading.
+- **Read a bill or receipt.** Attach a photo or PDF, say what you want done with it, and send. Or start from a ready-made request: a purchase invoice, an expense claim, a journal entry. Nothing is read until you send. A bill from a supplier already in your books is matched on your own site, to the item it was booked to last time, and costs only the reading. The file itself is attached to the document made from it.
 - **A full page at `/assist`** for longer work, with light and dark themes and voice input.
 
 **For administrators**
