@@ -354,12 +354,17 @@ def desk_chat(
 	agent: str = "analyst",
 	state: str | dict | None = None,
 	screen: str | dict | None = None,
+	upload: str | None = None,
 ):
 	"""The widget's and the /assist page's endpoint. Which agent is asking
 	travels up; what that agent may do is decided upstream.
 
 	`screen` is what the widget says is open in front of the person, sent only
-	when they have chosen to have forms typed on screen. See ai_assist.live."""
+	when they have chosen to have forms typed on screen. See ai_assist.live.
+
+	`upload` names a bill this person uploaded and is still held for them. It
+	is attached to the draft this turn makes, if it makes one. See
+	ai_assist.held_upload."""
 	from ai_assist import live
 	from ai_assist.ai.agent import run_agent
 
@@ -464,6 +469,13 @@ def desk_chat(
 		)
 	# Both screens turn actions into links of their own — strip redundant "View in Desk" ones.
 	reply = out["reply"]
+	attached = None
+	if upload and can_draft and out.get("last_draft"):
+		from ai_assist import held_upload
+
+		attached = held_upload.attach(upload, out["last_draft"]["doctype"], out["last_draft"]["docname"])
+		if attached:
+			reply = (reply + "\n\n" if reply else "") + held_upload.note(attached)
 	if out.get("actions"):
 		reply = re.sub(r"\[View in Desk\]\([^)]*\)", "", reply)
 		reply = re.sub(r"(?im)^[\s>*-]*view in desk[\s.!]*$", "", reply).strip()
@@ -480,20 +492,57 @@ def desk_chat(
 		"build": out.get("last_build"),
 		# What to type, after this site has had its say about each step.
 		"screen": live.steps(out["screen"]) if can_draft and out.get("screen") else None,
+		# The uploaded bill, once it is on the draft. Until then the browser keeps asking.
+		"attached": attached,
 	}
 
 
+def _screen_given(screen):
+	if isinstance(screen, str):
+		try:
+			return json.loads(screen or "null")
+		except ValueError:
+			return None
+	return screen
+
+
+def _booked_here(found, screen, upload):
+	"""A matched bill booked on this site, with its file attached where there is a draft to carry it."""
+	from ai_assist import bills, held_upload, live
+
+	booked = bills.book(found, screen=live.seen(_screen_given(screen)))
+	if not booked:
+		return None
+	draft = booked.get("draft")
+	if not draft:
+		# Typed on the screen: there is no document until they save, and the
+		# browser asks for the file to be attached then.
+		return {**booked, "upload": upload}
+	_remember("creation", f'{nowdate()}: drafted {draft["doctype"]} "{draft["docname"]}"')
+	attached = held_upload.attach(upload, draft["doctype"], draft["docname"]) if upload else None
+	if attached:
+		booked["reply"] += "\n\n" + held_upload.note(attached)
+	return {**booked, "attached": attached, "upload": None}
+
+
 @frappe.whitelist(methods=["POST"])
-def vision_extract(image: str, agent: str | None = None, screen: str | dict | None = None):
+def vision_extract(
+	image: str,
+	agent: str | None = None,
+	screen: str | dict | None = None,
+	filename: str | None = None,
+):
 	"""Read an uploaded bill. The PDF is rendered here; the reading happens upstream.
 
-	For an agent that may draft, the reading is first held against this site's
-	own books. A bill whose supplier and lines are all found is filled in on
-	the screen, or drafted where there is no screen, and nothing but the
-	reading is charged. Anything else comes back as a `message` for the
-	assistant, as it always did, with what was found here said in it.
+	For an agent that may draft, the person is then shown what was read and
+	offered what can be done with it, as buttons: nothing is booked, and nothing
+	more is spent, until they press one (see `use_upload`). The file and the
+	reading are held for them meanwhile, so the file can be attached to whatever
+	document comes of it.
+
+	Any other agent gets the reading as a `message`, as it always did.
 	"""
-	from ai_assist import bills, live
+	from ai_assist import bills, held_upload
 	from ai_assist.ai import vision
 
 	extracted, message = vision.read(image)
@@ -501,30 +550,104 @@ def vision_extract(image: str, agent: str | None = None, screen: str | dict | No
 	if not agent or not _agent_allows_drafts(agent):
 		return out
 
-	if isinstance(screen, str):
-		try:
-			screen = json.loads(screen or "null")
-		except ValueError:
-			screen = None
+	try:
+		upload = held_upload.hold(image, filename, read=extracted, message=message)
+		offered = bills.choices(extracted) if upload else []
+	except Exception:
+		# Offering a choice is a convenience, never a reason for a bill not to be booked.
+		frappe.log_error(title="An uploaded bill could not be held", message=frappe.get_traceback()[:2000])
+		upload, offered = None, []
+	if upload and offered:
+		return {
+			**out,
+			"message": "",
+			"reply": bills.read_as(extracted) + "\n\n" + _("What should I do with it?"),
+			"choices": offered,
+			"upload": upload,
+			"state": {"phase": "idle"},
+			"actions": [],
+		}
+
+	# Nothing could be held, so nothing can be chosen later: book it now if it
+	# matches, and otherwise hand it to the assistant, as before there were buttons.
 	try:
 		found = bills.match(extracted)
-		booked = bills.book(found, screen=live.seen(screen))
+		booked = _booked_here(found, screen, None)
+	except Exception:
+		frappe.log_error(
+			title="A bill could not be matched on this site", message=frappe.get_traceback()[:2000]
+		)
+		return out
+	if booked:
+		return {**out, **booked, "message": ""}
+	known = bills.already_found(found)
+	if known:
+		out["message"] = message + "\n\n" + _("Already checked on this site:") + " " + known
+	return out
+
+
+@frappe.whitelist(methods=["POST"])
+def use_upload(
+	upload: str,
+	choice: str,
+	agent: str | None = None,
+	screen: str | dict | None = None,
+):
+	"""Do what the person chose for a document they uploaded.
+
+	The choice is one of those this site offered them for that document, and is
+	checked again here. Booking an invoice is tried on this site first, from its
+	own books, and costs nothing more. Anything this site cannot do alone comes
+	back as a `message` for the assistant, in the person's name.
+	"""
+	from ai_assist import bills, held_upload
+
+	if not agent or not _agent_allows_drafts(agent):
+		frappe.throw(_("This agent does not make documents. Use CoWork."), frappe.PermissionError)
+	read, message = held_upload.reading(upload)
+	if not read:
+		return {
+			"success": True,
+			"reply": _("That upload is no longer here. Upload it again."),
+			"state": {"phase": "idle"},
+			"upload": None,
+		}
+	if choice not in {offer["id"] for offer in bills.choices(read)}:
+		frappe.throw(_("That is not something that can be done with this document."))
+
+	out = {"success": True, "state": {"phase": "idle"}, "actions": [], "upload": upload}
+	if choice == bills.SUMMARY:
+		return {**out, "reply": bills.summary(read), "choices": bills.choices(read)}
+
+	if choice != "invoice":
+		return {**out, "message": bills.request_for(choice, read)}
+
+	try:
+		found = bills.match(read)
+		booked = _booked_here(found, screen, upload)
 	except Exception:
 		# Matching is a saving, never a reason for a bill not to be booked.
 		frappe.log_error(
 			title="A bill could not be matched on this site", message=frappe.get_traceback()[:2000]
 		)
-		return out
-
+		found, booked = None, None
 	if booked:
-		if booked.get("draft"):
-			_remember(
-				"creation",
-				f'{nowdate()}: drafted {booked["draft"]["doctype"]} "{booked["draft"]["docname"]}"',
-			)
-		return {**out, **booked, "message": ""}
-
+		return {**out, **booked}
 	known = bills.already_found(found)
-	if known:
-		out["message"] = message + "\n\n" + _("Already checked on this site:") + " " + known
-	return out
+	return {
+		**out,
+		"message": message + ("\n\n" + _("Already checked on this site:") + " " + known if known else ""),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def attach_upload(upload: str, doctype: str, name: str):
+	"""Attach an uploaded bill to the document the person has just saved from it.
+
+	For a form that was filled in on their screen: there was nothing to attach
+	the file to until they pressed Save. Whose file it is, and whether the
+	document is theirs, new and still a draft, is settled in held_upload.
+	"""
+	from ai_assist import held_upload
+
+	return {"success": True, "attached": held_upload.attach(upload, doctype, name)}

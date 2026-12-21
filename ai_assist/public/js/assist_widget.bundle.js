@@ -347,6 +347,11 @@
 		".aiassist-acts{display:flex;align-items:center;gap:2px}",
 		".aiassist-openlist{border:1px solid var(--aiassist-accent-line);background:var(--aiassist-accent-soft);color:var(--aiassist-accent-strong);border-radius:8px;" +
 			"padding:6px 10px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer}",
+		".aiassist-picks{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}",
+		".aiassist-pick{border:1px solid var(--aiassist-accent-line);background:var(--aiassist-accent-soft);color:var(--aiassist-accent-strong);border-radius:999px;" +
+			"padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer}",
+		".aiassist-pick:hover{filter:brightness(.97)}",
+		".aiassist-pick:focus-visible{outline:2px solid var(--aiassist-accent-strong);outline-offset:2px}",
 		".aiassist-mini{margin-left:auto;width:28px;height:28px;border:none;background:none;border-radius:7px;color:var(--text-muted,#6b7280);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}",
 		".aiassist-mini:hover{background:var(--control-bg,#f3f4f6);color:var(--text-color,#111)}",
 		".aiassist-nav{display:flex;align-items:center;gap:8px;margin-left:32px;padding:6px 6px 6px 10px;min-height:36px;box-sizing:border-box;background:var(--control-bg,#f6f6f9);border-radius:10px;font-size:12px}",
@@ -905,6 +910,18 @@
 		var row = div("aiassist-row", orbi(24));
 		var col = div("aiassist-col", '<div class="aiassist-msg b">' + md(e.text) + "</div>");
 		if (e.result) col.appendChild(div("aiassist-tablebox", tableHtml(e.result)));
+		// What can be done with a document that was just read: pressed, not typed.
+		if (e.pick && e.pick.upload && (e.pick.choices || []).length) {
+			var picks = div("aiassist-picks", "");
+			e.pick.choices.forEach(function (choice) {
+				picks.appendChild(
+					button("aiassist-pick", esc(choice.label), "", function () {
+						pickUpload(tab, e.pick.upload, choice);
+					})
+				);
+			});
+			col.appendChild(picks);
+		}
 		if (!e.err) {
 			var acts = div("aiassist-acts", "");
 			// The answer already opened its list; this brings it back after the
@@ -1139,7 +1156,48 @@
 		return liveKit().capture();
 	}
 
-	function typeOnScreen(tab, plan) {
+	// A bill typed onto a new form has no document to be attached to until the
+	// person saves it. This waits for that save, of that form and no other, and
+	// then asks for the file to be attached. The server decides whether it is.
+	var billsWaiting = {};
+	var savesWatched = {};
+
+	function attachOnSave(doctype, local, upload) {
+		billsWaiting[local] = upload;
+		if (savesWatched[doctype]) return;
+		savesWatched[doctype] = true;
+		frappe.ui.form.on(doctype, {
+			after_save: function (frm) {
+				var named = frappe.model.new_names || {};
+				Object.keys(billsWaiting).forEach(function (was) {
+					if (named[was] !== frm.doc.name) return;
+					var held = billsWaiting[was];
+					delete billsWaiting[was];
+					frappe.call({
+						method: "ai_assist.api.attach_upload",
+						args: { upload: held, doctype: frm.doctype, name: frm.doc.name },
+						callback: function (r) {
+							var attached = (r.message || {}).attached;
+							if (!attached) return;
+							frappe.show_alert(
+								{
+									message: __("The bill you uploaded is attached: {0}", [
+										frappe.utils.escape_html(attached),
+									]),
+									indicator: "green",
+								},
+								7
+							);
+							if (frm.sidebar && frm.sidebar.reload_docinfo)
+								frm.sidebar.reload_docinfo();
+						},
+					});
+				});
+			},
+		});
+	}
+
+	function typeOnScreen(tab, plan, upload) {
 		var steps = (plan && plan.steps) || [];
 		if (!steps.length || !liveKit()) return;
 		var first = steps[0];
@@ -1148,7 +1206,14 @@
 			typed: true,
 			label: first.op === "new" ? "New " + first.doctype : (first.on || {}).doctype || "",
 		});
-		liveKit().play(plan);
+		var typed = liveKit().play(plan);
+		if (!upload || first.op !== "new" || !typed || !typed.then) return;
+		typed.then(function (out) {
+			var frm = window.cur_frm;
+			if (!out || out.problem || !frm || frm.doctype !== first.doctype || !frm.is_new())
+				return;
+			attachOnSave(frm.doctype, frm.doc.name, upload);
+		});
 	}
 
 	/* ── talking to the agent ───────────────────────────────────────────── */
@@ -1219,7 +1284,9 @@
 		syncWorking();
 	}
 
-	function sendText(tab, txt) {
+	// `quiet` is for a request made by pressing a choice: what they pressed is
+	// already shown as what they said, so the request itself is not shown again.
+	function sendText(tab, txt, quiet) {
 		var c = chats[tab];
 		if (c.busy) return;
 		// A new instruction while it is still typing is an interruption: stop,
@@ -1228,8 +1295,10 @@
 		var args = { message: txt, history: c.history, agent: TABS[tab].agent, state: c.state };
 		var screen = screenFor(tab);
 		if (screen) args.screen = JSON.stringify(screen);
+		// A bill they uploaded and that is still waiting for its document.
+		if (c.upload) args.upload = c.upload;
 		dropBack(tab);
-		addEntry(tab, { t: "u", text: txt });
+		if (!quiet) addEntry(tab, { t: "u", text: txt });
 		startBusy(tab);
 		frappe.call({
 			method: "ai_assist.api.desk_chat",
@@ -1251,7 +1320,9 @@
 					err: !m.reply,
 				});
 				runActions(tab, m.actions);
-				typeOnScreen(tab, m.screen);
+				typeOnScreen(tab, m.screen, c.upload);
+				// On a draft now, so there is nothing left waiting.
+				if (m.attached) c.upload = null;
 				if (tab === activeTab) renderDraftCard();
 				saveChats();
 				markUnread(tab, m.reply || m.error);
@@ -1261,6 +1332,25 @@
 				addEntry(tab, { t: "b", text: "Something went wrong. Try again.", err: true });
 			},
 		});
+	}
+
+	// A reply that came from this site alone: a document read and its choices
+	// offered, a matched bill typed or drafted, or what the document says.
+	function showHandled(tab, m) {
+		var c = chats[tab];
+		c.state = m.state || null;
+		var open = (m.actions || []).filter(function (a) {
+			return a.type !== "new";
+		})[0];
+		var entry = { t: "b", text: m.reply, open: slimAction(open) };
+		if (m.upload && (m.choices || []).length)
+			entry.pick = { upload: m.upload, choices: m.choices };
+		addEntry(tab, entry);
+		runActions(tab, m.actions);
+		typeOnScreen(tab, m.screen, m.upload);
+		if (tab === activeTab) renderDraftCard();
+		saveChats();
+		markUnread(tab, m.reply);
 	}
 
 	function uploadFile() {
@@ -1282,7 +1372,7 @@
 			addEntry(tab, { t: "file", name: f.name, pdf: f.type === "application/pdf" });
 			startBusy(tab);
 			var c = chats[tab];
-			var args = { image: rd.result, agent: TABS[tab].agent };
+			var args = { image: rd.result, agent: TABS[tab].agent, filename: f.name };
 			var screen = screenFor(tab);
 			if (screen) args.screen = JSON.stringify(screen);
 			frappe.call({
@@ -1291,24 +1381,15 @@
 				callback: function (r) {
 					endBusy(tab);
 					var m = r.message || {};
-					// A bill this site could match itself comes back already
-					// booked: typed on the screen, or drafted. Nothing is asked
-					// of the assistant, so nothing more is spent.
+					// Read, and now theirs to say what is done with it: the
+					// choices are buttons, so nothing has to be typed.
 					if (m.reply) {
 						c.history = (c.history || []).concat([
-							{ role: "user", content: "Uploaded a bill: " + f.name },
+							{ role: "user", content: "Uploaded a document: " + f.name },
 							{ role: "assistant", content: m.reply },
 						]);
-						c.state = m.state || null;
-						var open = (m.actions || []).filter(function (a) {
-							return a.type !== "new";
-						})[0];
-						addEntry(tab, { t: "b", text: m.reply, open: slimAction(open) });
-						runActions(tab, m.actions);
-						typeOnScreen(tab, m.screen);
-						if (tab === activeTab) renderDraftCard();
-						saveChats();
-						markUnread(tab, m.reply);
+						c.upload = m.upload || null;
+						showHandled(tab, m);
 					} else if (m.message) sendText(tab, m.message);
 					else
 						addEntry(tab, {
@@ -1324,6 +1405,44 @@
 			});
 		};
 		rd.readAsDataURL(f);
+	}
+
+	// One of the choices offered for an uploaded document was pressed.
+	function pickUpload(tab, upload, choice) {
+		var c = chats[tab];
+		if (c.busy) return;
+		if (liveKit() && liveKit().busy()) liveKit().stop();
+		var args = { upload: upload, choice: choice.id, agent: TABS[tab].agent };
+		var screen = screenFor(tab);
+		if (screen) args.screen = JSON.stringify(screen);
+		dropBack(tab);
+		addEntry(tab, { t: "u", text: choice.label });
+		startBusy(tab);
+		frappe.call({
+			method: "ai_assist.api.use_upload",
+			args: args,
+			callback: function (r) {
+				endBusy(tab);
+				var m = r.message || {};
+				c.upload = m.upload || null;
+				// More than this site can do alone: the assistant is asked, in
+				// their name, and what they pressed stands as what they said.
+				if (m.message) return sendText(tab, m.message, true);
+				if (!m.reply) {
+					addEntry(tab, { t: "b", text: "Something went wrong. Try again.", err: true });
+					return;
+				}
+				c.history = (c.history || []).concat([
+					{ role: "user", content: choice.label },
+					{ role: "assistant", content: m.reply },
+				]);
+				showHandled(tab, m);
+			},
+			error: function () {
+				endBusy(tab);
+				addEntry(tab, { t: "b", text: "Something went wrong. Try again.", err: true });
+			},
+		});
 	}
 
 	/* ── voice: the browser's own speech recognition, as on /assist ────── */

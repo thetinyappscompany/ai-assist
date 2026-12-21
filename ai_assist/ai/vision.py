@@ -14,8 +14,10 @@
 # system packages to, and a customer who has just been sold "send it a photo of
 # the bill" should not be told to go and talk to a sysadmin.
 #
-# Nothing is stored and nothing touches disk: the PDF is read from memory and
-# the picture is written to memory. No other program is started.
+# Reading stores nothing and touches no disk: the PDF is read from memory and
+# the picture is written to memory. No other program is started. The file
+# itself is kept only once a document is made from it, attached to that
+# document: see ai_assist.held_upload.
 
 import base64
 import io

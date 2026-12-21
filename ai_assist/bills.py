@@ -89,7 +89,13 @@ _NOISE = {
 
 
 def _text(value, limit=MAX_TEXT):
-	return " ".join(str(value if value is not None else "").split())[:limit]
+	"""What a bill says, as one line of plain text.
+
+	It is shown back in a reply, where a few marks mean something: a bill that
+	printed `[pay here](http://...)` would otherwise come back as a link.
+	"""
+	said = " ".join(str(value if value is not None else "").split())
+	return said.replace("](", "] (").replace("`", "'").replace("**", "*")[:limit]
 
 
 def _same(value):
@@ -389,6 +395,146 @@ def already_found(found):
 		else:
 			out.append(_("No item is named “{0}”.").format(line["said"]))
 	return " ".join(out[:14])
+
+
+# ─── what to do with it ───────────────────────────────────────────────────────
+
+# What a person may be offered for each kind of document, in the order shown:
+# (choice, the document it makes, what the button says).
+_OFFERS = {
+	"purchase": (
+		("invoice", "Purchase Invoice", "Book as Purchase Invoice"),
+		("expense_claim", "Expense Claim", "Book as Expense Claim"),
+		("journal_entry", "Journal Entry", "Book as Journal Entry"),
+	),
+	"sales": (("invoice", "Sales Invoice", "Book as Sales Invoice"),),
+	"quotation": (
+		("supplier_quotation", "Supplier Quotation", "Record as Supplier Quotation"),
+		("purchase_order", "Purchase Order", "Make a Purchase Order from it"),
+	),
+	"purchase_order": (
+		("purchase_order", "Purchase Order", "Record as Purchase Order"),
+		("sales_order", "Sales Order", "Record as Sales Order"),
+	),
+}
+SUMMARY = "summary"
+
+# What is asked of the assistant for a choice this site cannot carry out by
+# itself. Written as the person would ask it, and in English whatever language
+# the site is in: it is their request, sent on their behalf, and the assistant
+# reads a request in English most cheaply.
+_REQUESTS = {
+	"expense_claim": "Create an Expense Claim from this bill I uploaded.",
+	"journal_entry": "Create a Journal Entry for this bill I uploaded.",
+	"supplier_quotation": "Create a Supplier Quotation from this quotation I uploaded.",
+	"purchase_order": "Create a Purchase Order from this document I uploaded.",
+	"sales_order": "Create a Sales Order from this purchase order a customer sent, which I uploaded.",
+}
+
+
+def _offer_kind(read):
+	if not isinstance(read, dict):
+		return None
+	return _kind(read) or (read.get("doc_kind") if read.get("doc_kind") in _OFFERS else None)
+
+
+def _on_offer(doctype):
+	return bool(frappe.db.exists("DocType", doctype)) and _may_create(doctype)
+
+
+def _labels():
+	"""The button texts, where the translator can find them."""
+	return {
+		"Book as Purchase Invoice": _("Book as Purchase Invoice"),
+		"Book as Expense Claim": _("Book as Expense Claim"),
+		"Book as Journal Entry": _("Book as Journal Entry"),
+		"Book as Sales Invoice": _("Book as Sales Invoice"),
+		"Record as Supplier Quotation": _("Record as Supplier Quotation"),
+		"Make a Purchase Order from it": _("Make a Purchase Order from it"),
+		"Record as Purchase Order": _("Record as Purchase Order"),
+		"Record as Sales Order": _("Record as Sales Order"),
+	}
+
+
+def choices(read):
+	"""What this person can have done with a document that was read, as buttons.
+
+	Only documents this site has and this person may create. Showing what it
+	says is always there, costs nothing, and makes nothing.
+	"""
+	if not isinstance(read, dict):
+		return []
+	labels = _labels()
+	out = [
+		{"id": choice, "label": labels[label]}
+		for choice, doctype, label in _OFFERS.get(_offer_kind(read), ())
+		if _on_offer(doctype)
+	]
+	out.append({"id": SUMMARY, "label": _("Just show me what it says")})
+	return out
+
+
+def _facts(read):
+	"""What was read, as one plain paragraph."""
+	parts = []
+	if _text(read.get("party")):
+		parts.append("It is from {0}.".format(_text(read.get("party"))))
+	if _text(read.get("bill_no"), 60):
+		parts.append("Its number is {0}.".format(_text(read.get("bill_no"), 60)))
+	if _date(read.get("bill_date")):
+		parts.append("It is dated {0}.".format(_date(read.get("bill_date"))))
+	if flt(read.get("grand_total")):
+		parts.append("Its total is {0:g}.".format(flt(read.get("grand_total"))))
+	lines = [
+		"{0} qty {1:g} rate {2:g}".format(_text(l.get("item")), flt(l.get("qty")) or 1.0, flt(l.get("rate")))
+		for l in (read.get("lines") or [])[:MAX_LINES]
+		if isinstance(l, dict) and _text(l.get("item"))
+	]
+	if lines:
+		parts.append("Lines: " + "; ".join(lines) + ".")
+	return " ".join(parts)
+
+
+def request_for(choice, read):
+	"""The request the assistant is sent for a choice, or "" when it is not one of those."""
+	asked = _REQUESTS.get(choice)
+	return f"{asked} {_facts(read)}".strip() if asked else ""
+
+
+def read_as(read):
+	"""One line saying what was read, before anybody has said what to do with it."""
+	party = _text(read.get("party"))
+	parts = [_("Read the document from {0}").format(party) if party else _("Read the document")]
+	if _text(read.get("bill_no"), 60):
+		parts.append(_("number {0}").format(_text(read.get("bill_no"), 60)))
+	if _date(read.get("bill_date")):
+		parts.append(_("dated {0}").format(formatdate(_date(read.get("bill_date")))))
+	count = len([l for l in read.get("lines") or [] if isinstance(l, dict)])
+	if count:
+		parts.append(_("1 line") if count == 1 else _("{0} lines").format(count))
+	if flt(read.get("grand_total")):
+		parts.append(_("total {0}").format(fmt_money(flt(read.get("grand_total")))))
+	return ", ".join(parts) + "."
+
+
+def summary(read):
+	"""Everything that was read, set out to be checked against the paper. Asks nobody."""
+	out = [read_as(read)]
+	rows = []
+	for line in (read.get("lines") or [])[:MAX_LINES]:
+		if not isinstance(line, dict) or not _text(line.get("item")):
+			continue
+		qty, rate = flt(line.get("qty")) or 1.0, flt(line.get("rate"))
+		rows.append(
+			"- {0}: {1:g} × {2} = {3}".format(  # noqa: RUF001
+				_text(line.get("item")), qty, fmt_money(rate), fmt_money(qty * rate)
+			)
+		)
+	if rows:
+		out.append("\n".join(rows))
+	if not read.get("adds_up", True) and rows:
+		out.append(_("These lines do not come to the total printed on it. Check each figure."))
+	return "\n\n".join(out)
 
 
 # ─── booking it ───────────────────────────────────────────────────────────────

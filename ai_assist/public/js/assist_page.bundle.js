@@ -750,6 +750,30 @@
 				)
 			);
 		}
+		// What can be done with a document that was just read: pressed, not typed.
+		if (e.pick && e.pick.upload && (e.pick.choices || []).length) {
+			msg.appendChild(
+				el(
+					"div",
+					"aa-chips aa-pick",
+					e.pick.choices
+						.map(function (choice) {
+							return (
+								'<button type="button" class="aa-chip" data-pick="' +
+								esc(choice.id) +
+								'" data-upload="' +
+								esc(e.pick.upload) +
+								'" data-label="' +
+								esc(choice.label) +
+								'">' +
+								esc(choice.label) +
+								"</button>"
+							);
+						})
+						.join("")
+				)
+			);
+		}
 		if (e.follow && e.follow.length) {
 			msg.appendChild(
 				el(
@@ -880,22 +904,29 @@
 	}
 
 	/* ── asking ─────────────────────────────────────────────────────────── */
-	function sendText(tab, txt) {
+	// `quiet` is for a request made by pressing a choice: what they pressed is
+	// already shown as what they said, so the request itself is not shown again.
+	function sendText(tab, txt, quiet) {
 		var c = chats[tab];
 		if (c.busy) return;
-		addEntry(tab, { t: "u", text: txt });
+		if (!quiet) addEntry(tab, { t: "u", text: txt });
 		startBusy(tab);
-		call("ai_assist.api.desk_chat", {
+		var args = {
 			message: txt,
 			history: c.history,
 			agent: TABS[tab].agent,
 			state: c.state,
-		}).then(
+		};
+		// A bill they uploaded and that is still waiting for its document.
+		if (c.upload) args.upload = c.upload;
+		call("ai_assist.api.desk_chat", args).then(
 			function (m) {
 				m = m || {};
 				endBusy(tab);
 				c.history = m.history || c.history;
 				c.state = m.state || null;
+				// On a draft now, so there is nothing left waiting.
+				if (m.attached) c.upload = null;
 				var res = m.result && m.result.columns ? keepResult(m.result) : null;
 				addEntry(tab, {
 					t: "b",
@@ -966,6 +997,66 @@
 		sendText(activeTab, txt);
 	}
 
+	// A reply that came from this site alone: a document read and its choices
+	// offered, a matched bill drafted, or what the document says.
+	function showHandled(tab, m) {
+		var c = chats[tab];
+		c.state = m.state || null;
+		var entry = {
+			t: "b",
+			text: m.reply,
+			links: (m.actions || []).map(actionLink).filter(Boolean),
+		};
+		if (m.upload && (m.choices || []).length)
+			entry.pick = { upload: m.upload, choices: m.choices };
+		addEntry(tab, entry);
+		if (tab === activeTab) renderDraft();
+		markUnread(tab);
+	}
+
+	// One of the choices offered for an uploaded document was pressed.
+	function pickUpload(tab, upload, choice) {
+		var c = chats[tab];
+		if (c.busy) return;
+		addEntry(tab, { t: "u", text: choice.label });
+		startBusy(tab);
+		call("ai_assist.api.use_upload", {
+			upload: upload,
+			choice: choice.id,
+			agent: TABS[tab].agent,
+		}).then(
+			function (m) {
+				endBusy(tab);
+				m = m || {};
+				c.upload = m.upload || null;
+				// More than this site can do alone: the assistant is asked, in
+				// their name, and what they pressed stands as what they said.
+				if (m.message) return sendText(tab, m.message, true);
+				if (!m.reply) {
+					addEntry(tab, {
+						t: "b",
+						text: "Something went wrong. Try again.",
+						error: true,
+					});
+					return;
+				}
+				c.history = (c.history || []).concat([
+					{ role: "user", content: choice.label },
+					{ role: "assistant", content: m.reply },
+				]);
+				showHandled(tab, m);
+			},
+			function (err) {
+				endBusy(tab);
+				addEntry(tab, {
+					t: "b",
+					text: err.message || "Something went wrong.",
+					error: true,
+				});
+			}
+		);
+	}
+
 	function uploadFile() {
 		var f = fileInp.files && fileInp.files[0];
 		fileInp.value = "";
@@ -991,25 +1082,20 @@
 			call("ai_assist.api.vision_extract", {
 				image: rd.result,
 				agent: TABS[tab].agent,
+				filename: f.name,
 			}).then(
 				function (m) {
 					endBusy(tab);
 					m = m || {};
-					// A bill this site could match itself comes back already
-					// drafted. Nothing is asked of the assistant.
+					// Read, and now theirs to say what is done with it: the
+					// choices are buttons, so nothing has to be typed.
 					if (m.reply) {
 						c.history = (c.history || []).concat([
-							{ role: "user", content: "Uploaded a bill: " + f.name },
+							{ role: "user", content: "Uploaded a document: " + f.name },
 							{ role: "assistant", content: m.reply },
 						]);
-						c.state = m.state || null;
-						addEntry(tab, {
-							t: "b",
-							text: m.reply,
-							links: (m.actions || []).map(actionLink).filter(Boolean),
-						});
-						if (tab === activeTab) renderDraft();
-						markUnread(tab);
+						c.upload = m.upload || null;
+						showHandled(tab, m);
 					} else if (m.message) sendText(tab, m.message);
 					else
 						addEntry(tab, {
@@ -1416,10 +1502,18 @@
 	function bind() {
 		app.addEventListener("click", function (e) {
 			var t = e.target.closest(
-				"[data-tab],[data-act],[data-say],[data-q],[data-star],[data-dept],[data-task]"
+				"[data-tab],[data-act],[data-say],[data-q],[data-star],[data-dept],[data-task],[data-pick]"
 			);
 			if (!t) return;
 			if (t.hasAttribute("data-tab")) return setTab(t.getAttribute("data-tab"));
+			if (t.hasAttribute("data-pick")) {
+				if (chats[activeTab].busy)
+					return flashHint("Still answering the last question. One moment.");
+				return pickUpload(activeTab, t.getAttribute("data-upload"), {
+					id: t.getAttribute("data-pick"),
+					label: t.getAttribute("data-label"),
+				});
+			}
 			if (t.hasAttribute("data-star")) return toggleFav(t.getAttribute("data-star"));
 			if (t.hasAttribute("data-q"))
 				return runQuery(

@@ -30,8 +30,29 @@ needs Chrome or Edge.
 
 ## Upload a bill
 
-Attach a photo or PDF of a bill in CoWork. It is read once, and then your own
-site looks in your own books for it:
+Attach a photo or PDF of a bill in CoWork. It is read once, and you are shown
+what was read and asked what to do with it, as buttons. Nothing has to be
+typed, and nothing is booked until you press one.
+
+What is offered depends on the document, on what your site has installed and
+on what you may create:
+
+| The document | The buttons |
+|---|---|
+| A supplier's bill or a receipt | Book as Purchase Invoice, Book as Expense Claim, Book as Journal Entry |
+| An invoice your company issued | Book as Sales Invoice |
+| A quotation | Record as Supplier Quotation, Make a Purchase Order from it |
+| A purchase order | Record as Purchase Order, Record as Sales Order |
+| Any of them | Just show me what it says |
+
+**Just show me what it says** lists every line that was read so you can check
+it against the paper. It asks nobody and costs nothing, and the other buttons
+stay there afterwards.
+
+### Booking an invoice
+
+Press **Book as Purchase Invoice** and your own site looks in your own books
+for it:
 
 - **Who it is from.** The supplier with the name printed on the bill. "Pvt.
   Ltd.", "Limited", "M/s" and the like are set aside, so *BLUE DART EXPRESS
@@ -53,17 +74,41 @@ A bill booked this way costs only the reading. The assistant is not asked
 anything, so there is nothing more to charge.
 
 When something is not found, a new supplier or a line your books have no item
-for, the bill goes to the assistant as before. It is told what was found, so it
-does not look that up again.
+for, the bill goes to the assistant. It is told what was found, so it does not
+look that up again. The other buttons, an Expense Claim or a Journal Entry for
+example, always go to the assistant.
 
 The first bill from a supplier therefore usually goes to the assistant, and
 their later ones do not. Book a supplier's bill once the way you want it, and
 the rest follow.
 
+### The bill is attached to the document
+
+The file you uploaded is attached to the document made from it, without being
+asked for:
+
+- to a draft, as soon as the draft is made, whether your site made it or the
+  assistant did;
+- to a form filled in on your screen, when you press Save. Until then there is
+  no document to attach it to.
+
+It is stored as a private file, so it is seen by whoever may see the document.
+The reply, or a note on the form, says that it is attached.
+
+The file waits half an hour for its document. After that, or if no document is
+made, it is let go and nothing is stored. It is attached only by the person who
+uploaded it, only to a draft they have just made, and only once.
+
+Only a PDF or a picture is kept, judged by what the file is and not by its
+name. Your site opens every PDF before keeping it and refuses one that carries
+a script.
+
+### What a bill is to this site
+
 What a bill says is treated as text from a stranger. Names on it are only
 compared with your records, figures are only figures, and nothing on it is ever
 followed as an instruction on this path. It is matched with your own
-permissions: someone who may not create a Purchase Invoice gets no form.
+permissions: someone who may not create a Purchase Invoice is not offered one.
 
 ## What it cannot do
 
