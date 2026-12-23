@@ -195,6 +195,9 @@ def run(briefing):
 		# sent is credits spent on nothing.
 		to = reach.member(doc.send_to)
 		reach.instance()
+		# And this one: the hour's messages can be used up by alerts, and a
+		# briefing asked for then is charged and left unsent.
+		reach.room_this_hour()
 		reply, spent = _ask(doc, to)
 		text = f"*{doc.title}*\n\n{reply}"
 		result.update(last_answer=text[:1000], credits_spent=spent)

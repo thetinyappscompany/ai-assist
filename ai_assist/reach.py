@@ -105,6 +105,24 @@ def instance():
 	raise CannotReach(_("No WhatsApp number is linked to this site yet."))
 
 
+def room_this_hour():
+	"""Raise CannotReach when this hour's messages are already used up.
+
+	Counts nothing. It is asked before a question is paid for, so that an
+	answer which could not then be sent is never bought in the first place.
+	"""
+	try:
+		used = cint(frappe.cache().get_value(f"ai_assist:reach:{now_datetime().strftime('%Y%m%d%H')}"))
+	except Exception:
+		return
+	if used >= PER_HOUR:
+		raise CannotReach(
+			_("This site has already sent {0} messages of its own this hour, which is the limit.").format(
+				PER_HOUR
+			)
+		)
+
+
 def _within_the_hour():
 	"""Count this message against the hour. False once the site is past the line."""
 	try:

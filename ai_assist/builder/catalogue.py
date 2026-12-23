@@ -14,6 +14,7 @@
 # code on and only from Desk.
 
 import json
+import re
 
 import frappe
 from frappe import _
@@ -34,7 +35,6 @@ _SAFE_TARGETS = (
 	"Kanban Board",
 	"Calendar View",
 	"List View Settings",
-	"Email Template",
 	"Workflow State",
 	"Workflow Action Master",
 )
@@ -53,6 +53,8 @@ _CAREFUL_TARGETS = (
 	"Role",
 	"Custom DocPerm",
 	"Print Format",
+	# Words sent out in the company's name, rendered for whoever uses it.
+	"Email Template",
 )
 
 # Executes, or sends data somewhere we cannot see, or rewrites the schema.
@@ -82,6 +84,113 @@ ACTIONS = ("Create", "Update", "Delete")
 _REPORT_SAFE_TYPES = {"report builder"}
 
 
+# A record of an ordinary type can still carry something that runs. A template
+# is rendered with the site's own functions in reach: one that calls them can
+# change or delete records, or send data out, each time anybody renders it. A
+# "depends on" that begins "eval:", and a dashboard's dynamic filters, are
+# JavaScript run in the browser of whoever opens the page. A condition is a
+# Python expression. Where any of that is in a payload, the step is code, and
+# is gated as code, whichever document type happens to hold it.
+
+# What sits between the braces of a template.
+_TAG = re.compile(r"{{(.*?)}}|{%(.*?)%}", re.S)
+# Statements that pull in or define something that runs.
+_TEMPLATE_STATEMENT = re.compile(r"^\s*-?\s*(set|include|import|from|macro|call|extends|filter|do)\b")
+# Keys whose value the browser evaluates as written.
+_BROWSER_RUNS = ("dynamic_filters_json", "filters_config")
+# Keys holding a Python expression the server evaluates.
+_CONDITIONS = ("condition", "assign_condition", "unassign_condition", "close_condition")
+_MARKUP_RUNS = re.compile(r"<\s*script|<[^>]*\son[a-z]+\s*=|javascript\s*:", re.I)
+
+
+def _template_runs(text):
+	"""True when a template does more than put a named value in a sentence.
+
+	"{{ doc.customer_name }}" and "{% if doc.is_return %}" only read. Anything
+	called, or reached by subscript, is a function running.
+	"""
+	for expression, statement in _TAG.findall(text):
+		inside = expression or statement
+		if "(" in inside or "[" in inside:
+			return True
+		if statement and _TEMPLATE_STATEMENT.match(statement):
+			return True
+	return False
+
+
+def _empty_json(text):
+	try:
+		return not json.loads(text)
+	except (TypeError, ValueError):
+		return False
+
+
+# The pieces a condition is made of when all it does is compare the document's
+# own fields with fixed values: `doc.grand_total > 200000`, `doc.status in
+# ("Open", "Overdue")`, `doc.is_return == 1 && !doc.update_stock`.
+_PIECE = re.compile(
+	r"""\s*(?:
+		(?P<text>"[^"\\\n]*"|'[^'\\\n]*')
+		| (?P<number>\d+(?:\.\d+)?)
+		| (?P<name>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)
+		| (?P<sign>===|!==|==|!=|>=|<=|&&|\|\||[<>!,()\[\]+\-*/%])
+	)""",
+	re.X,
+)
+_WORDS = {"and", "or", "not", "in", "is", "None", "True", "False", "true", "false", "null", "undefined"}
+
+
+def plain_condition(text):
+	"""True when a condition only compares the document's own fields with fixed values.
+
+	Nothing is called, nothing is reached by subscript, and the only thing
+	named is `doc` and a field of it. Whatever is not recognised is not plain.
+	"""
+	text = str(text or "").strip()
+	at, before = 0, None
+	while at < len(text):
+		piece = _PIECE.match(text, at)
+		if not piece or piece.end() == at:
+			return False
+		kind, said = piece.lastgroup, piece.group(piece.lastgroup)
+		if kind == "name":
+			if said in _WORDS:
+				kind = "word"
+			elif not (said.startswith("doc.") and said.count(".") == 1):
+				return False
+		# A bracket straight after a name is a call or a subscript.
+		if kind == "sign" and said in "([" and before == "name":
+			return False
+		at, before = piece.end(), kind
+	return True
+
+
+def runs_something(payload):
+	"""True when a record's values, or its rows' values, include something that executes."""
+	if isinstance(payload, dict):
+		for key, value in payload.items():
+			if isinstance(value, str) and value.strip():
+				if key in _BROWSER_RUNS and not _empty_json(value):
+					return True
+				if key in _CONDITIONS:
+					if not plain_condition(value):
+						return True
+					continue
+			if runs_something(value):
+				return True
+		return False
+	if isinstance(payload, (list, tuple)):
+		return any(runs_something(row) for row in payload)
+	if isinstance(payload, str):
+		text = payload.strip()
+		if text.lower().startswith("eval:"):
+			# Shown or hidden by the browser running this. A comparison of the
+			# form's own fields is the ordinary use, and all that is let by.
+			return not plain_condition(text[5:])
+		return bool(_template_runs(text) or _MARKUP_RUNS.search(text))
+	return False
+
+
 def risk_of(action, target_doctype, payload=None):
 	"""How dangerous one step is, reading the payload where the doctype alone
 	cannot say."""
@@ -89,7 +198,13 @@ def risk_of(action, target_doctype, payload=None):
 	if target == "Report":
 		kind = str((payload or {}).get("report_type") or "").strip().lower()
 		return CAREFUL if kind in _REPORT_SAFE_TYPES else CODE
-	return TARGETS.get(target)
+	risk = TARGETS.get(target)
+	if risk and risk != CODE and runs_something(payload):
+		return CODE
+	if risk == SAFE and target == "Number Card" and str((payload or {}).get("type") or "") == "Custom":
+		# A custom card's figure comes from a method named in the record.
+		return CODE
+	return risk
 
 
 def worst(risks):

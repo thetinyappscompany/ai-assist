@@ -53,6 +53,12 @@ SECRET_DOCTYPES = {
 	"Token Cache",
 	"User Social Login",
 	"Webhook",
+	# Records that keep other things' secrets in plain sight: the headers a
+	# webhook was sent with, what a payment gateway was told, and whole
+	# documents as they were when somebody deleted them.
+	"Deleted Document",
+	"Integration Request",
+	"Webhook Request Log",
 }
 
 # Code, schema and identity: the things a connector could use to widen its own
@@ -67,6 +73,27 @@ NO_WRITE_DOCTYPES = SECRET_DOCTYPES | {
 	"Role Profile",
 	"Server Script",
 	"User",
+	# Who may see and do what. A connector that could write these could give
+	# itself, or anybody, the run of the site.
+	"Custom DocPerm",
+	"DocPerm",
+	"DocShare",
+	"Module Profile",
+	"User Permission",
+	"User Type",
+	"Workflow",
+	# Settings for the whole site, and records that send things out of it or
+	# run what is written in them.
+	"Auto Email Report",
+	"Email Template",
+	"Notification",
+	"Print Format",
+	"Report",
+	"Scheduled Job Type",
+	"System Settings",
+	"Web Form",
+	"Web Page",
+	"Web Template",
 	# Who the assistant takes work from over WhatsApp. An assistant that could
 	# add a number to that list could let anyone in.
 	"AI Assist WhatsApp Team Member",
@@ -149,27 +176,82 @@ def _aggregate(doctype, filters=None, sum_fields=None, group_by=None, limit=20):
 	"""A total, a count, or a breakdown, in one query.
 
 	The functions go up in dict form because v16 rejects "sum(x)" as a string in
-	SELECT, and the grouped rows get sorted here because order_by rejects a
-	function the same way. Both of those are also true of the REST path the agent
-	uses, so the two channels agree on what a total is.
+	SELECT. order_by rejects a function the same way, but takes the name a
+	function was given, which is how the groups are ordered. Both of those are
+	also true of the REST path the agent uses, so the two channels agree on what
+	a total is.
 	"""
 	sums = [f for f in (sum_fields or []) if f]
 	fields = ([group_by] if group_by else []) + [{"COUNT": "*", "as": "_count"}]
 	fields += [{"SUM": f, "as": f} for f in sums]
+	# Which groups come back is decided before the limit, so they are ordered
+	# in the query itself, by the figure they will be ranked on. Ordered only
+	# afterwards, a site with more groups than the limit got an arbitrary few
+	# of them, ranked, and presented as the largest.
+	key = sums[0] if sums else "_count"
 	rows = (
 		frappe.get_list(
 			doctype,
 			fields=fields,
 			filters=filters,
 			group_by=group_by,
+			order_by=f"{key} desc" if group_by else None,
 			limit_page_length=(limit if group_by else 1),
 		)
 		or []
 	)
 	if group_by and rows:
-		key = sums[0] if sums else "_count"
 		rows.sort(key=lambda r: abs(flt(r.get(key))), reverse=True)
 	return rows
+
+
+# ─── A report, as it is told ──────────────────────────────────────────────────
+
+REPORT_ROWS = 20
+
+
+def _column_label(column):
+	if isinstance(column, dict):
+		return column.get("label") or column.get("fieldname")
+	# The older form: "Label:Type/Options:Width".
+	return str(column or "").split(":")[0]
+
+
+def _report_as_told(report_name, res):
+	"""A report's result in the order that survives being cut short.
+
+	A long report is shortened, and what is shortened is the end. The figures
+	most questions are about are at the end too: the total row, and the
+	summary a report such as Profit and Loss puts beside its chart. So those
+	go first, then how many rows there are and how many are shown, and only
+	then the rows.
+	"""
+	res = res or {}
+	rows = list(res.get("result") or [])
+	out = {"report": report_name, "columns": [_column_label(c) for c in res.get("columns") or []]}
+	summary = [
+		{"label": s.get("label"), "value": s.get("value")}
+		for s in (res.get("report_summary") or [])
+		if isinstance(s, dict) and s.get("label")
+	]
+	if summary:
+		out["summary"] = summary
+	total = None
+	if res.get("add_total_row") and rows:
+		total = rows.pop()
+		out["total_row"] = total
+	out["total_rows"] = len(rows)
+	if len(rows) > REPORT_ROWS:
+		out["truncated"] = True
+		out["note"] = (
+			f"Only the first {REPORT_ROWS} of {len(rows)} rows are shown. "
+			"The summary and the total row above cover all of them."
+			if (summary or total is not None)
+			else f"Only the first {REPORT_ROWS} of {len(rows)} rows are shown, so do not total them. "
+			"Filter the report down, or use aggregate for a figure."
+		)
+	out["rows"] = rows[:REPORT_ROWS]
+	return out
 
 
 # ─── What a bare insert misses ────────────────────────────────────────────────
@@ -654,13 +736,22 @@ def run(name, args):
 			doctype = _doctype(args)
 			doc = frappe.get_doc(doctype, args["name"])
 			doc.check_permission("read")
+			# Reading a document is not reading every field in it: a rate, a
+			# margin or a salary can be kept to a few roles, on the document
+			# and on its rows. The Desk leaves those out, and so does this.
+			doc.apply_fieldlevel_read_permissions()
 			return _fit(doc.as_dict(), "Use list_documents with named fields for less data."), False
 
 		if name == "count_documents":
 			doctype = _doctype(args)
 			if not frappe.has_permission(doctype, "read"):
 				return _err(_("You do not have permission to read {0}.").format(doctype)), True
-			return json.dumps({"count": frappe.db.count(doctype, args.get("filters"))}), False
+			# Counted as a list is listed: only the documents this person may
+			# see. A plain count of the table would tell them how many there
+			# are of the ones they may not, and, one filter at a time, what is
+			# written in them.
+			counted = _aggregate(doctype, filters=args.get("filters"))
+			return json.dumps({"count": cint((counted[0] if counted else {}).get("_count"))}), False
 
 		if name == "aggregate":
 			doctype = _doctype(args)
@@ -673,9 +764,16 @@ def run(name, args):
 				limit=min(cint(args.get("limit") or 20), 50),
 			)
 			if args.get("group_by"):
-				return _fit(
-					{"group_by": args["group_by"], "data": rows}, "Lower the limit to see fewer groups."
-				), False
+				limit = min(cint(args.get("limit") or 20), 50)
+				out = {"group_by": args["group_by"]}
+				if len(rows) == limit:
+					out["truncated"] = True
+					out["note"] = (
+						f"These are the {limit} largest groups. There are more, so do not "
+						"add these up and call it the total: call aggregate without group_by."
+					)
+				out["data"] = rows
+				return _fit(out, "Lower the limit to see fewer groups."), False
 			row = rows[0] if rows else {}
 			return json.dumps(
 				{
@@ -723,11 +821,7 @@ def run(name, args):
 				args["report_name"], filters=args.get("filters") or {}, ignore_prepared_report=True
 			)
 			return _fit(
-				{
-					"report": args["report_name"],
-					"columns": [c.get("label") for c in res.get("columns", [])],
-					"rows": (res.get("result") or [])[:20],
-				},
+				_report_as_told(args["report_name"], res),
 				"Filter the report down, or read the figures from aggregate.",
 			), False
 
