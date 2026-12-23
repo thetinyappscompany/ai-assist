@@ -745,6 +745,40 @@
 		);
 	}
 
+	/* ── what an answer took ────────────────────────────────────────────── */
+	// Kept with the answer it belongs to. Everybody is sent what their own
+	// answer took. What is left, and that it is running low, is sent only to
+	// the people who can buy more: the server decides who that is.
+	function costOf(m) {
+		var spent = Number((m || {}).credits_spent || 0);
+		var left = (m || {}).credits_left;
+		if (!(spent > 0) && left == null) return null;
+		var cost = {};
+		if (spent > 0) cost.spent = spent;
+		if (left != null) cost.left = Number(left);
+		if ((m || {}).credits_low) cost.low = true;
+		return cost;
+	}
+
+	function credits(n) {
+		n = Number(n) || 0;
+		var shown = Math.abs(n) < 10 ? Math.round(n * 10) / 10 : Math.round(n);
+		return shown.toLocaleString("en-IN");
+	}
+
+	function costHtml(cost) {
+		if (!cost) return "";
+		var parts = [];
+		if (cost.spent)
+			parts.push(credits(cost.spent) + (cost.spent === 1 ? " credit" : " credits"));
+		if (cost.left != null) parts.push(credits(cost.left) + " left");
+		if (cost.low)
+			parts.push(
+				'<a class="aa-low" href="/app/ai-assist-account" target="_blank" rel="noopener">running low, top up</a>'
+			);
+		return parts.length ? parts.join(" · ") : "";
+	}
+
 	function entryEl(e) {
 		if (e.t === "u")
 			return el("div", "aa-row u", '<div class="aa-msg">' + esc(e.text) + "</div>");
@@ -834,6 +868,10 @@
 							.join("")
 				)
 			);
+		}
+		if (e.cost) {
+			var took = costHtml(e.cost);
+			if (took) msg.appendChild(el("div", "aa-cost", took));
 		}
 		row.appendChild(msg);
 		return row;
@@ -983,6 +1021,7 @@
 					dept: res ? deptOfTitle(res.title) : "",
 					links: (m.actions || []).map(actionLink).filter(Boolean),
 					follow: res ? followUps(m.result) : [],
+					cost: costOf(m),
 				});
 				if (tab === activeTab) renderDraft();
 				markUnread(tab);
@@ -1024,6 +1063,7 @@
 					result: keepResult(res),
 					follow: followUps(res),
 					dept: dept,
+					cost: costOf(m),
 				});
 			},
 			function (err) {

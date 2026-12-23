@@ -77,6 +77,7 @@ def run_agent(
 		"attachments",
 		"credits",
 		"credits_spent",
+		"credits_low",
 		"instant",
 		"result",
 	):

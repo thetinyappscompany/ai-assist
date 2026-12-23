@@ -27,8 +27,8 @@ def _conf():
 	if not c:
 		frappe.throw(
 			_(
-				"AI Assist is not connected to a licence server yet. "
-				"Ask your administrator to set the API key."
+				"This site is not connected to AI Assist yet. "
+				"Open Setup & Status and press Connect This Site, then come back here."
 			)
 		)
 	return c
@@ -43,10 +43,10 @@ def _call(method, payload=None, post=False):
 	args.update({"site": c["site"], "token": c["token"]})
 
 	try:
-		if post:
-			r = requests.post(f"{c['url']}/api/method/{method}", json=args, timeout=TIMEOUT)
-		else:
-			r = requests.get(f"{c['url']}/api/method/{method}", params=args, timeout=TIMEOUT)
+		# Always in the body. `post` used to choose between that and the
+		# address, and an address is written into access logs along the way
+		# with this site's key in it.
+		r = requests.post(f"{c['url']}/api/method/{method}", json=args, timeout=TIMEOUT)
 	except Exception:
 		frappe.throw(_("Could not reach the licence server. Please try again."))
 
@@ -81,7 +81,32 @@ def _guard():
 def account():
 	"""Balance, validity, pricing and past payments."""
 	_guard()
-	return _call("ai_assist_control.api.credit_account")
+	out = _call("ai_assist_control.api.credit_account")
+	_forget_a_refusal_that_is_over(out)
+	return out
+
+
+def _forget_a_refusal_that_is_over(account_now):
+	"""Stop turning questions away once the account says there are credits again.
+
+	A refusal is remembered for a few minutes, so that a site with no credits
+	does not ask the licence server before every question. Paid on the pay
+	page, the credits arrive there and this site goes on saying it has run
+	out until the memory lapses, with "starts answering again straight away"
+	on the screen beside it. This page is where the payment is watched for, so
+	it is also where the stale refusal is dropped.
+	"""
+	try:
+		from ai_assist.ai import licence
+
+		if not isinstance(account_now, dict):
+			return
+		has_credits = float(account_now.get("balance") or 0) > 0 and not account_now.get("expired")
+		remembered = frappe.cache().get_value(licence._CACHE_KEY) or {}
+		if has_credits and remembered.get("reason") in ("no_credits", "credits_expired"):
+			licence.clear_cache()
+	except Exception:
+		pass
 
 
 @frappe.whitelist()

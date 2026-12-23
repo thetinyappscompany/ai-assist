@@ -82,12 +82,21 @@ class AIAssistAccount {
 		}
 
 		const expired = a.expired;
-		const low = a.pricing.low_threshold && a.balance < a.pricing.low_threshold;
+		// Whether this site is running low is the licence server's to say, by
+		// this site's own line: one that has only its trial is not measured
+		// against the line for a site that buys. An older server does not say,
+		// and then it is worked out here as it always was.
+		const low =
+			a.low !== undefined
+				? !!a.low
+				: a.pricing.low_threshold && a.balance < a.pricing.low_threshold;
+		// True while all this site has is what it was given to try.
+		const trial = !!a.trial && !expired;
 
 		this.$body.html(`
 			<div class="ai-grid">
 				<div class="ai-card ai-card-centre">
-					<div class="ai-muted">${__("Available Credits")}</div>
+					<div class="ai-muted">${trial ? __("Trial Credits Left") : __("Available Credits")}</div>
 					<div class="ai-big ${expired || a.balance <= 0 ? "ai-danger" : ""}">${num(a.balance)}</div>
 					<div class="ai-muted ai-spacer">${__("Valid Upto")}</div>
 					<div class="ai-mid ${expired ? "ai-danger" : ""}">${
@@ -98,8 +107,19 @@ class AIAssistAccount {
 					${expired ? `<div class="ai-note ai-danger">${__("These credits have expired.")}</div>` : ""}
 					${
 						!expired && low
-							? `<div class="ai-note ai-warn">${__(
-									"Running low. Top up before it stops answering."
+							? `<div class="ai-note ai-warn">${
+									trial
+										? __(
+												"Your trial credits are nearly used. Buy credits to keep it answering."
+										  )
+										: __("Running low. Top up before it stops answering.")
+							  }</div>`
+							: ""
+					}
+					${
+						trial && !low
+							? `<div class="ai-note ai-muted">${__(
+									"These are the credits you were given to try it. Buy a pack whenever you are ready."
 							  )}</div>`
 							: ""
 					}

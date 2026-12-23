@@ -311,7 +311,7 @@
 			"font-size:13px;color:var(--text-color,#111);text-decoration:none;cursor:pointer;text-align:left}",
 		".aiassist-menu button:hover,.aiassist-menu a:hover{background:var(--control-bg,#f3f4f6);color:var(--text-color,#111);text-decoration:none}",
 		".aiassist-modes{padding:0 12px 12px;border-bottom:1px solid var(--border-color,#efeff4)}",
-		".aiassist-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:var(--control-bg,#f3f3f7);border-radius:12px;padding:4px}",
+		".aiassist-tabs{display:grid;grid-template-columns:repeat(var(--aiassist-tabs,2),minmax(0,1fr));gap:4px;background:var(--control-bg,#f3f3f7);border-radius:12px;padding:4px}",
 		".aiassist-tabs button{border:none;background:none;border-radius:9px;padding:7px 10px;display:flex;align-items:center;gap:9px;text-align:left;cursor:pointer;color:var(--text-muted,#5b5f6e)}",
 		".aiassist-tabs button.aiassist-on{background:var(--card-bg,#fff);color:var(--text-color,#111);box-shadow:0 1px 2px rgba(20,20,40,.08),0 0 0 1px var(--border-color,#e6e6ee)}",
 		".aiassist-tabs button.aiassist-on svg{color:var(--aiassist-accent)}",
@@ -345,6 +345,9 @@
 		".aiassist-table .aiassist-num{text-align:right}",
 		".aiassist-more{font-size:11.5px;color:var(--text-muted,#6b7280);padding:5px 0 2px}",
 		".aiassist-acts{display:flex;align-items:center;gap:2px}",
+		".aiassist-cost{font-size:11px;line-height:1.4;color:var(--text-muted,#6b7280);margin-top:3px}",
+		".aiassist-cost a{color:inherit;text-decoration:underline}",
+		".aiassist-cost .aiassist-low{color:#b45309}",
 		".aiassist-openlist{border:1px solid var(--aiassist-accent-line);background:var(--aiassist-accent-soft);color:var(--aiassist-accent-strong);border-radius:8px;" +
 			"padding:6px 10px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer}",
 		".aiassist-staged{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}",
@@ -935,6 +938,40 @@
 		);
 	}
 
+	/* ── what an answer took ────────────────────────────────────────────── */
+	// Kept with the answer it belongs to. Everybody is sent what their own
+	// answer took. What is left, and that it is running low, is sent only to
+	// the people who can buy more: the server decides who that is.
+	function costOf(m) {
+		var spent = Number((m || {}).credits_spent || 0);
+		var left = (m || {}).credits_left;
+		if (!(spent > 0) && left == null) return null;
+		var cost = {};
+		if (spent > 0) cost.spent = spent;
+		if (left != null) cost.left = Number(left);
+		if ((m || {}).credits_low) cost.low = true;
+		return cost;
+	}
+
+	function credits(n) {
+		n = Number(n) || 0;
+		var shown = Math.abs(n) < 10 ? Math.round(n * 10) / 10 : Math.round(n);
+		return shown.toLocaleString("en-IN");
+	}
+
+	function costHtml(cost) {
+		if (!cost) return "";
+		var parts = [];
+		if (cost.spent)
+			parts.push(credits(cost.spent) + (cost.spent === 1 ? " credit" : " credits"));
+		if (cost.left != null) parts.push(credits(cost.left) + " left");
+		if (cost.low)
+			parts.push(
+				'<a class="aiassist-low" href="/app/ai-assist-account" data-aiassist-route="1">running low, top up</a>'
+			);
+		return parts.length ? '<div class="aiassist-cost">' + parts.join(" · ") + "</div>" : "";
+	}
+
 	function botRow(tab, e) {
 		var row = div("aiassist-row", orbi(24));
 		var col = div("aiassist-col", '<div class="aiassist-msg b">' + md(e.text) + "</div>");
@@ -973,6 +1010,7 @@
 			acts.appendChild(copy);
 			col.appendChild(acts);
 		}
+		if (e.cost) col.insertAdjacentHTML("beforeend", costHtml(e.cost));
 		row.appendChild(col);
 		return row;
 	}
@@ -1172,8 +1210,32 @@
 		renderDraftCard();
 	}
 
+	// Builder changes how the ERP itself works, and only somebody who runs the
+	// site may do that. Offered to everybody, a clerk could spend turns, and
+	// credits, describing a change that would then be refused.
+	function mayBuild() {
+		return !!((window.frappe && frappe.boot && frappe.boot.ai_assist_guide) || {}).can_build;
+	}
+
+	function offered(tab) {
+		return !!TABS[tab] && (tab !== "builder" || mayBuild());
+	}
+
+	function showOfferedTabs() {
+		var shown = 0;
+		panel.querySelectorAll(".aiassist-tabs button").forEach(function (b) {
+			var ok = offered(b.getAttribute("data-tab"));
+			b.hidden = !ok;
+			if (ok) shown += 1;
+		});
+		// As many columns as there are tabs, so two are not squeezed for three.
+		panel
+			.querySelector(".aiassist-tabs")
+			.style.setProperty("--aiassist-tabs", String(shown || 1));
+	}
+
 	function setTab(tab) {
-		if (!TABS[tab]) return;
+		if (!offered(tab)) return;
 		activeTab = tab;
 		var b = panel.querySelector('.aiassist-tabs button[data-tab="' + tab + '"]');
 		if (b) b.classList.remove("aiassist-unread");
@@ -1388,6 +1450,7 @@
 					result: slimResult(m.result),
 					open: slimAction(open),
 					err: !m.reply,
+					cost: costOf(m),
 				});
 				runActions(tab, m.actions);
 				typeOnScreen(tab, m.screen, c.upload);
@@ -2077,7 +2140,8 @@
 		buildPanel();
 		buildFloatingLauncher();
 		var st = loadState();
-		if (TABS[st.tab]) activeTab = st.tab;
+		if (offered(st.tab)) activeTab = st.tab;
+		showOfferedTabs();
 		TAB_IDS.forEach(renderTab);
 		applyDock(st.dock, st.left, st.top);
 		fetchAgents();

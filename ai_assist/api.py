@@ -69,6 +69,58 @@ def _slow_down():
 	)
 
 
+def _runs_the_site():
+	"""True for somebody who may buy credits for this site, and so may see how many are left."""
+	try:
+		return bool(frappe.has_permission("AI Assist Settings", "write"))
+	except Exception:
+		return False
+
+
+def _what_it_cost(out):
+	"""What goes back to the screen about credits, for whoever is looking.
+
+	Everybody is told what their own answer took: it is their question, and a
+	figure in credits says nothing about anybody else. How many the company
+	has left, and that it is running low, is for the people who can do
+	something about it, the same people the Account page is for.
+	"""
+	cost = {}
+	try:
+		spent = float(out.get("credits_spent") or 0)
+	except (TypeError, ValueError):
+		spent = 0.0
+	if spent > 0:
+		cost["credits_spent"] = round(spent, 2)
+	if _runs_the_site() and out.get("credits") is not None:
+		try:
+			cost["credits_left"] = round(float(out["credits"]), 2)
+		except (TypeError, ValueError):
+			pass
+		if out.get("credits_low"):
+			cost["credits_low"] = True
+	return cost
+
+
+# The page where credits are bought, as a link both screens will draw.
+_BUY = "/app/ai-assist-account"
+
+
+def _with_what_to_do(reply):
+	"""A refusal for want of credits, with the next step for whoever reads it.
+
+	"Buy more to carry on" is an instruction only to somebody who can. An
+	administrator is given the link. Everybody else is told who to ask,
+	which is the one thing they can do about it.
+	"""
+	text = str(reply or "")
+	if "AI Assist credits" not in text:
+		return reply
+	if _runs_the_site():
+		return text + " " + _("[Open Account & Credits]({0})").format(_BUY)
+	return text + " " + _("Please ask whoever runs this site to buy more.")
+
+
 def _company(value=None):
 	found = value or frappe.defaults.get_user_default("Company")
 	if found:
@@ -295,8 +347,13 @@ def quick_query(query_id: str, company: str | None = None):
 	try:
 		out = brain.quick_run(query_id, company=_company(company))
 	except brain.BrainError as e:
-		return {"success": False, "error": str(e)}
-	return {"success": True, "result": out.get("result") or {}, "credits_used": out.get("credits_spent") or 0}
+		return {"success": False, "error": _with_what_to_do(str(e))}
+	return {
+		"success": True,
+		"result": out.get("result") or {},
+		"credits_used": out.get("credits_spent") or 0,
+		**_what_it_cost(out),
+	}
 
 
 # ─── The draft card's two buttons ─────────────────────────────────────────────
@@ -626,7 +683,7 @@ def desk_chat(
 	if not lic.get("ok"):
 		return {
 			"success": True,
-			"reply": lic.get("message") or licence.NO_KEY_MESSAGE,
+			"reply": _with_what_to_do(lic.get("message") or licence.NO_KEY_MESSAGE),
 			"state": state or {"phase": "idle"},
 			"history": history or [],
 		}
@@ -670,11 +727,15 @@ def desk_chat(
 			allow_instant=not history and not draft and not _agent_builds(agent),
 			# Only for an agent that may draft: nobody else types anything.
 			screen=live.seen(screen) if can_draft else None,
+			# Changing how the ERP works is for those who may. Said here as
+			# well as checked when a change is staged, so that somebody who
+			# may not is told at once and not after several paid turns.
+			deny_build=not _can_build(),
 		)
 	except Exception as e:
 		return {
 			"success": True,
-			"reply": _friendly_ai_error(e),
+			"reply": _with_what_to_do(_friendly_ai_error(e)),
 			"state": state or {"phase": "idle"},
 			"history": history or [],
 		}
@@ -714,6 +775,8 @@ def desk_chat(
 		"screen": live.steps(out["screen"]) if can_draft and out.get("screen") else None,
 		# The uploaded bill, once it is on the draft. Until then the browser keeps asking.
 		"attached": attached,
+		# What this answer took, and for those who run the site, what is left.
+		**_what_it_cost(out),
 	}
 
 
@@ -865,7 +928,9 @@ def vision_extract(
 		return {
 			**out,
 			"message": "",
-			"reply": bills.read_as(extracted) + "\n\n" + _("What should I do with it?"),
+			"reply": "\n\n".join(
+				[bills.read_as(extracted), *bills.to_check(extracted), _("What should I do with it?")]
+			),
 			"choices": offered,
 			"upload": upload,
 			"state": {"phase": "idle"},

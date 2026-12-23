@@ -17,7 +17,12 @@ import json
 import frappe
 from frappe import _
 
-TIMEOUT = 240  # a turn is several model calls plus several reads back here
+# A turn is several model calls plus several reads back here. It is waited for
+# a little less long than the web worker that carries it is allowed to live
+# (two minutes, by default): waited for longer, the worker was killed first and
+# the person saw "something went wrong" for a turn that was still being made
+# and charged. Connecting is quick or it is not happening.
+TIMEOUT = (10, 105)
 KEY_TTL = 86400  # how long we trust that a user's key is registered
 
 
@@ -48,8 +53,21 @@ def _call(method, payload, timeout=None, _again=True):
 
 	body = dict(payload)
 	body.update({"site": c["site"], "token": c["token"]})
+	# However long a caller would wait, nothing is waited for past the life of
+	# the worker doing the waiting.
+	if isinstance(timeout, (int, float)):
+		timeout = (TIMEOUT[0], min(timeout, TIMEOUT[1]))
 	try:
 		r = requests.post(f"{c['url']}/api/method/{method}", json=body, timeout=timeout or TIMEOUT)
+	except requests.exceptions.ReadTimeout:
+		# Reached, and still working when we stopped waiting. It may yet have
+		# finished: a draft may be there, and asking again may make a second.
+		raise BrainError(
+			_(
+				"That took longer than I can wait for an answer. If you asked for something to be "
+				"created, check your drafts before asking again."
+			)
+		)
 	except Exception:
 		raise BrainError(_("AI Assist could not be reached. Check this server's internet access."))
 
@@ -344,6 +362,11 @@ def ask(
 	}
 	if screen is not None:
 		context["screen"] = screen
+	company = _own_company()
+	if company:
+		# The company this person works in. A site with more than one has one
+		# default, and it is not everybody's.
+		context["company"] = company
 	if contact:
 		# Which phone, where the channel is one. Something read back to a person
 		# is agreed to from the phone it was read back on.
@@ -356,6 +379,22 @@ def ask(
 		"context": json.dumps(context),
 	}
 	return _call(method="ai_assist_control.api.ask", payload=payload)
+
+
+def _own_company():
+	"""The asking person's own default company, or None when they have not got one set.
+
+	Only the name of a company that is on this site. A person's defaults are
+	theirs to set to anything at all, and what is sent from here is read by
+	the assistant as a fact about them.
+	"""
+	try:
+		theirs = frappe.defaults.get_user_default("Company")
+		if theirs and frappe.db.exists("Company", theirs):
+			return str(theirs)
+	except Exception:
+		pass
+	return None
 
 
 def forget_held(user, channel="WhatsApp", contact=None):

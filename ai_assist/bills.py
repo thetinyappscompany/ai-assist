@@ -253,6 +253,78 @@ def _lines(kind, read, party):
 # ─── the whole bill ───────────────────────────────────────────────────────────
 
 
+# How a bill writes the money it is in, as the three letters the books use.
+_CURRENCY_SIGNS = {
+	"₹": "INR",
+	"RS": "INR",
+	"RS.": "INR",
+	"INR": "INR",
+	"RUPEES": "INR",
+	"RUPEE": "INR",
+	"US$": "USD",
+	"USD": "USD",
+	"$": "USD",
+	"€": "EUR",
+	"EUR": "EUR",
+	"£": "GBP",
+	"GBP": "GBP",
+	"AED": "AED",
+	"DHS": "AED",
+	"SGD": "SGD",
+	"S$": "SGD",
+	"AUD": "AUD",
+	"A$": "AUD",
+	"CAD": "CAD",
+	"C$": "CAD",
+	"JPY": "JPY",
+	"¥": "JPY",
+	"CNY": "CNY",
+	"SAR": "SAR",
+}
+
+
+def currency_of(read):
+	"""The money a bill is in, as three letters, or None when it does not say."""
+	said = str((read or {}).get("currency") or "").strip().upper()
+	if not said:
+		return None
+	if said in _CURRENCY_SIGNS:
+		return _CURRENCY_SIGNS[said]
+	return said if (len(said) == 3 and said.isalpha()) else None
+
+
+def _books_currency():
+	"""The money this person's company keeps its books in, or None when that cannot be told."""
+	try:
+		company = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value(
+			"Global Defaults", "default_company"
+		)
+		if company:
+			return frappe.get_cached_value("Company", company, "default_currency") or None
+	except Exception:
+		pass
+	return None
+
+
+def in_other_money(read):
+	"""The bill's currency when it is not the one the books are kept in. None otherwise.
+
+	A bill for 1,000 dollars typed into a form as 1,000 is 1,000 rupees. The
+	figures agree with each other, so nothing looks wrong, and it is wrong by
+	the whole exchange rate.
+	"""
+	theirs, ours = currency_of(read), _books_currency()
+	return theirs if (theirs and ours and theirs != ours) else None
+
+
+def pages_unread(read):
+	"""How many pages of the PDF were not read, when it had more than the one that was."""
+	try:
+		return max(0, int((read or {}).get("pages") or 1) - 1)
+	except (TypeError, ValueError):
+		return 0
+
+
 def match(read):
 	"""A reading held against this site's books, as the person asking.
 
@@ -269,7 +341,11 @@ def match(read):
 
 	party = _party(kind, read.get("party"))
 	lines = _lines(kind, read, party.name if party else None)
-	ready = bool(party) and bool(lines) and all(line["item"] for line in lines)
+	foreign = in_other_money(read)
+	unread = pages_unread(read)
+	# A bill in another currency, or one with pages nobody read, is not booked
+	# from here: the figures on the form would be wrong, or not all of them.
+	ready = bool(party) and bool(lines) and all(line["item"] for line in lines) and not foreign and not unread
 
 	values = {kind["party_field"]: party.name} if party else {}
 	bill_no, bill_date = _text(read.get("bill_no"), 60), _date(read.get("bill_date"))
@@ -300,6 +376,8 @@ def match(read):
 		"bill_date": bill_date,
 		"total": flt(read.get("grand_total")),
 		"adds_up": bool(read.get("adds_up", True)),
+		"currency": foreign,
+		"pages_unread": unread,
 		"part": {"op": "new", "doctype": kind["doctype"], "values": values, "rows": {"items": rows}},
 	}
 
@@ -485,6 +563,8 @@ def _facts(read):
 		parts.append("It is dated {0}.".format(_date(read.get("bill_date"))))
 	if flt(read.get("grand_total")):
 		parts.append("Its total is {0:g}.".format(flt(read.get("grand_total"))))
+	if currency_of(read):
+		parts.append("Its amounts are in {0}.".format(currency_of(read)))
 	lines = [
 		"{0} qty {1:g} rate {2:g}".format(_text(l.get("item")), flt(l.get("qty")) or 1.0, flt(l.get("rate")))
 		for l in (read.get("lines") or [])[:MAX_LINES]
@@ -492,6 +572,13 @@ def _facts(read):
 	]
 	if lines:
 		parts.append("Lines: " + "; ".join(lines) + ".")
+	if pages_unread(read):
+		parts.append(
+			"Only the first of its {0} pages was read, so there may be more lines, and the total "
+			"may be on a later page. Say so, and ask me to check before anything is saved.".format(
+				pages_unread(read) + 1
+			)
+		)
 	return " ".join(parts)
 
 
@@ -537,6 +624,26 @@ def read_as(read):
 	return ", ".join(parts) + "."
 
 
+def to_check(read):
+	"""What the person should know about a reading before they rely on it. A list of sentences."""
+	out = []
+	unread = pages_unread(read)
+	if unread:
+		out.append(
+			_(
+				"This PDF has {0} pages and only the first was read. Check the lines and the total against the other pages."
+			).format(unread + 1)
+		)
+	foreign = in_other_money(read)
+	if foreign:
+		out.append(
+			_(
+				"The amounts on it are in {0}, not in {1}. Check the currency on the document before you save it."
+			).format(foreign, _books_currency())
+		)
+	return out
+
+
 def summary(read):
 	"""Everything that was read, set out to be checked against the paper. Asks nobody."""
 	out = [read_as(read)]
@@ -554,6 +661,7 @@ def summary(read):
 		out.append("\n".join(rows))
 	if not read.get("adds_up", True) and rows:
 		out.append(_("These lines do not come to the total printed on it. Check each figure."))
+	out.extend(to_check(read))
 	return "\n\n".join(out)
 
 

@@ -227,7 +227,11 @@ def reconnect():
 	try:
 		r = requests.post(
 			f"{url}/api/method/ai_assist_control.api.reissue",
-			json={"site": site, "proof": proof},
+			# Where this site lives goes too. It proves nothing by being said:
+			# the proof is still sent to the address the licence server holds.
+			# It is how a site whose own name is a common one ("frontend", on
+			# every Docker install) is matched to its own registration.
+			json={"site": site, "proof": proof, "base_url": _base_url()},
 			timeout=TIMEOUT,
 		)
 		out = (r.json() or {}).get("message") if r.ok else None

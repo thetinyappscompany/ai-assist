@@ -461,6 +461,11 @@ button.aa-group-title:hover { background: var(--hue-soft, var(--aa-raised)); }
 }
 .aa-chip:hover { background: var(--hue-bg, var(--aa-raised)); transform: translateY(-1px); }
 .aa-links, .aa-follow, .aa-pick { margin-top: 10px; }
+/* What an answer took, under it. Quiet: it is a receipt, not a headline. */
+.aa-cost { margin-top: 6px; font-size: 11.5px; line-height: 1.4; color: var(--aa-muted); }
+.aa-cost a { color: inherit; text-decoration: underline; }
+.aa-cost .aa-low { color: #b45309; }
+[data-theme="dark"] .aa-cost .aa-low { color: #fbbf24; }
 .aa-staged { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .aa-staged[hidden] { display: none; }
 .aa-staged-file {
@@ -692,9 +697,20 @@ button.aa-group-title:hover { background: var(--hue-soft, var(--aa-raised)); }
 	.aa-card-title { flex-basis: calc(100% - 48px); }
 	.aa-composer textarea { font-size: 16px; }
 }
-@media (max-width: 420px) {
-	.aa-tabs button { padding: 5px 9px; }
+@media (max-width: 480px) {
+	/* The bar holds a menu button, the mark, up to three tabs and four
+	   controls. With the third tab on a phone it ran off the right edge and
+	   the whole page slid sideways. The tabs give way first: they shrink, and
+	   scroll within their own strip if they still do not fit. The settings
+	   link is one tap away on the Desk, so it is the control that goes. */
+	.aa-top { gap: 6px; padding: 0 8px; }
+	.aa-tabs { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+	.aa-tabs::-webkit-scrollbar { display: none; }
+	.aa-tabs button { flex: none; padding: 5px 8px; font-size: 13px; }
 	.aa-tabs button::before { display: none; }
+	.aa-top-actions { flex: none; gap: 4px; }
+	.aa-top-actions [data-act="settings"] { display: none; }
+	.aa-top-actions .aa-btn { padding: 0 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
 	.aa-side, .aa-group-title .aa-chev, .aa-chip, .aa-composer { transition: none; }

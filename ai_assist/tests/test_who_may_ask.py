@@ -206,3 +206,127 @@ class TestAConversationBelongsToWhoHadIt(unittest.TestCase):
 		here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 		with open(os.path.join(here, "www", "assist", "index.html"), encoding="utf-8") as f:
 			self.assertIn('<meta name="aa-user" content="{{ asking_user | e }}">', f.read())
+
+
+class TestWhatAnAnswerCost(_People):
+	"""Under each answer: what it took. And for those who can buy more, what is left."""
+
+	def _ask(self, **back):
+		with (
+			mock.patch("ai_assist.ai.licence.check", return_value={"ok": True}),
+			mock.patch.object(api, "_agent_allows_drafts", return_value=False),
+			mock.patch.object(api, "_memories", return_value=[]),
+			mock.patch("ai_assist.ai.agent.run_agent") as asked,
+		):
+			asked.return_value = {"reply": "42", "history": [], **back}
+			return api.desk_chat("How many?", history=[], agent="analyst")
+
+	def test_everybody_is_told_what_their_own_answer_took(self):
+		with mock.patch.object(api, "_runs_the_site", return_value=False):
+			out = self._ask(credits_spent=12.456, credits=4500.0, credits_low=True)
+		self.assertEqual(out["credits_spent"], 12.46)
+		# What the company has left is not for everybody.
+		self.assertNotIn("credits_left", out)
+		self.assertNotIn("credits_low", out)
+
+	def test_whoever_can_buy_more_is_told_what_is_left(self):
+		with mock.patch.object(api, "_runs_the_site", return_value=True):
+			out = self._ask(credits_spent=5, credits=38.0, credits_low=True)
+		self.assertEqual((out["credits_spent"], out["credits_left"], out["credits_low"]), (5.0, 38.0, True))
+		with mock.patch.object(api, "_runs_the_site", return_value=True):
+			plenty = self._ask(credits_spent=5, credits=38000.0)
+		self.assertNotIn("credits_low", plenty)
+
+	def test_an_answer_that_took_nothing_says_nothing_of_cost(self):
+		with mock.patch.object(api, "_runs_the_site", return_value=False):
+			out = self._ask(credits_spent=0)
+		self.assertNotIn("credits_spent", out)
+		for odd in ({"credits_spent": "n/a"}, {"credits_spent": None}, {}):
+			self.assertEqual(api._what_it_cost(odd), {})
+
+	def test_a_ready_made_query_says_what_it_took_too(self):
+		with (
+			mock.patch.object(
+				brain, "quick_run", return_value={"result": {}, "credits_spent": 5, "credits": 195}
+			),
+			mock.patch.object(api, "_runs_the_site", return_value=True),
+		):
+			out = api.quick_query("sales_today")
+		self.assertEqual((out["credits_spent"], out["credits_left"]), (5.0, 195.0))
+
+	def test_who_runs_the_site_is_whoever_may_change_its_settings(self):
+		with mock.patch.object(frappe, "has_permission", return_value=True) as asked:
+			self.assertTrue(api._runs_the_site())
+		self.assertEqual(asked.call_args.args, ("AI Assist Settings", "write"))
+		with mock.patch.object(frappe, "has_permission", side_effect=RuntimeError("no such doctype")):
+			self.assertFalse(api._runs_the_site())
+
+
+class TestOutOfCreditsSaysWhatToDo(_People):
+	OUT = "This site has run out of AI Assist credits. Buy more to carry on."
+
+	def test_whoever_can_buy_is_given_the_page_to_buy_on(self):
+		with mock.patch.object(api, "_runs_the_site", return_value=True):
+			said = api._with_what_to_do(self.OUT)
+		self.assertIn("(/app/ai-assist-account)", said)
+		self.assertTrue(said.startswith(self.OUT))
+
+	def test_everybody_else_is_told_who_to_ask(self):
+		with mock.patch.object(api, "_runs_the_site", return_value=False):
+			said = api._with_what_to_do(self.OUT)
+		self.assertIn("ask whoever runs this site", said)
+		self.assertNotIn("/app/", said)
+
+	def test_any_other_refusal_is_left_as_it_was(self):
+		for other in (
+			"This site's AI Assist subscription is suspended.",
+			"AI Assist could not answer just now.",
+			"",
+			None,
+		):
+			self.assertEqual(api._with_what_to_do(other), other)
+
+	def test_it_is_said_whether_the_site_or_the_supplier_noticed(self):
+		refused = {"ok": False, "reason": "no_credits", "message": self.OUT}
+		with (
+			mock.patch("ai_assist.ai.licence.check", return_value=refused),
+			mock.patch.object(api, "_runs_the_site", return_value=False),
+		):
+			first = api.desk_chat("How many?", history=[], agent="analyst")
+		self.assertIn("ask whoever runs this site", first["reply"])
+		with (
+			mock.patch("ai_assist.ai.licence.check", return_value={"ok": True}),
+			mock.patch.object(api, "_agent_allows_drafts", return_value=False),
+			mock.patch.object(api, "_memories", return_value=[]),
+			mock.patch("ai_assist.ai.agent.run_agent", side_effect=brain.BrainError(self.OUT)),
+			mock.patch.object(api, "_runs_the_site", return_value=True),
+		):
+			second = api.desk_chat("How many?", history=[], agent="analyst")
+		self.assertIn("(/app/ai-assist-account)", second["reply"])
+
+
+class TestTheScreensShowIt(unittest.TestCase):
+	def _script(self, name):
+		here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+		with open(os.path.join(here, "public", "js", name), encoding="utf-8") as f:
+			return f.read()
+
+	def test_both_keep_the_cost_with_the_answer_and_draw_it_under_it(self):
+		for name in ("assist_widget.bundle.js", "assist_page.bundle.js"):
+			script = self._script(name)
+			with self.subTest(script=name):
+				self.assertIn("cost: costOf(m),", script)
+				self.assertIn("function costHtml(cost) {", script)
+				self.assertIn('" left"', script)
+				self.assertIn("/app/ai-assist-account", script)
+
+	def test_nothing_the_server_sent_is_put_in_the_page_as_markup(self):
+		# Only numbers reach the line, and they are made numbers first.
+		for name in ("assist_widget.bundle.js", "assist_page.bundle.js"):
+			drawing = (
+				self._script(name)
+				.split("function costOf(m) {", 1)[1]
+				.split("function costHtml(cost) {", 1)[0]
+			)
+			self.assertIn("Number(", drawing)
+			self.assertNotIn("innerHTML", drawing)
