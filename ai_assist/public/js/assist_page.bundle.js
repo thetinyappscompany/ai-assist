@@ -296,12 +296,25 @@
 	/* ── conversations: one per tab, kept for this browser tab ───────────── */
 	var chats = {};
 
+	// Whose conversations these are. A browser tab outlives a sign-out, and the
+	// next person to sign in on it must not find the last person's questions,
+	// answers and figures waiting, or have them sent along with their own.
+	var ASKING = (document.querySelector('meta[name="aa-user"]') || {}).content || "";
+
 	function loadChats() {
 		var saved = {};
 		try {
 			saved = JSON.parse(sessionStorage.getItem(CHATS_KEY) || "{}") || {};
 		} catch (e) {
 			// Unreadable or blocked storage: start with empty conversations.
+		}
+		if (saved.for !== ASKING) {
+			saved = {};
+			try {
+				sessionStorage.removeItem(CHATS_KEY);
+			} catch (e2) {
+				// Nothing to clear, or storage is switched off.
+			}
 		}
 		TAB_IDS.forEach(function (id) {
 			var s = saved[id] || {};
@@ -315,7 +328,7 @@
 	}
 
 	function saveChats() {
-		var out = {};
+		var out = { for: ASKING };
 		TAB_IDS.forEach(function (id) {
 			var c = chats[id];
 			out[id] = { history: c.history, state: c.state, log: c.log.slice(-MAX_LOG) };
@@ -912,20 +925,30 @@
 			return;
 		}
 		var href = localHref(d.link) || slug(d.doctype) + "/" + encodeURIComponent(d.docname);
+		// What may be done with it next is the server's to say: "yes" for a
+		// draft that can be submitted from here, "approval" for one that goes
+		// through a workflow, "no" for a record that is simply saved.
+		var how = d.submit || "yes";
 		draftBar.hidden = false;
 		draftBar.innerHTML =
-			'<span class="aa-draft-text">Draft ready: <b>' +
+			'<span class="aa-draft-text">' +
+			(how === "no" ? "Saved: <b>" : "Draft ready: <b>") +
 			esc(d.docname) +
 			"</b> · " +
 			esc(d.doctype) +
+			(how === "approval" ? " · needs approval, open it to send it on" : "") +
 			"</span>" +
 			'<a class="aa-btn" href="' +
 			esc(href) +
 			'" target="_blank" rel="noopener">Open ' +
 			ICONS.external +
 			"</a>" +
-			'<button class="aa-btn" type="button" data-say="discard">Discard</button>' +
-			'<button class="aa-btn aa-primary" type="button" data-say="submit">Submit</button>';
+			'<button class="aa-btn" type="button" data-say="discard">' +
+			(how === "no" ? "Delete" : "Discard") +
+			"</button>" +
+			(how === "yes"
+				? '<button class="aa-btn aa-primary" type="button" data-say="submit">Submit</button>'
+				: "");
 	}
 
 	/* ── asking ─────────────────────────────────────────────────────────── */
@@ -1183,6 +1206,7 @@
 						text: m.error || "Couldn't read that document.",
 						error: true,
 					});
+					putBack(tab, st, txt);
 					return;
 				}
 				c.history = (c.history || []).concat([
@@ -1201,8 +1225,22 @@
 					text: err.message || "Couldn't read that document.",
 					error: true,
 				});
+				putBack(tab, st, txt);
 			}
 		);
+	}
+
+	// The file was not read. It goes back to waiting, with what they had typed,
+	// so that trying again is one press and not finding the file a second time.
+	function putBack(tab, st, txt) {
+		if (staged[tab]) return;
+		staged[tab] = st;
+		if (tab !== activeTab) return;
+		if (txt && !ta.value.trim()) {
+			ta.value = txt;
+			autosize();
+		}
+		renderStaged();
 	}
 
 	/* ── voice: the browser's own speech recognition ────────────────────── */
@@ -1532,6 +1570,9 @@
 		c.history = [];
 		c.state = null;
 		c.log = [];
+		// A bill read in the conversation that has just ended belongs to it.
+		// Kept, it would be attached to whatever this one drafts next.
+		c.upload = null;
 		saveChats();
 		renderThread(activeTab);
 		renderDraft();

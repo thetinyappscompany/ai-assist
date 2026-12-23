@@ -415,6 +415,35 @@ class TestTheEndpoints(_AsSomebody):
 		asked.assert_not_called()
 		return out, made
 
+	def test_a_reading_that_fails_says_why_and_is_not_a_crash(self):
+		# Out of credits, not connected, a PDF that will not open. Raised, each
+		# reached the screen as "something went wrong" and nothing more.
+		for raised, said in (
+			(
+				brain.BrainError("This site has run out of AI Assist credits. Buy more to carry on."),
+				"run out of AI Assist credits",
+			),
+			(
+				frappe.ValidationError("Couldn't open that PDF. It may be password-protected or damaged."),
+				"Couldn't open that PDF",
+			),
+		):
+			with (
+				self.subTest(said=said),
+				mock.patch("ai_assist.ai.vision.read", side_effect=raised),
+				mock.patch.object(api, "_agent_allows_drafts", return_value=True),
+				mock.patch.object(held_upload, "hold") as held,
+			):
+				before = len(frappe.local.message_log)
+				out = api.vision_extract(_url(PDF), agent="operator", filename="Blue Dart Nov.pdf")
+			self.assertFalse(out["success"])
+			self.assertIn(said, out["error"])
+			self.assertNotIn("reply", out)
+			# Nothing is kept for a file that was not read, and nothing is left
+			# queued to pop up on the Desk as well.
+			held.assert_not_called()
+			self.assertEqual(len(frappe.local.message_log), before)
+
 	def test_what_they_typed_with_it_goes_to_the_assistant_with_what_was_read(self):
 		said = "Create a Purchase Invoice and book the courier line to Freight Inward, cost centre Surat"
 		with mock.patch.object(bills, "match", return_value=None), mock.patch.object(bills, "book") as book:
@@ -774,6 +803,39 @@ class TestTheScreensPassItAlong(unittest.TestCase):
 		for filling in (widget, page):
 			self.assertIn("ta.value = prompt.text;", filling)
 			self.assertNotIn("send", filling.replace("Not read yet", ""))
+
+	def test_a_file_that_was_not_read_goes_back_to_waiting(self):
+		for name in self.SCREENS:
+			script = self._script(name)
+			sending = self._between(script, "function sendUpload(", "function putBack(")
+			# Both ways a reading can fail: the server said so, or never answered.
+			self.assertEqual(sending.count("putBack(tab, st, txt);"), 2, name)
+			back = self._between(script, "function putBack(tab, st, txt) {", "\n\t}\n")
+			self.assertIn("staged[tab] = st;", back, name)
+			self.assertIn("ta.value = txt;", back, name)
+
+	def test_a_new_conversation_does_not_inherit_the_last_ones_bill(self):
+		for name in self.SCREENS:
+			starting = self._between(self._script(name), "function newChat() {", "\n\t}\n")
+			self.assertIn("c.upload = null;", starting, name)
+
+	def test_a_bill_handed_to_a_form_being_typed_is_no_longer_waiting(self):
+		typing = self._between(
+			self._script("assist_widget.bundle.js"), "function typeOnScreen(", "/* ── talking to the agent"
+		)
+		self.assertIn("if (chats[tab].upload === upload) chats[tab].upload = null;", typing)
+
+	def test_speaking_does_not_send_a_file_that_is_waiting(self):
+		self.assertIn("screenFor(activeTab) && !staged[activeTab])", self._script("assist_widget.bundle.js"))
+
+	def test_the_widget_never_stays_locked_after_a_failure(self):
+		# The Desk handles some failures itself and calls nobody's error handler.
+		script = self._script("assist_widget.bundle.js")
+		self.assertEqual(script.count("if (chats[tab].busy) endBusy(tab);"), 3)
+
+	def test_enter_while_composing_a_word_is_not_a_send(self):
+		self.assertIn("!e.isComposing", self._script("assist_widget.bundle.js"))
+		self.assertIn("isComposing", self._script("assist_page.bundle.js"))
 
 	def test_both_carry_the_upload_with_the_next_request(self):
 		for name in self.SCREENS:

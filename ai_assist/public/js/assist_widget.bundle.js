@@ -530,12 +530,27 @@
 		frappe.set_route("Form", d.doctype, d.docname);
 	}
 
+	// Whose conversations these are. A browser tab outlives a sign-out, and the
+	// next person to sign in on it must not find the last person's questions,
+	// answers and figures waiting, or have them sent along with their own.
+	function asking() {
+		return (window.frappe && frappe.session && frappe.session.user) || "";
+	}
+
 	function loadChats() {
 		var saved = {};
 		try {
-			saved = JSON.parse(sessionStorage.getItem(SS_KEY) || "{}");
+			saved = JSON.parse(sessionStorage.getItem(SS_KEY) || "{}") || {};
 		} catch (e) {
 			// Unreadable or blocked storage: start with empty conversations.
+		}
+		if (saved.for !== asking()) {
+			saved = {};
+			try {
+				sessionStorage.removeItem(SS_KEY);
+			} catch (e2) {
+				// Nothing to clear, or storage is switched off.
+			}
 		}
 		TAB_IDS.forEach(function (id) {
 			var s = saved[id] || {};
@@ -553,7 +568,7 @@
 	}
 
 	function saveChats() {
-		var out = {};
+		var out = { for: asking() };
 		TAB_IDS.forEach(function (id) {
 			var c = chats[id];
 			out[id] = { history: c.history, state: c.state, log: c.log.slice(-MAX_LOG) };
@@ -736,7 +751,9 @@
 		fileInp.addEventListener("change", uploadFile);
 		micBtn.addEventListener("click", toggleVoice);
 		ta.addEventListener("keydown", function (e) {
-			if (e.key === "Enter" && !e.shiftKey) {
+			// Enter that finishes a word in an input method (Hindi, Gujarati and
+			// others are typed this way) is not the person sending.
+			if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
 				e.preventDefault();
 				send();
 			}
@@ -1047,6 +1064,26 @@
 			card.innerHTML = "";
 			return;
 		}
+		// What may be done with it next is the server's to say: "yes" for a
+		// draft that can be submitted from here, "approval" for one that goes
+		// through a workflow, "no" for a record that is simply saved.
+		var how = d.submit || "yes";
+		var steps =
+			how === "no"
+				? ""
+				: '<div class="aiassist-steps"><span class="aiassist-step-done">' +
+				  ICONS.tick +
+				  "Drafted</span>" +
+				  '<i class="aiassist-done"></i><span class="aiassist-step-now">You review</span><i></i>' +
+				  '<span class="aiassist-step-next">' +
+				  (how === "approval" ? "Approval" : "Submitted") +
+				  "</span></div>";
+		var note =
+			how === "no"
+				? "It is saved. Open it to check what was filled in."
+				: how === "approval"
+				? "This goes through an approval workflow. Open it and use its action button."
+				: "Submitting makes it final. You can still cancel it later from the form.";
 		card.hidden = false;
 		card.innerHTML =
 			'<div class="aiassist-draft-head">' +
@@ -1057,21 +1094,26 @@
 			'<span class="aiassist-dn">' +
 			esc(d.docname) +
 			"</span>" +
-			'<span class="aiassist-badge">Draft</span></div>' +
-			'<div class="aiassist-steps"><span class="aiassist-step-done">' +
-			ICONS.tick +
-			"Drafted</span>" +
-			'<i class="aiassist-done"></i><span class="aiassist-step-now">You review</span><i></i>' +
-			'<span class="aiassist-step-next">Submitted</span></div>' +
+			'<span class="aiassist-badge">' +
+			(how === "no" ? "Saved" : "Draft") +
+			"</span></div>" +
+			steps +
 			'<div class="aiassist-draft-note">' +
 			ICONS.info +
-			"<span>Submitting makes it final. You can still cancel it later from the form.</span></div>" +
+			"<span>" +
+			note +
+			"</span></div>" +
 			'<div class="aiassist-draft-acts">' +
 			'<button type="button" class="aiassist-review" data-act="review">Review in form' +
 			ICONS.external +
 			"</button>" +
-			'<button type="button" data-act="discard">Discard</button>' +
-			'<button type="button" class="primary" data-act="submit">Submit</button></div>';
+			'<button type="button" data-act="discard">' +
+			(how === "no" ? "Delete" : "Discard") +
+			"</button>" +
+			(how === "yes"
+				? '<button type="button" class="primary" data-act="submit">Submit</button>'
+				: "") +
+			"</div>";
 		card.querySelector('[data-act="review"]').addEventListener("click", function () {
 			openDraftForm(d);
 		});
@@ -1147,6 +1189,9 @@
 		c.history = [];
 		c.state = null;
 		c.log = [];
+		// A bill read in the conversation that has just ended belongs to it.
+		// Kept, it would be attached to whatever this one drafts next.
+		c.upload = null;
 		saveChats();
 		renderTab(activeTab);
 		renderChrome();
@@ -1222,6 +1267,9 @@
 		});
 		var typed = liveKit().play(plan);
 		if (!upload || first.op !== "new" || !typed || !typed.then) return;
+		// From here the file belongs to the form being typed, and is attached
+		// when that form is saved. It is not also waiting for the next draft.
+		if (chats[tab].upload === upload) chats[tab].upload = null;
 		typed.then(function (out) {
 			var frm = window.cur_frm;
 			if (!out || out.problem || !frm || frm.doctype !== first.doctype || !frm.is_new())
@@ -1352,6 +1400,11 @@
 			error: function () {
 				endBusy(tab);
 				addEntry(tab, { t: "b", text: "Something went wrong. Try again.", err: true });
+			},
+			// Some failures the Desk handles itself and tells nobody else. Without
+			// this the box would stay locked until the page was reloaded.
+			always: function () {
+				if (chats[tab].busy) endBusy(tab);
 			},
 		});
 	}
@@ -1490,6 +1543,7 @@
 						text: m.error || "Couldn't read that document.",
 						err: true,
 					});
+					putBack(tab, st, txt);
 					return;
 				}
 				c.history = (c.history || []).concat([
@@ -1504,8 +1558,25 @@
 			error: function () {
 				endBusy(tab);
 				addEntry(tab, { t: "b", text: "Couldn't read that document.", err: true });
+				putBack(tab, st, txt);
+			},
+			always: function () {
+				if (chats[tab].busy) endBusy(tab);
 			},
 		});
+	}
+
+	// The file was not read. It goes back to waiting, with what they had typed,
+	// so that trying again is one press and not finding the file a second time.
+	function putBack(tab, st, txt) {
+		if (staged[tab]) return;
+		staged[tab] = st;
+		if (tab !== activeTab) return;
+		if (txt && !ta.value.trim()) {
+			ta.value = txt;
+			autosize();
+		}
+		renderChrome();
 	}
 
 	// One of the choices offered for an uploaded document was pressed.
@@ -1542,6 +1613,9 @@
 			error: function () {
 				endBusy(tab);
 				addEntry(tab, { t: "b", text: "Something went wrong. Try again.", err: true });
+			},
+			always: function () {
+				if (chats[tab].busy) endBusy(tab);
 			},
 		});
 	}
@@ -1580,7 +1654,9 @@
 			rec = null;
 			micBtn.classList.remove("aiassist-listening");
 			ta.focus();
-			if (heard && spokenOn === activeTab && screenFor(activeTab)) send();
+			// Not with a file waiting: that is read only when they send it.
+			if (heard && spokenOn === activeTab && screenFor(activeTab) && !staged[activeTab])
+				send();
 		};
 		rec.onerror = function () {
 			heard = false;
