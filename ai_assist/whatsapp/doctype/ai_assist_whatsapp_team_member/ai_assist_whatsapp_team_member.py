@@ -174,9 +174,25 @@ def _arrived_with_a_key():
 		return False
 
 
+def as_whatsapp_reports(raw):
+	"""A number as somebody typed it, in the digits WhatsApp will report for it.
+
+	The commonest mistake is leaving the country code off. "98765 43210" is ten
+	digits and looks complete, is saved, and never matches: WhatsApp reports
+	919876543210, the person gets silence, and the list shows them as added.
+	So a number that is not a whole international one, and is a real number in
+	this site's own country, is given that country's code. Anything else is
+	left exactly as it was typed.
+	"""
+	typed = digits(raw)
+	if not typed or full_number("+" + typed):
+		return typed
+	return full_number(str(raw or ""), _region()) or typed
+
+
 class AIAssistWhatsAppTeamMember(Document):
 	def autoname(self):
-		self.phone = digits(self.phone)
+		self.phone = as_whatsapp_reports(self.phone)
 		self.name = self.phone
 
 	def validate(self):
@@ -205,6 +221,7 @@ class AIAssistWhatsAppTeamMember(Document):
 			)
 		if not self.is_new():
 			return
+		self._not_the_number_that_answers()
 		# The commonest mistake is leaving the country code off. If somebody has
 		# already written to us from a number that ends in these digits, say so,
 		# because an entry that never matches looks exactly like one that works.
@@ -220,6 +237,32 @@ class AIAssistWhatsAppTeamMember(Document):
 					"No message has come from {0}, but one has come from {1}. "
 					"Numbers need the country code. Did you mean that one?"
 				).format(self.phone, ", ".join(seen))
+			)
+
+	def _not_the_number_that_answers(self):
+		"""A phone cannot ask itself.
+
+		Somebody who linked the business WhatsApp on their only phone and then
+		adds that same number as their own is never answered: what the linked
+		phone sends is its own message, not one that arrived.
+		"""
+		try:
+			linked = {
+				digits(number)
+				for number in frappe.get_all(
+					"AI Assist WhatsApp Instance", filters={"shared": 0}, pluck="phone_number"
+				)
+				if number
+			}
+		except Exception:
+			return
+		if self.phone in linked:
+			frappe.throw(
+				_(
+					"{0} is the number AI Assist answers from, so it cannot also be the number "
+					"that asks. Add the person's own WhatsApp number, on another phone, or use "
+					"the shared number instead of linking this one."
+				).format(self.phone)
 			)
 
 	def _check_user(self):

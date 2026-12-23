@@ -55,7 +55,12 @@ def get(holder, user):
 	else, what the last person was filling in is not theirs to finish.
 	"""
 	try:
-		form = frappe.cache().get_value(_key(holder))
+		# Read from where it is kept, every time. The cache also remembers,
+		# for the length of one job, what it was last given for a key: asked
+		# again before saving, it would hand back the form as it was before
+		# the answer was thought about, and a change made meanwhile by the
+		# person's next message would be saved over.
+		form = frappe.cache().get_value(_key(holder), use_local_cache=False)
 	except Exception:
 		return None
 	if not isinstance(form, dict) or not form.get("doctype"):

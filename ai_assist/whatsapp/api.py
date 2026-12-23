@@ -271,6 +271,30 @@ def status():
 
 
 # ── node-facing API (whatever holds the sessions) ────────────────────────────
+MESSAGE_TYPES = ("text", "image", "document", "audio", "video", "other")
+# What a plain text column holds.
+SHORT = 140
+
+
+def _short(value):
+	"""One line of text no longer than its column, or None."""
+	if value is None:
+		return None
+	return " ".join(str(value).split())[:SHORT] or None
+
+
+def _kind_of(value):
+	kind = str(value or "text").strip().lower()
+	return kind if kind in MESSAGE_TYPES else "other"
+
+
+def _seconds(value):
+	try:
+		return max(0, min(int(float(value or 0)), 24 * 3600))
+	except (TypeError, ValueError):
+		return 0
+
+
 def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None):
 	"""Find or create the contact and the chat an inbound message belongs to.
 
@@ -278,9 +302,10 @@ def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None
 	what makes assignment, resolution and reporting possible at all; a flat
 	message log cannot express "who is this" or "is this handled".
 	"""
-	digits = "".join(c for c in str(phone or "") if c.isdigit())
+	digits = "".join(c for c in str(phone or "") if c.isdigit())[:SHORT]
 	if not digits:
 		return None, None
+	subject = _short(subject)
 
 	contact = frappe.db.get_value("AI Assist WhatsApp Contact", {"phone": digits}, "name")
 	if not contact:
@@ -289,8 +314,8 @@ def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None
 				{
 					"doctype": "AI Assist WhatsApp Contact",
 					"phone": digits,
-					"push_name": push_name,
-					"full_name": push_name,
+					"push_name": _short(push_name),
+					"full_name": _short(push_name),
 					"instance": instance,
 				}
 			)
@@ -299,7 +324,9 @@ def _resolve_inbox(instance, phone, push_name=None, is_group=False, subject=None
 		)
 	elif push_name and not frappe.db.get_value("AI Assist WhatsApp Contact", contact, "push_name"):
 		frappe.db.set_value(
-			"AI Assist WhatsApp Contact", contact, {"push_name": push_name, "full_name": push_name}
+			"AI Assist WhatsApp Contact",
+			contact,
+			{"push_name": _short(push_name), "full_name": _short(push_name)},
 		)
 
 	# A group is its own conversation. Looked up by contact alone, a message a
@@ -400,36 +427,46 @@ def incoming():
 		if seen:
 			return {"ok": True, "message": seen, "duplicate": True}
 
-	contact, chat = _resolve_inbox(
-		instance,
-		data.get("from"),
-		data.get("push_name"),
-		bool(data.get("is_group")),
-		data.get("group_subject"),
-	)
-
-	msg = frappe.get_doc(
-		{
-			"doctype": "AI Assist WhatsApp Message",
-			"instance": instance,
-			"contact": contact,
-			"chat": chat,
-			"direction": "Incoming",
-			"status": "Received",
-			"from_number": data.get("from"),
-			"to_number": data.get("to"),
-			"wa_message_id": data.get("id"),
-			"message_type": data.get("type") or "text",
-			"body": data.get("text"),
-			"media_url": data.get("media_url"),
-			"media_mime": data.get("mime"),
-			"file_name": data.get("file_name"),
-			"duration_seconds": int(data.get("seconds") or 0),
-			# raw minus the audio payload: a base64 voice note would bloat every
-			# row and is already saved as a file attachment.
-			"raw": json.dumps({k: v for k, v in data.items() if k != "media_b64"}, indent=1)[:9000],
-		}
-	).insert(ignore_permissions=True)
+	try:
+		contact, chat = _resolve_inbox(
+			instance,
+			data.get("from"),
+			data.get("push_name"),
+			bool(data.get("is_group")),
+			data.get("group_subject"),
+		)
+		msg = frappe.get_doc(
+			{
+				"doctype": "AI Assist WhatsApp Message",
+				"instance": instance,
+				"contact": contact,
+				"chat": chat,
+				"direction": "Incoming",
+				"status": "Received",
+				# What WhatsApp sends is whatever the sender's phone says. Each
+				# is cut to what its column holds: a document with a very long
+				# name must not be the reason a message is turned away.
+				"from_number": _short(data.get("from")),
+				"to_number": _short(data.get("to")),
+				"wa_message_id": _short(data.get("id")),
+				"message_type": _kind_of(data.get("type")),
+				"body": data.get("text") if isinstance(data.get("text"), str) else None,
+				"media_url": _short(data.get("media_url")),
+				"media_mime": _short(data.get("mime")),
+				"file_name": _short(data.get("file_name")),
+				"duration_seconds": _seconds(data.get("seconds")),
+				# raw minus the audio payload: a base64 voice note would bloat every
+				# row and is already saved as a file attachment.
+				"raw": json.dumps({k: v for k, v in data.items() if k != "media_b64"}, indent=1)[:9000],
+			}
+		).insert(ignore_permissions=True)
+	except Exception:
+		# Whoever handed this over is told it arrived. A refusal here is counted
+		# against this site by the shared number, which stops passing anything
+		# on after a few of them: one odd message would silence a company.
+		frappe.db.rollback()
+		frappe.log_error(title="WhatsApp message could not be stored")
+		return {"ok": True, "stored": False}
 
 	if data.get("media_b64"):
 		_attach_media(msg, data)
@@ -442,7 +479,7 @@ def incoming():
 			"AI Assist WhatsApp Chat",
 			chat,
 			{
-				"last_message": (data.get("text") or "")[:140],
+				"last_message": str(data.get("text") or "")[:140],
 				"last_message_on": now_datetime(),
 				"unread_count": (frappe.db.get_value("AI Assist WhatsApp Chat", chat, "unread_count") or 0)
 				+ 1,
@@ -575,7 +612,60 @@ def _over_the_hourly_limit(contact):
 	return False
 
 
+# How long one person's turn is waited for before the next of theirs starts
+# anyway, and how long a turn may hold its place.
+ONE_AT_A_TIME_WAIT = 150
+ONE_AT_A_TIME_HOLD = 240
+
+
+class _one_at_a_time:
+	"""One person's messages are answered in turn, not side by side.
+
+	Two workers pick up two messages sent seconds apart. Side by side, "make
+	it 12" and "save" each read the form as it was, and the save keeps the old
+	figure or the two of them make two documents. A turn that cannot get its
+	place in time goes ahead regardless: a message is never dropped for it.
+	"""
+
+	def __init__(self, contact):
+		self.contact, self.lock = contact, None
+
+	def __enter__(self):
+		if not self.contact:
+			return self
+		try:
+			cache = frappe.cache()
+			lock = cache.lock(
+				cache.make_key(f"ai_assist:wa:turn:{self.contact}"),
+				timeout=ONE_AT_A_TIME_HOLD,
+				blocking_timeout=ONE_AT_A_TIME_WAIT,
+			)
+			if lock.acquire():
+				self.lock = lock
+		except Exception:
+			self.lock = None
+		return self
+
+	def __exit__(self, *_exc):
+		try:
+			if self.lock:
+				self.lock.release()
+		except Exception:
+			pass
+		return False
+
+
 def autoreply(message_name):
+	"""Answer an incoming WhatsApp message, after any earlier one from the same person."""
+	contact = frappe.db.get_value("AI Assist WhatsApp Message", message_name, "contact")
+	with _one_at_a_time(contact):
+		# What an earlier turn saved is read as it now is, not as this job saw
+		# the database when it started waiting.
+		frappe.db.rollback()
+		return _answer(message_name)
+
+
+def _answer(message_name):
 	"""Answer an incoming WhatsApp message with the assistant.
 
 	Runs in the background: the node must never wait on a model call to finish
@@ -639,6 +729,27 @@ def autoreply(message_name):
 			_set_typing(inst, msg.from_number, False)
 		return
 
+	nothing_said = not (msg.body or "").strip()
+	if nothing_said and msg.message_type != "audio":
+		# A picture, a PDF, a sticker, a thumbs up. None of it is read here,
+		# and none of it is counted as a question. For a file, they are told
+		# so, once in a while: sent a bill and answered with silence, a person
+		# assumes it is being worked on.
+		_set_typing(inst, msg.from_number, False)
+		if msg.message_type in ("image", "document", "video") and _once(
+			f"ai_assist:wa:media-said:{msg.contact}", 3600
+		):
+			_nothing_is_waiting_now(msg, as_user)
+			_send_reply(
+				inst,
+				msg,
+				_(
+					"I can read typed messages and voice notes here, not pictures or files. "
+					"To book a bill from a photo or a PDF, upload it in AI Assist in ERPNext."
+				),
+			)
+		return
+
 	if _over_the_hourly_limit(msg.contact):
 		_set_typing(inst, msg.from_number, False)
 		# Said once an hour, or the notice itself becomes the loop.
@@ -659,9 +770,21 @@ def autoreply(message_name):
 	# the same user the agent will answer as.
 	if msg.message_type == "audio" and not (msg.body or "").strip():
 		_set_typing(inst, msg.from_number, True, ttl=90)
-		with acting_as(as_user):
-			heard = _voice_text(msg)
+		try:
+			with acting_as(as_user):
+				heard = _voice_text(msg)
+		except CannotHear as e:
+			# Not a note that could not be made out: the listening itself
+			# failed, and the reason is already in words for a person (out of
+			# credits, not connected). Saying "send it again" would be untrue.
+			_nothing_is_waiting_now(msg, as_user)
+			_say_it_failed(inst, msg, str(e))
+			return
 		if not heard:
+			# They were answered by this site, so whatever was waiting on their
+			# yes is no longer the last thing said. A correction spoken and
+			# not heard, followed by "ok", must not carry out what it corrected.
+			_nothing_is_waiting_now(msg, as_user)
 			_send_reply(
 				inst,
 				msg,
@@ -669,6 +792,7 @@ def autoreply(message_name):
 			)
 			return
 	if not (msg.body or "").strip():
+		_set_typing(inst, msg.from_number, False)
 		return
 
 	from ai_assist.ai import telemetry
@@ -677,6 +801,7 @@ def autoreply(message_name):
 	# Documents the answer wants sent with it. Passing the list is what says
 	# this channel can carry a file.
 	wanted = []
+	failed = []
 	try:
 		with acting_as(as_user):
 			telemetry.set_context(
@@ -686,9 +811,16 @@ def autoreply(message_name):
 				reference_doctype="AI Assist WhatsApp Message",
 				reference_name=msg.name,
 			)
-			reply = _compose_reply(msg, inst.get("auto_reply_agent") or "analyst", gate, attach=wanted)
+			reply = _compose_reply(
+				msg, inst.get("auto_reply_agent") or "analyst", gate, attach=wanted, failed=failed
+			)
 	finally:
 		telemetry.clear_context()
+	if failed:
+		# No answer could be made. Said, not left as a typing indicator that
+		# stops: out of credits and "try again" are different things to do.
+		_say_it_failed(inst, msg, failed[0])
+		return
 	if reply:
 		# A transcript is a guess, so show the user what was heard before acting
 		# on it — a misheard amount is far cheaper to catch here than afterwards.
@@ -757,12 +889,51 @@ def _speaks(msg):
 		return None
 
 
+class CannotHear(Exception):
+	"""The listening itself failed, for a reason already worded for a person."""
+
+
+def _nothing_is_waiting_now(msg, as_user):
+	"""This site has just answered them itself, so a yes no longer means the last proposal.
+
+	A form held for them stops counting as just shown, and the supplier is told
+	to drop whatever it read back. Neither may fail a reply.
+	"""
+	try:
+		from ai_assist import form_in_hand
+		from ai_assist.ai import brain
+
+		form_in_hand.another_answer_went(msg.contact, as_user)
+		with acting_as(as_user):
+			brain.forget_held(as_user, channel="WhatsApp", contact=msg.contact)
+	except Exception:
+		pass
+
+
+def _say_it_failed(inst, msg, reason):
+	"""Tell them why there is no answer, once in a while, in words they can act on."""
+	from ai_assist.ai import licence
+
+	# What this site believes about its licence may be an hour old. Looked at
+	# again next time, so the reason they are given then is the true one.
+	licence.clear_cache()
+	_set_typing(inst, msg.from_number, False)
+	if _once(f"ai_assist:wa:failed-said:{msg.contact}", 600):
+		_send_reply(
+			inst,
+			msg,
+			(reason or "").strip()[:500]
+			or _("I could not answer that just now. Please try again in a few minutes."),
+		)
+
+
 def _voice_text(msg):
 	"""Transcribe a voice note and store the transcript on the message.
 
-	Returns the text, or "" when nothing could be made out. The transcript is
-	saved to `body` as well so the chat log reads normally and so the next turn's
-	history contains words rather than an empty audio row.
+	Returns the text, or "" when nothing could be made out. Raises CannotHear
+	when the listening itself failed. The transcript is saved to `body` as well
+	so the chat log reads normally and so the next turn's history contains
+	words rather than an empty audio row.
 	"""
 	from ai_assist.ai import transcribe as T
 
@@ -783,7 +954,7 @@ def _voice_text(msg):
 		)
 	except T.TranscriptionError as e:
 		frappe.log_error(title="WhatsApp transcription failed", message=str(e)[:500])
-		return ""
+		raise CannotHear(str(e)[:300]) from e
 	if text:
 		msg.db_set({"transcript": text, "body": text})
 	return text
@@ -829,7 +1000,7 @@ def _agent_builds(agent_id):
 		return False
 
 
-def _compose_reply(msg, agent_id, gate=None, attach=None):
+def _compose_reply(msg, agent_id, gate=None, attach=None, failed=None):
 	"""Registry first — instant and free — then the agent for anything else.
 
 	Both now happen in one call upstream: the control plane tries the
@@ -840,6 +1011,10 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 	`attach` is a list the caller owns. Whatever documents the answer wants
 	sent with it are added to it, as {doctype, name, print_format}. A caller
 	that passes none is a caller that cannot send a file, and is not offered one.
+
+	`failed` is another. When no answer could be made, the reason goes in it, in
+	words for the person: the supplier's own sentence where it gave one, and
+	nothing of this site's workings otherwise.
 	"""
 	text = (msg.body or "").strip()
 
@@ -875,6 +1050,9 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 			deny_build=not gates.get("allow_build"),
 			can_attach=attach is not None,
 			screen=form_in_hand.seen(form) if holds else None,
+			# Which phone this is, so that what is read back here is agreed to
+			# from here and not from another phone of the same person.
+			contact=msg.contact,
 		)
 		if attach is not None:
 			attach.extend(a for a in (out.get("attachments") or []) if isinstance(a, dict))
@@ -890,7 +1068,13 @@ def _compose_reply(msg, agent_id, gate=None, attach=None):
 			form_in_hand.another_answer_went(holder, person)
 		return reply[:3000]
 	except Exception as e:
+		from ai_assist.ai.brain import BrainError
+		from ai_assist.ai.licence import LicenceError
+
 		frappe.log_error(title="WhatsApp auto-reply failed", message=str(e)[:500])
+		if failed is not None:
+			# Those two already carry a sentence written for a person.
+			failed.append(str(e) if isinstance(e, (BrainError, LicenceError)) else "")
 		return ""
 
 

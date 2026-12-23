@@ -30,27 +30,42 @@ def run_agent(
 	deny_build=False,
 	can_attach=False,
 	screen=None,
+	contact=None,
 ):
 	"""One conversational turn, reasoned upstream.
 
+	`contact` is the phone a WhatsApp turn came from. Something read back on
+	one phone is agreed to from that phone, and it is how the two are tied.
+
 	Returns {reply, history, last_draft?, actions?, attachments?, screen?}."""
+	import time
+
 	from ai_assist.ai import telemetry
 
 	ctx = telemetry.get_context() or {}
-	out = brain.ask(
-		message,
-		history=history or [],
-		mode=mode,
-		extra_system=extra_system,
-		deny_drafts=deny_drafts,
-		deny_build=deny_build,
-		channel=ctx.get("channel") or "Desk",
-		agent=ctx.get("agent"),
-		user=ctx.get("user") or frappe.session.user,
-		allow_instant=allow_instant,
-		can_attach=can_attach,
-		screen=screen,
-	)
+	started = time.monotonic()
+	try:
+		out = brain.ask(
+			message,
+			history=history or [],
+			mode=mode,
+			extra_system=extra_system,
+			deny_drafts=deny_drafts,
+			deny_build=deny_build,
+			channel=ctx.get("channel") or "Desk",
+			agent=ctx.get("agent"),
+			user=ctx.get("user") or frappe.session.user,
+			allow_instant=allow_instant,
+			can_attach=can_attach,
+			screen=screen,
+			contact=contact,
+		)
+	except Exception as e:
+		_log_turn(message, started, status="Failed", error=str(e))
+		raise
+	# One row a turn in this site's own log. It is what the usage report adds
+	# up, and how the guide knows a person has had their first answer.
+	_log_turn(message, started, response=out.get("reply"), credits=out.get("credits_spent"))
 	# With a form to show there may be nothing else to say, and the caller shows it.
 	nothing_to_say = "" if out.get("screen") else "Done."
 	res = {"reply": out.get("reply") or nothing_to_say, "history": out.get("history") or []}
@@ -68,3 +83,26 @@ def run_agent(
 		if out.get(key) is not None:
 			res[key] = out[key]
 	return res
+
+
+def _log_turn(message, started, status="Success", response=None, credits=None, error=None):
+	"""Write the turn to AI Call Log. Never raises, and never holds up an answer."""
+	import time
+
+	from ai_assist.ai import telemetry
+
+	try:
+		telemetry.log_call(
+			kind="chat",
+			# Made upstream: no provider, model or cost is known here, and the
+			# supplier already holds its own record of it.
+			relayed=True,
+			prompt=message,
+			response=response,
+			credits=credits,
+			status=status,
+			error=error,
+			duration_ms=int((time.monotonic() - started) * 1000),
+		)
+	except Exception:
+		pass

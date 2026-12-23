@@ -314,6 +314,7 @@ def ask(
 	deny_build=False,
 	can_attach=False,
 	screen=None,
+	contact=None,
 ):
 	"""One turn. The question goes up; the answer, and what it cost, come down.
 
@@ -343,6 +344,10 @@ def ask(
 	}
 	if screen is not None:
 		context["screen"] = screen
+	if contact:
+		# Which phone, where the channel is one. Something read back to a person
+		# is agreed to from the phone it was read back on.
+		context["contact"] = str(contact)[:32]
 	payload = {
 		"message": message,
 		"history": json.dumps(history or []),
@@ -351,6 +356,23 @@ def ask(
 		"context": json.dumps(context),
 	}
 	return _call(method="ai_assist_control.api.ask", payload=payload)
+
+
+def forget_held(user, channel="WhatsApp", contact=None):
+	"""Tell the supplier to drop whatever is waiting on this person's yes.
+
+	Asked when this site answered a message by itself, so the supplier never
+	saw it: a voice note that could not be heard, a picture. The yes has to be
+	the next thing said, and something else was just said. Never raises: an
+	older supplier that does not know the call simply keeps its own rule.
+	"""
+	try:
+		context = {"user": user, "channel": channel}
+		if contact:
+			context["contact"] = str(contact)[:32]
+		_call("ai_assist_control.api.forget_held", {"context": json.dumps(context)}, timeout=10)
+	except Exception:
+		pass
 
 
 def mcp_catalogue():
