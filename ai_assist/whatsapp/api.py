@@ -180,7 +180,10 @@ def _node(action, instance=None, payload=None, method="POST", wait=True):
 		def ask():
 			return _call_node(path, payload, method)
 	else:
-		asked = {"action": action, "instance": instance, "payload": payload or {}}
+		# `waits` says this app knows a busy answer for a number of its own:
+		# nothing was sent, send it again shortly. Without it the supplier
+		# answers that with a refusal, as it must for an app that does not.
+		asked = {"action": action, "instance": instance, "payload": payload or {}, "waits": 1}
 		is_shared = bool(shared.is_shared(instance))
 		if is_shared:
 			# Not a session of ours. The supplier decides what the shared number
@@ -460,6 +463,7 @@ def incoming():
 	# Either way the second copy must not become a second answer, and certainly
 	# not a second draft invoice.
 	wa_id = (data.get("id") or "").strip()
+	storing = None
 	if wa_id:
 		seen = frappe.db.get_value(
 			"AI Assist WhatsApp Message",
@@ -468,6 +472,16 @@ def incoming():
 		)
 		if seen:
 			return {"ok": True, "message": seen, "duplicate": True}
+		# Looked for and not found is not the same as not arriving. A message
+		# is handed over again when the first hand-over was slow to be
+		# answered, which is when this site is busy, and then the copies are
+		# taken up together: each looks, each finds nothing, and each stores
+		# it. One of them is told to come back. By then the other has stored
+		# it and the answer above is "seen".
+		storing = "ai_assist:wa:storing:" + hashlib.sha256(f"{instance}\n{wa_id}".encode()).hexdigest()
+		if not _once(storing, STORING_SECONDS):
+			frappe.local.response["http_status_code"] = 503
+			return {"ok": False, "retry": True}
 
 	try:
 		contact, chat = _resolve_inbox(
@@ -507,6 +521,9 @@ def incoming():
 		# against this site by the shared number, which stops passing anything
 		# on after a few of them: one odd message would silence a company.
 		frappe.db.rollback()
+		if storing:
+			# Not stored, so nobody is storing it: another copy may try.
+			frappe.cache().delete_value(storing)
 		frappe.log_error(title="WhatsApp message could not be stored")
 		return {"ok": True, "stored": False}
 
@@ -515,6 +532,9 @@ def incoming():
 	# WhatsApp hands a message over once. It is kept from here on, whatever
 	# goes wrong while the rest of this request works out what to do with it.
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit
+	if storing:
+		# Stored, so the next copy finds it by looking. Nothing is being stored any more.
+		frappe.cache().delete_value(storing)
 
 	if chat:
 		frappe.db.set_value(
@@ -554,6 +574,9 @@ def incoming():
 	return {"ok": True, "message": msg.name}
 
 
+# How long one copy of a message is taken to be storing it. Storing takes a
+# moment; this is for a worker that died in the middle of one.
+STORING_SECONDS = 60
 # How old a message may be and still be acted on.
 MAX_AGE_SECONDS = 15 * 60
 # One number may start this many assistant turns an hour. A person asks a few
@@ -628,16 +651,26 @@ def _contact_gate(contact):
 	}
 
 
+def _mark(key):
+	"""A cache key as this site alone would write it."""
+	return frappe.cache().make_key(key)
+
+
 def _once(key, seconds):
-	"""True the first time in `seconds`, False after. A broken cache says True."""
+	"""True the first time in `seconds`, False after. A broken cache says True.
+
+	Asked of the cache in one step. Read and then written, two callers arriving
+	together were both the first: two runs of the job that sends what waited
+	could send one reply twice, and two copies of one message could both be
+	stored.
+	"""
 	try:
-		cache = frappe.cache()
-		if cache.get_value(key):
-			return False
-		cache.set_value(key, 1, expires_in_sec=seconds)
+		# One step that both asks and takes, which set_value cannot do. The key
+		# is made by make_key, so it is this site's own and no other site's.
+		cache, mark = frappe.cache(), _mark(key)  # nosemgrep: frappe-cache-breaks-multitenancy
+		return bool(cache.set(mark, 1, nx=True, ex=max(1, cint(seconds))))
 	except Exception:
-		pass
-	return True
+		return True
 
 
 def _over_the_hourly_limit(contact):

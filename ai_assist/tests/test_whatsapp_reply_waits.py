@@ -148,6 +148,20 @@ class TestABusyNumberIsNotAFailure(unittest.TestCase):
 				wa._node("send", "main", {"to": PHONE})
 			self.assertNotIsInstance(raised.exception, wa.SharedNumberBusy)
 
+	def test_the_supplier_is_told_this_app_knows_how_to_wait(self):
+		# An app from before a number of a site's own could be busy reads any
+		# answer that is not an error as "sent". The supplier only says busy to
+		# one that has said it understands.
+		with (
+			mock.patch.object(wa, "_direct", return_value=False),
+			mock.patch("ai_assist.whatsapp.shared.is_shared", return_value=False),
+			mock.patch("ai_assist.ai.brain._call", return_value={"id": "wamid.1"}) as called,
+		):
+			wa._node("send", "main", {"to": PHONE, "type": "text", "text": "hello"})
+		method, asked = called.call_args.args
+		self.assertEqual(method, "ai_assist_control.whatsapp.wa_node")
+		self.assertEqual(asked.get("waits"), 1)
+
 	def test_it_runs_every_two_minutes(self):
 		self.assertIn("ai_assist.whatsapp.api.send_waiting", hooks.scheduler_events["cron"]["*/2 * * * *"])
 

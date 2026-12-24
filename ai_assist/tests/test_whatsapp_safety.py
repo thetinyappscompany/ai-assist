@@ -108,6 +108,59 @@ class TestWhatWakesTheAssistant(unittest.TestCase):
 		self.assertEqual(len(self._woken()), 1, "a redelivery must not become a second draft")
 		self.assertEqual(frappe.db.count("AI Assist WhatsApp Message", {"instance": INSTANCE}), 1)
 
+	def _storing(self, wa_id="WAMID-1"):
+		"""The mark one copy of a message leaves while it is being stored."""
+		import hashlib
+
+		return "ai_assist:wa:storing:" + hashlib.sha256(f"{INSTANCE}\n{wa_id}".encode()).hexdigest()
+
+	def test_two_copies_taken_up_together_are_stored_once(self):
+		# A message is handed over again when the first hand-over was slow to
+		# be answered, which is when this site is busy. The copies are then
+		# taken up at the same moment: each looks, each finds nothing. Looking
+		# is not enough. While one copy is being stored the other is told to
+		# come back, and comes back to find it there.
+		self.assertTrue(wa._once(self._storing(), 60))  # the first copy, in the middle of storing
+		frappe.local.response = frappe._dict()
+		second = _deliver(self.queued)
+		self.assertEqual(second, {"ok": False, "retry": True})
+		self.assertEqual(frappe.local.response.get("http_status_code"), 503)
+		self.assertEqual(frappe.db.count("AI Assist WhatsApp Message", {"instance": INSTANCE}), 0)
+		self.assertEqual(self._woken(), [])
+		frappe.local.response = frappe._dict()
+
+	def test_once_stored_nothing_is_left_marked_as_being_stored(self):
+		_deliver(self.queued)
+		self.assertTrue(wa._once(self._storing(), 60), "the mark outlived the storing")
+		frappe.cache().delete_value(self._storing())
+		# And the copy that comes back is answered as seen, not turned away again.
+		again = _deliver(self.queued)
+		self.assertTrue(again.get("duplicate"))
+
+	def test_a_copy_that_could_not_be_stored_leaves_the_way_open_for_another(self):
+		# What a failed store rolls back must not include the instance this test made.
+		frappe.db.commit()
+		with mock.patch.object(wa, "_resolve_inbox", side_effect=RuntimeError("the database blinked")):
+			out = _deliver(self.queued)
+		self.assertEqual(out, {"ok": True, "stored": False})
+		self.assertEqual(frappe.db.count("AI Assist WhatsApp Message", {"instance": INSTANCE}), 0)
+		# Tried again, it is stored.
+		again = _deliver(self.queued)
+		self.assertTrue(again.get("message"))
+		self.assertEqual(len(self._woken()), 1)
+
+	def test_a_mark_left_by_a_worker_that_died_does_not_last(self):
+		self.assertLessEqual(wa.STORING_SECONDS, 120)
+		with mock.patch.object(wa.frappe, "cache") as cache:
+			cache.return_value.make_key.side_effect = lambda k: k
+			cache.return_value.set.return_value = True
+			wa._once("ai_assist:wa:storing:x", wa.STORING_SECONDS)
+		# One question to the cache, which answers for everybody at once.
+		cache.return_value.set.assert_called_once_with(
+			"ai_assist:wa:storing:x", 1, nx=True, ex=wa.STORING_SECONDS
+		)
+		cache.return_value.get_value.assert_not_called()
+
 	def test_a_different_message_is_still_answered(self):
 		_deliver(self.queued)
 		_deliver(self.queued, id="WAMID-2")
@@ -355,6 +408,16 @@ class TestTheBrakes(unittest.TestCase):
 		self.assertTrue(wa._once("ai_assist:wa:fallback:test", 60))
 		self.assertFalse(wa._once("ai_assist:wa:fallback:test", 60))
 		self.assertTrue(wa._once("ai_assist:wa:fallback:other", 60))
+
+	def test_once_is_true_again_when_what_it_was_for_did_not_happen(self):
+		self.assertTrue(wa._once("ai_assist:wa:fallback:test", 60))
+		frappe.cache().delete_value("ai_assist:wa:fallback:test")
+		self.assertTrue(wa._once("ai_assist:wa:fallback:test", 60))
+
+	def test_a_cache_that_cannot_be_asked_says_yes(self):
+		# Better to say a thing twice than never, because a key could not be set.
+		with mock.patch.object(wa.frappe, "cache", side_effect=RuntimeError("down")):
+			self.assertTrue(wa._once("ai_assist:wa:fallback:test", 60))
 
 	def test_the_hourly_limit_counts_per_number(self):
 		with mock.patch.object(wa, "TURNS_PER_HOUR", 3):
