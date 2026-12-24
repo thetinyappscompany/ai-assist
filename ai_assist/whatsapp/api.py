@@ -167,37 +167,46 @@ def _node(action, instance=None, payload=None, method="POST", wait=True):
 	The supplier scopes the call to this site before it reaches the node, so
 	naming an instance here can only ever name one of our own.
 
-	`wait` is whether a busy shared number is waited for. The job that sends
-	what is already waiting does not wait again: it comes back in two minutes.
+	`wait` is whether a busy number is waited for. The job that sends what is
+	already waiting does not wait again: it comes back in two minutes.
 	"""
-	if _direct():
-		path = "/health" if action == "health" else f"/session/{instance}/{action}"
-		return _call_node(path, payload, method)
-
 	from ai_assist.ai import brain
 	from ai_assist.whatsapp import shared
 
-	asked = {"action": action, "instance": instance, "payload": payload or {}}
-	if shared.is_shared(instance):
-		# Not a session of ours. The supplier decides what the shared number may
-		# do for this site, and to whom.
-		asked["shared"] = 1
+	if _direct():
+		path = "/health" if action == "health" else f"/session/{instance}/{action}"
+		is_shared = False
+
+		def ask():
+			return _call_node(path, payload, method)
+	else:
+		asked = {"action": action, "instance": instance, "payload": payload or {}}
+		is_shared = bool(shared.is_shared(instance))
+		if is_shared:
+			# Not a session of ours. The supplier decides what the shared number
+			# may do for this site, and to whom.
+			asked["shared"] = 1
+
+		def ask():
+			return brain._call("ai_assist_control.whatsapp.wa_node", asked)
+
 	try:
-		out = brain._call("ai_assist_control.whatsapp.wa_node", asked)
+		out = ask()
 		tried = 1
 		while isinstance(out, dict) and out.get("busy"):
-			# The shared number sends a few messages a minute for everybody
-			# together, and this minute is full. A reply being written in the
-			# background waits its turn. Somebody at a screen is told instead.
+			# A number sends a message every few seconds and no faster, and the
+			# shared one does that for every company together. There is no room
+			# for this one yet and nothing was sent. A reply being written in
+			# the background waits its turn. Somebody at a screen is told.
 			if frappe.request or not wait or tried >= BUSY_TRIES:
 				frappe.throw(
 					_("The shared number is busy. Please try again in a minute.")
-					if asked.get("shared")
+					if is_shared
 					else _("This WhatsApp number is busy. Please try again in a minute."),
 					SharedNumberBusy,
 				)
 			time.sleep(max(2, min(cint(out.get("retry_in")), BUSY_WAIT_SECONDS)))
-			out = brain._call("ai_assist_control.whatsapp.wa_node", asked)
+			out = ask()
 			tried += 1
 		return out
 	except brain.BrainError as e:
@@ -216,6 +225,15 @@ def _call_node(path, payload=None, method="POST"):
 	except requests.RequestException as e:
 		frappe.log_error(title="wa_gateway node unreachable", message=str(e))
 		frappe.throw(_("WhatsApp gateway service is not reachable."))
+	if r.status_code == 429:
+		# The node may say the number has messages ahead of this one, and that
+		# it sent nothing. That is a wait and not a fault.
+		try:
+			said = r.json()
+		except ValueError:
+			said = None
+		if isinstance(said, dict) and said.get("busy"):
+			return {"busy": 1, "retry_in": min(max(1, cint(said.get("retry_in"))), 120)}
 	if r.status_code >= 400:
 		frappe.throw(_("Gateway error: {0}").format(r.text[:300]))
 	try:
@@ -1177,7 +1195,7 @@ def _something_is_waiting():
 
 
 def send_waiting():
-	"""Send the replies that were made while the shared number was busy. Every two minutes.
+	"""Send the replies that were made while their number was busy. Every two minutes.
 
 	Each is tried once. If the number is still busy the rest wait as well, and
 	a reply that has waited half an hour is given up on and marked so, with
@@ -1216,7 +1234,7 @@ def send_waiting():
 			_gave_up(row.name, "Not sent: this number is no longer one this site answers.")
 			continue
 		if waited > RESEND_FOR_SECONDS:
-			_gave_up(row.name, "Not sent: the shared number stayed busy for half an hour.")
+			_gave_up(row.name, "Not sent: the number stayed busy for half an hour.")
 			continue
 		try:
 			res = _node(

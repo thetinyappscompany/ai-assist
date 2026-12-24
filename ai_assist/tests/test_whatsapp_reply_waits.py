@@ -93,6 +93,61 @@ class TestABusyNumberIsNotAFailure(unittest.TestCase):
 				wa._node("send", "main", {"to": PHONE}, wait=False)
 			self.assertIn(said, str(busy.exception))
 
+	def _direct_answer(self, status, body):
+		answer = mock.Mock(status_code=status, text=str(body))
+		if body is None:
+			answer.json.side_effect = ValueError("not json")
+		else:
+			answer.json.return_value = body
+		return answer
+
+	def test_a_gateway_of_the_sites_own_that_says_busy_is_waited_for_too(self):
+		# Where this site talks to a gateway itself, the gateway answers for itself.
+		busy = self._direct_answer(429, {"error": "ahead", "busy": True, "retry_in": 7})
+		sent = self._direct_answer(200, {"id": "wamid.direct"})
+		with (
+			mock.patch.object(wa, "_direct", return_value=True),
+			mock.patch.object(wa, "_node_url", return_value="http://127.0.0.1:8088"),
+			mock.patch.object(wa, "_node_secret", return_value="s"),
+			mock.patch.object(wa.requests, "post", side_effect=[busy, sent]) as posted,
+			mock.patch.object(wa.time, "sleep") as slept,
+			mock.patch.object(wa.frappe, "request", None, create=True),
+		):
+			out = wa._node("send", "main", {"to": PHONE, "type": "text", "text": "hello"})
+		self.assertEqual(out, {"id": "wamid.direct"})
+		self.assertEqual(posted.call_count, 2)
+		slept.assert_called_once_with(7)
+
+	def test_a_gateway_of_the_sites_own_that_stays_busy_leaves_the_reply_waiting(self):
+		busy = self._direct_answer(429, {"busy": True, "retry_in": 9999})
+		with (
+			mock.patch.object(wa, "_direct", return_value=True),
+			mock.patch.object(wa, "_node_url", return_value="http://127.0.0.1:8088"),
+			mock.patch.object(wa, "_node_secret", return_value="s"),
+			mock.patch.object(wa.requests, "post", return_value=busy),
+			mock.patch.object(wa.frappe, "request", None, create=True),
+			self.assertRaises(wa.SharedNumberBusy) as raised,
+		):
+			wa._node("send", "main", {"to": PHONE}, wait=False)
+		self.assertIn("This WhatsApp number is busy.", str(raised.exception))
+
+	def test_any_other_refusal_from_a_gateway_of_the_sites_own_is_still_one(self):
+		for answer in (
+			self._direct_answer(429, {"error": "463", "restricted": True}),
+			self._direct_answer(429, None),
+			self._direct_answer(409, {"error": "session not connected"}),
+			self._direct_answer(500, {"busy": True}),
+		):
+			with (
+				mock.patch.object(wa, "_direct", return_value=True),
+				mock.patch.object(wa, "_node_url", return_value="http://127.0.0.1:8088"),
+				mock.patch.object(wa, "_node_secret", return_value="s"),
+				mock.patch.object(wa.requests, "post", return_value=answer),
+				self.assertRaises(frappe.ValidationError) as raised,
+			):
+				wa._node("send", "main", {"to": PHONE})
+			self.assertNotIsInstance(raised.exception, wa.SharedNumberBusy)
+
 	def test_it_runs_every_two_minutes(self):
 		self.assertIn("ai_assist.whatsapp.api.send_waiting", hooks.scheduler_events["cron"]["*/2 * * * *"])
 
