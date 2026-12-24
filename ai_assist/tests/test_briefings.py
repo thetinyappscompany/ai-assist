@@ -17,6 +17,7 @@ from unittest import mock
 import frappe
 from frappe.utils import get_datetime, now_datetime
 
+from ai_assist import reach
 from ai_assist.ai import brain
 from ai_assist.ai_assist.doctype.ai_assist_briefing import ai_assist_briefing as briefings
 from ai_assist.tests import reaching
@@ -210,6 +211,29 @@ class TestSendingOne(reaching.Base, unittest.TestCase):
 		with answering, reaching.phones() as sent:
 			outcome = briefings.run(doc.name)
 		self.assertEqual((outcome, sent, seen), ("Not Sent", [], {}))
+
+	def test_nor_when_this_hours_messages_are_already_used_up(self):
+		# Alerts can use the hour up. Asked first and sent after, the briefing
+		# was charged for and then left unsent.
+		hour = frappe.utils.now_datetime().strftime("%Y%m%d%H")
+		key = f"ai_assist:reach:{hour}"
+		frappe.cache().set_value(key, reach.PER_HOUR, expires_in_sec=600)
+		self.addCleanup(frappe.cache().delete_value, key)
+		doc = _briefing().insert()
+		seen, answering = _answering()
+		with answering, reaching.phones() as sent:
+			outcome = briefings.run(doc.name)
+		self.assertEqual((outcome, sent, seen), ("Not Sent", [], {}))
+		self.assertIn("this hour", frappe.db.get_value(DOCTYPE, doc.name, "last_error"))
+
+	def test_asking_whether_there_is_room_uses_none_of_it(self):
+		hour = frappe.utils.now_datetime().strftime("%Y%m%d%H")
+		key = f"ai_assist:reach:{hour}"
+		frappe.cache().set_value(key, 3, expires_in_sec=600)
+		self.addCleanup(frappe.cache().delete_value, key)
+		for _asked in range(5):
+			reach.room_this_hour()
+		self.assertEqual(int(frappe.cache().get_value(key)), 3)
 
 	def test_running_out_of_credits_is_said_in_words_and_nothing_is_sent(self):
 		doc = _briefing().insert()

@@ -1,0 +1,98 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-23 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "label",
+  "used_in",
+  "column_break_1",
+  "user",
+  "shared",
+  "section_prompt",
+  "prompt"
+ ],
+ "fields": [
+  {
+   "description": "What the button says. Up to 40 characters.",
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Name",
+   "length": 60,
+   "reqd": 1
+  },
+  {
+   "default": "Chat",
+   "description": "Chat is for questions. CoWork is for things to create. With a file is offered when a bill or receipt has been attached.",
+   "fieldname": "used_in",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Used In",
+   "options": "Chat\nCoWork\nWith a file",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Left empty, it is yours.",
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Whose It Is",
+   "options": "User",
+   "search_index": 1
+  },
+  {
+   "default": "0",
+   "description": "Shown to everybody who uses AI Assist on this site. Only an administrator can tick this.",
+   "fieldname": "shared",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "For Everyone On This Site"
+  },
+  {
+   "fieldname": "section_prompt",
+   "fieldtype": "Section Break"
+  },
+  {
+   "description": "The request this shortcut stands for. Put anything that changes each time in square brackets, like [customer]: it is then typed into the box for you to fill in. With no brackets it is sent as soon as it is picked.",
+   "fieldname": "prompt",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "What It Asks",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-23 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Ai Assist",
+ "name": "AI Assist Shortcut",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "label",
+ "track_changes": 1
+}

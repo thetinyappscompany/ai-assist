@@ -233,6 +233,11 @@ scheduler_events = {
 		"*/10 * * * *": [
 			"ai_assist.ai_assist.doctype.ai_assist_briefing.ai_assist_briefing.send_due",
 		],
+		# WhatsApp replies made while the shared number was busy are sent when
+		# it has room. Reads one cache key and stops when nothing is waiting.
+		"*/2 * * * *": [
+			"ai_assist.whatsapp.api.send_waiting",
+		],
 	},
 }
 

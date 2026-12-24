@@ -7,6 +7,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf-token" content="{{ csrf_token }}">
+<meta name="aa-user" content="{{ asking_user | e }}">
 <title>AI Assist</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%236352dc'/%3E%3Cpath d='M12 5l1.5 3.8L17.3 10l-3.8 1.5L12 15.3l-1.5-3.8L6.7 10l3.8-1.2L12 5z' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/assets/frappe/css/fonts/inter/inter.css">
@@ -54,6 +55,7 @@
 			<div class="aa-draft aa-hue-mint" hidden></div>
 			<form class="aa-composer" autocomplete="off">
 				<input type="file" accept="image/*,application/pdf" hidden>
+				<button class="aa-ib" type="button" data-act="shortcuts" data-icon="boltbig" aria-label="Shortcuts" title="Shortcuts (or type / in an empty box)" aria-haspopup="dialog" aria-expanded="false"></button>
 				<button class="aa-ib" type="button" data-act="attach" data-icon="attach" aria-label="Upload a bill or receipt" title="Upload a bill or receipt" hidden></button>
 				<textarea rows="1" placeholder="Ask a question…" aria-label="Message"></textarea>
 				<button class="aa-ib" type="button" data-act="mic" data-icon="mic" aria-label="Speak your message" title="Speak"></button>

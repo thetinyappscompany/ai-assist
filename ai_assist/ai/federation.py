@@ -126,9 +126,10 @@ def pull_config():
 	try:
 		import requests
 
-		r = requests.get(
+		# The key travels in the body: an address ends up in access logs.
+		r = requests.post(
 			f"{c['url']}/api/method/ai_assist_control.api.get_config",
-			params={"site": c["site"], "token": c["token"]},
+			json={"site": c["site"], "token": c["token"]},
 			timeout=TIMEOUT,
 		)
 		r.raise_for_status()

@@ -15,6 +15,19 @@ connecting the site, linking a WhatsApp number and adding the team. The README d
 
 Nothing else has to be installed on the machine: attached PDFs are read by a Python package that comes with the app.
 
+## What the site needs before it can be connected
+
+- **An address on the internet that starts with `https://`.** The assistant reads your ERP through that address,
+  as the person who asked and with their permissions, so it has to be able to reach it. A site that only answers
+  inside an office network, on `localhost`, or on plain `http://` cannot be connected, and **Connect This Site**
+  says so.
+- **The right address on record.** It is the site's `host_name` if one is set, and otherwise the address in your
+  browser when you press **Connect This Site**. On Frappe Cloud this is already right. On your own bench, set it
+  once if the site is ever opened by another name: `bench --site your-site.example set-config host_name
+  https://your-site.example`.
+- **Background workers running**, as on any production bench. WhatsApp replies, briefings and alerts are sent by
+  them.
+
 ## After restoring a backup or moving a site
 
 A site encrypts the secrets it stores with a key of its own, kept in the site's config as `encryption_key`. A

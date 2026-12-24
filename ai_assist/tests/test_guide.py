@@ -198,7 +198,8 @@ class TestTheGuideOpensItselfOnce(_Base):
 		frappe.set_user(STAFF)
 		boot = frappe._dict()
 		guide.boot(boot)
-		self.assertEqual(boot.ai_assist_guide, {"seen": False, "admin": False})
+		# Whether to offer them Builder goes with it: the tab is drawn from this.
+		self.assertEqual(boot.ai_assist_guide, {"seen": False, "admin": False, "can_build": False})
 
 		guide.seen()
 		boot = frappe._dict()
@@ -208,7 +209,7 @@ class TestTheGuideOpensItselfOnce(_Base):
 		frappe.set_user("Administrator")
 		boot = frappe._dict()
 		guide.boot(boot)
-		self.assertEqual(boot.ai_assist_guide, {"seen": False, "admin": True})
+		self.assertEqual((boot.ai_assist_guide["seen"], boot.ai_assist_guide["admin"]), (False, True))
 
 	def test_the_desk_loads_whatever_goes_wrong_here(self):
 		boot = frappe._dict()

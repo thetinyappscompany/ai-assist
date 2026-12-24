@@ -237,12 +237,22 @@ def answer_with_ai(instance: str):
 	return {"ok": True}
 
 
+def _can_build():
+	"""Whether to offer this person the Builder tab. What they may build is checked again each time."""
+	try:
+		from ai_assist.api import _can_build as may
+
+		return bool(may())
+	except Exception:
+		return False
+
+
 def boot(bootinfo):
 	"""Tell the Desk whether to offer this person the guide. One small fact."""
 	try:
 		if frappe.session.user == "Guest":
 			return
-		bootinfo.ai_assist_guide = {"seen": seen_by(), "admin": _is_admin()}
+		bootinfo.ai_assist_guide = {"seen": seen_by(), "admin": _is_admin(), "can_build": _can_build()}
 	except Exception:
 		# The Desk must load whatever happens here.
 		pass

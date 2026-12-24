@@ -41,7 +41,7 @@
 			placeholder: "Ask about sales, stock, customers…",
 			hint: "Read-only. Nothing is changed.",
 			hintIcon: "lock",
-			// Worded to land on instant answers: free, sub-second, and they work
+			// Worded to land on ready-made answers: a small flat price, sub-second, and they work
 			// even when no model is reachable.
 			suggestions: [
 				{ text: "Today's activity", icon: "activity" },
@@ -193,6 +193,8 @@
 			2
 		),
 		x: svg('<path d="M6 6l12 12M18 6L6 18"/>', 14, 2),
+		// a lightning bolt: something quick
+		bolt: svg('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', 17),
 	};
 	var HINT_ICONS = {
 		lock: [ICONS.lock, "#1a7f58"],
@@ -311,12 +313,18 @@
 			"font-size:13px;color:var(--text-color,#111);text-decoration:none;cursor:pointer;text-align:left}",
 		".aiassist-menu button:hover,.aiassist-menu a:hover{background:var(--control-bg,#f3f4f6);color:var(--text-color,#111);text-decoration:none}",
 		".aiassist-modes{padding:0 12px 12px;border-bottom:1px solid var(--border-color,#efeff4)}",
-		".aiassist-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:var(--control-bg,#f3f3f7);border-radius:12px;padding:4px}",
+		".aiassist-tabs{display:grid;grid-template-columns:repeat(var(--aiassist-tabs,2),minmax(0,1fr));gap:4px;background:var(--control-bg,#f3f3f7);border-radius:12px;padding:4px}",
 		".aiassist-tabs button{border:none;background:none;border-radius:9px;padding:7px 10px;display:flex;align-items:center;gap:9px;text-align:left;cursor:pointer;color:var(--text-muted,#5b5f6e)}",
 		".aiassist-tabs button.aiassist-on{background:var(--card-bg,#fff);color:var(--text-color,#111);box-shadow:0 1px 2px rgba(20,20,40,.08),0 0 0 1px var(--border-color,#e6e6ee)}",
 		".aiassist-tabs button.aiassist-on svg{color:var(--aiassist-accent)}",
 		".aiassist-tabs b{display:block;font-size:13px;font-weight:600;line-height:1.25}",
 		".aiassist-tabs small{display:block;font-size:11.5px;line-height:1.25;color:var(--text-muted,#5b5f6e)}",
+		// Three tabs, for somebody who may build: each has a third of the row, so
+		// its two lines are kept to one line each instead of breaking mid-phrase.
+		".aiassist-tabs.aiassist-three button{padding:7px 6px;gap:6px}",
+		".aiassist-tabs.aiassist-three button>span{min-width:0}",
+		".aiassist-tabs.aiassist-three b,.aiassist-tabs.aiassist-three small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+		".aiassist-tabs.aiassist-three small{font-size:10.5px;letter-spacing:-.1px}",
 		".aiassist-tabs button.aiassist-unread b::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#e5484d;margin-left:5px;vertical-align:middle}",
 		".aiassist-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}",
 		/* empty conversation */
@@ -345,6 +353,9 @@
 		".aiassist-table .aiassist-num{text-align:right}",
 		".aiassist-more{font-size:11.5px;color:var(--text-muted,#6b7280);padding:5px 0 2px}",
 		".aiassist-acts{display:flex;align-items:center;gap:2px}",
+		".aiassist-cost{font-size:11px;line-height:1.4;color:var(--text-muted,#6b7280);margin-top:3px}",
+		".aiassist-cost a{color:inherit;text-decoration:underline}",
+		".aiassist-cost .aiassist-low{color:#b45309}",
 		".aiassist-openlist{border:1px solid var(--aiassist-accent-line);background:var(--aiassist-accent-soft);color:var(--aiassist-accent-strong);border-radius:8px;" +
 			"padding:6px 10px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer}",
 		".aiassist-staged{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}",
@@ -397,7 +408,34 @@
 		".aiassist-draft-acts .aiassist-review{border:none;background:none;padding:6px 2px;margin-right:auto;color:var(--aiassist-accent-strong);display:flex;align-items:center;gap:4px}",
 		".aiassist-draft-acts .primary{background:var(--aiassist-accent);border-color:var(--aiassist-accent);color:#fff;font-weight:600}",
 		/* composer */
-		".aiassist-foot{padding:8px 12px 10px}",
+		".aiassist-foot{padding:8px 12px 10px;position:relative}",
+		// The shortcuts list, opened above the box it types into.
+		".aiassist-sc{position:absolute;left:12px;right:12px;bottom:calc(100% - 2px);max-height:min(360px,56vh);display:flex;flex-direction:column;" +
+			"background:var(--card-bg,#fff);border:1px solid var(--border-color,#e6e6ee);border-radius:14px;box-shadow:0 12px 32px rgba(20,20,40,.2);z-index:6;overflow:hidden}",
+		".aiassist-sc[hidden]{display:none}",
+		".aiassist-sc-head{display:flex;align-items:center;gap:6px;padding:8px 8px 6px;border-bottom:1px solid var(--border-color,#eee)}",
+		".aiassist-sc-head input{flex:1;min-width:0;border:1px solid var(--border-color,#e6e6ee);border-radius:9px;padding:6px 9px;font-size:13px;background:var(--control-bg,#f6f6fa);color:var(--text-color,#111);outline:none}",
+		".aiassist-sc-head input:focus{border-color:var(--aiassist-accent)}",
+		".aiassist-sc-list{overflow-y:auto;padding:2px 6px 6px;flex:1;min-height:0}",
+		".aiassist-sc-title{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted,#6b7280);padding:9px 6px 3px}",
+		".aiassist-sc-row{display:flex;align-items:center;gap:4px;border-radius:9px}",
+		".aiassist-sc-row.aiassist-on,.aiassist-sc-row:hover{background:var(--control-bg,#f3f3f7)}",
+		".aiassist-sc-use{flex:1;min-width:0;text-align:left;border:none;background:none;padding:6px;cursor:pointer;color:var(--text-color,#111);font-size:13px;line-height:1.3;display:flex;flex-direction:column;gap:1px}",
+		".aiassist-sc-use b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}",
+		".aiassist-sc-use small{color:var(--text-muted,#6b7280);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}",
+		".aiassist-sc-how{flex:none;font-size:10.5px;color:var(--text-muted,#6b7280);padding:0 4px;white-space:nowrap}",
+		".aiassist-sc-del{flex:none;border:none;background:none;width:24px;height:24px;border-radius:6px;cursor:pointer;color:var(--text-muted,#6b7280);font-size:15px;line-height:1;padding:0}",
+		".aiassist-sc-del:hover{background:var(--border-color,#e6e6ee);color:#b42318}",
+		".aiassist-sc-empty{padding:14px 8px;font-size:12.5px;color:var(--text-muted,#6b7280);text-align:center}",
+		".aiassist-sc-foot{border-top:1px solid var(--border-color,#eee);padding:7px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--text-muted,#6b7280)}",
+		".aiassist-sc-foot input[type=text]{flex:1;min-width:110px;border:1px solid var(--border-color,#e6e6ee);border-radius:8px;padding:5px 8px;font-size:12.5px;background:var(--card-bg,#fff);color:var(--text-color,#111)}",
+		".aiassist-sc-foot label{display:flex;align-items:center;gap:4px;margin:0;font-weight:400;cursor:pointer}",
+		".aiassist-sc-foot label input{margin:0}",
+		".aiassist-sc-save{border:none;border-radius:8px;background:var(--aiassist-accent);color:#fff;font-size:12px;font-weight:600;padding:6px 10px;cursor:pointer}",
+		".aiassist-sc-save:disabled{opacity:.6;cursor:default}",
+		".aiassist-sc-link{border:none;background:none;color:var(--aiassist-accent-strong);font-size:12px;font-weight:600;cursor:pointer;padding:0;text-align:left}",
+		".aiassist-sc-said{flex-basis:100%;color:#b42318}",
+		".aiassist-sg-mine .aiassist-sg-icon{color:var(--aiassist-accent-strong)}",
 		".aiassist-box{border:1.5px solid var(--border-color,#d9d6ee);border-radius:14px;padding:10px 8px 6px 12px;display:flex;flex-direction:column;gap:4px;background:var(--card-bg,#fff)}",
 		".aiassist-box:focus-within{border-color:var(--aiassist-accent)}",
 		".aiassist-box textarea{border:none;outline:none;box-shadow:none;resize:none;background:transparent;color:var(--text-color,#111);font-size:13.5px;font-family:inherit;" +
@@ -530,12 +568,27 @@
 		frappe.set_route("Form", d.doctype, d.docname);
 	}
 
+	// Whose conversations these are. A browser tab outlives a sign-out, and the
+	// next person to sign in on it must not find the last person's questions,
+	// answers and figures waiting, or have them sent along with their own.
+	function asking() {
+		return (window.frappe && frappe.session && frappe.session.user) || "";
+	}
+
 	function loadChats() {
 		var saved = {};
 		try {
-			saved = JSON.parse(sessionStorage.getItem(SS_KEY) || "{}");
+			saved = JSON.parse(sessionStorage.getItem(SS_KEY) || "{}") || {};
 		} catch (e) {
 			// Unreadable or blocked storage: start with empty conversations.
+		}
+		if (saved.for !== asking()) {
+			saved = {};
+			try {
+				sessionStorage.removeItem(SS_KEY);
+			} catch (e2) {
+				// Nothing to clear, or storage is switched off.
+			}
 		}
 		TAB_IDS.forEach(function (id) {
 			var s = saved[id] || {};
@@ -553,7 +606,7 @@
 	}
 
 	function saveChats() {
-		var out = {};
+		var out = { for: asking() };
 		TAB_IDS.forEach(function (id) {
 			var c = chats[id];
 			out[id] = { history: c.history, state: c.state, log: c.log.slice(-MAX_LOG) };
@@ -611,6 +664,12 @@
 		micBtn,
 		fileInp,
 		bodies = {};
+	var scBtn, scBox;
+	// What ai_assist.shortcuts.listing said: theirs, the company's, and the
+	// ready-made ones. Asked for once, the first time the window is opened.
+	var shortcuts = null,
+		shortcutsAsked = false,
+		shortcutsProblem = "";
 	var activeTab = "chat";
 	// A file they attached and have not sent yet, for each tab. Nothing is read
 	// until they send: reading is what costs, and they may have something to
@@ -645,6 +704,16 @@
 			'<a role="menuitem" data-act="full" href="/assist#chat" target="_blank" rel="noopener">' +
 			ICONS.full +
 			"Open full page</a>" +
+			// Where to go for more, from the place people already are.
+			'<a role="menuitem" data-act="guide" href="/app/ai-assist-guide" data-aiassist-route="1">' +
+			ICONS.info +
+			"What it can do</a>" +
+			'<a role="menuitem" data-act="account" href="/app/ai-assist-account" data-aiassist-route="1" hidden>' +
+			ICONS.wallet +
+			"Account &amp; credits</a>" +
+			'<a role="menuitem" data-act="setup" href="/app/ai-assist-setup" data-aiassist-route="1" hidden>' +
+			ICONS.shield +
+			"Setup &amp; status</a>" +
 			"</div></div>" +
 			'<button type="button" class="aiassist-ib" data-act="min" title="Minimise (Esc)" aria-label="Minimise">' +
 			ICONS.min +
@@ -675,11 +744,20 @@
 			}).join("") +
 			'<div class="aiassist-draft" hidden></div>' +
 			'<div class="aiassist-foot">' +
+			'<div class="aiassist-sc" role="dialog" aria-label="Shortcuts" hidden>' +
+			'<div class="aiassist-sc-head"><input type="search" placeholder="Find a shortcut" aria-label="Find a shortcut" autocomplete="off">' +
+			'<button type="button" class="aiassist-sc-del" data-act="sc-close" aria-label="Close shortcuts" title="Close (Esc)">&times;</button></div>' +
+			'<div class="aiassist-sc-list" role="listbox" aria-label="Shortcuts"></div>' +
+			'<div class="aiassist-sc-foot"></div>' +
+			"</div>" +
 			'<div class="aiassist-staged" hidden></div>' +
 			'<div class="aiassist-box">' +
 			'<textarea rows="1"></textarea>' +
 			'<div class="aiassist-tools">' +
 			'<input type="file" class="aiassist-file-input" accept="image/*,application/pdf" hidden>' +
+			'<button type="button" class="aiassist-tool" data-act="shortcuts" title="Shortcuts (or type / in an empty box)" aria-label="Shortcuts" aria-haspopup="dialog" aria-expanded="false">' +
+			ICONS.bolt +
+			"</button>" +
 			'<button type="button" class="aiassist-tool" data-act="attach" title="Upload a bill or receipt" aria-label="Upload a bill or receipt">' +
 			ICONS.attach +
 			"</button>" +
@@ -698,6 +776,8 @@
 		sendBtn = panel.querySelector(".aiassist-send");
 		attachBtn = panel.querySelector('[data-act="attach"]');
 		micBtn = panel.querySelector('[data-act="mic"]');
+		scBtn = panel.querySelector('[data-act="shortcuts"]');
+		scBox = panel.querySelector(".aiassist-sc");
 		fileInp = panel.querySelector(".aiassist-file-input");
 		TAB_IDS.forEach(function (id) {
 			bodies[id] = panel.querySelector('.aiassist-body[data-tab="' + id + '"]');
@@ -736,16 +816,38 @@
 		fileInp.addEventListener("change", uploadFile);
 		micBtn.addEventListener("click", toggleVoice);
 		ta.addEventListener("keydown", function (e) {
-			if (e.key === "Enter" && !e.shiftKey) {
+			// Enter that finishes a word in an input method (Hindi, Gujarati and
+			// others are typed this way) is not the person sending.
+			if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
 				e.preventDefault();
 				send();
+				return;
+			}
+			// "/" in an empty box asks for the shortcuts, as it does in most
+			// places people type. Anywhere else it is only a slash.
+			if (e.key === "/" && !ta.value && !e.ctrlKey && !e.metaKey && !e.altKey) {
+				if (!shortcutsFor(activeTab)) return;
+				e.preventDefault();
+				toggleShortcuts(true);
+				return;
+			}
+			// Tab goes to the next blank of a shortcut, while there is one.
+			if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+				if (nextBlank(e.shiftKey ? -1 : 1)) e.preventDefault();
 			}
 		});
 		ta.addEventListener("input", autosize);
+		scBtn.addEventListener("click", function () {
+			toggleShortcuts();
+		});
+		bindShortcuts();
 		panel.addEventListener("keydown", function (e) {
 			if (e.key !== "Escape") return;
 			e.stopPropagation();
-			if (menuOpen()) {
+			if (shortcutsOpen()) {
+				toggleShortcuts(false);
+				ta.focus();
+			} else if (menuOpen()) {
 				toggleMenu(false);
 				panel.querySelector('[data-act="more"]').focus();
 			} else togglePanel(false);
@@ -754,14 +856,31 @@
 			var a = e.target.closest && e.target.closest("a[data-aiassist-route]");
 			if (a) {
 				e.preventDefault();
+				toggleMenu(false);
 				routeTo(a.getAttribute("href"));
 				return;
 			}
 			var sg = e.target.closest && e.target.closest(".aiassist-sg");
-			if (sg) sendText(activeTab, sg.getAttribute("data-text"));
+			if (!sg) return;
+			// One of their own, shown beside the ready-made ones.
+			var mine = sg.getAttribute("data-shortcut");
+			if (mine) {
+				var found = savedShortcuts().filter(function (row) {
+					return row.name === mine;
+				})[0];
+				if (found) useShortcut(found);
+				return;
+			}
+			sendText(activeTab, sg.getAttribute("data-text"));
 		});
 		document.addEventListener("pointerdown", function (e) {
 			if (menuOpen() && !e.target.closest(".aiassist-menu-wrap")) toggleMenu(false);
+			if (
+				shortcutsOpen() &&
+				!e.target.closest(".aiassist-sc") &&
+				!e.target.closest('[data-act="shortcuts"]')
+			)
+				toggleShortcuts(false);
 		});
 		setupDrag();
 	}
@@ -874,6 +993,7 @@
 			esc(t.greeting) +
 			"</p></div>" +
 			'<div class="aiassist-suggest">' +
+			welcomeShortcuts(tab) +
 			t.suggestions
 				.map(function (s) {
 					return (
@@ -918,6 +1038,40 @@
 		);
 	}
 
+	/* ── what an answer took ────────────────────────────────────────────── */
+	// Kept with the answer it belongs to. Everybody is sent what their own
+	// answer took. What is left, and that it is running low, is sent only to
+	// the people who can buy more: the server decides who that is.
+	function costOf(m) {
+		var spent = Number((m || {}).credits_spent || 0);
+		var left = (m || {}).credits_left;
+		if (!(spent > 0) && left == null) return null;
+		var cost = {};
+		if (spent > 0) cost.spent = spent;
+		if (left != null) cost.left = Number(left);
+		if ((m || {}).credits_low) cost.low = true;
+		return cost;
+	}
+
+	function credits(n) {
+		n = Number(n) || 0;
+		var shown = Math.abs(n) < 10 ? Math.round(n * 10) / 10 : Math.round(n);
+		return shown.toLocaleString("en-IN");
+	}
+
+	function costHtml(cost) {
+		if (!cost) return "";
+		var parts = [];
+		if (cost.spent)
+			parts.push(credits(cost.spent) + (cost.spent === 1 ? " credit" : " credits"));
+		if (cost.left != null) parts.push(credits(cost.left) + " left");
+		if (cost.low)
+			parts.push(
+				'<a class="aiassist-low" href="/app/ai-assist-account" data-aiassist-route="1">running low, top up</a>'
+			);
+		return parts.length ? '<div class="aiassist-cost">' + parts.join(" · ") + "</div>" : "";
+	}
+
 	function botRow(tab, e) {
 		var row = div("aiassist-row", orbi(24));
 		var col = div("aiassist-col", '<div class="aiassist-msg b">' + md(e.text) + "</div>");
@@ -956,6 +1110,7 @@
 			acts.appendChild(copy);
 			col.appendChild(acts);
 		}
+		if (e.cost) col.insertAdjacentHTML("beforeend", costHtml(e.cost));
 		row.appendChild(col);
 		return row;
 	}
@@ -1047,6 +1202,26 @@
 			card.innerHTML = "";
 			return;
 		}
+		// What may be done with it next is the server's to say: "yes" for a
+		// draft that can be submitted from here, "approval" for one that goes
+		// through a workflow, "no" for a record that is simply saved.
+		var how = d.submit || "yes";
+		var steps =
+			how === "no"
+				? ""
+				: '<div class="aiassist-steps"><span class="aiassist-step-done">' +
+				  ICONS.tick +
+				  "Drafted</span>" +
+				  '<i class="aiassist-done"></i><span class="aiassist-step-now">You review</span><i></i>' +
+				  '<span class="aiassist-step-next">' +
+				  (how === "approval" ? "Approval" : "Submitted") +
+				  "</span></div>";
+		var note =
+			how === "no"
+				? "It is saved. Open it to check what was filled in."
+				: how === "approval"
+				? "This goes through an approval workflow. Open it and use its action button."
+				: "Submitting makes it final. You can still cancel it later from the form.";
 		card.hidden = false;
 		card.innerHTML =
 			'<div class="aiassist-draft-head">' +
@@ -1057,21 +1232,26 @@
 			'<span class="aiassist-dn">' +
 			esc(d.docname) +
 			"</span>" +
-			'<span class="aiassist-badge">Draft</span></div>' +
-			'<div class="aiassist-steps"><span class="aiassist-step-done">' +
-			ICONS.tick +
-			"Drafted</span>" +
-			'<i class="aiassist-done"></i><span class="aiassist-step-now">You review</span><i></i>' +
-			'<span class="aiassist-step-next">Submitted</span></div>' +
+			'<span class="aiassist-badge">' +
+			(how === "no" ? "Saved" : "Draft") +
+			"</span></div>" +
+			steps +
 			'<div class="aiassist-draft-note">' +
 			ICONS.info +
-			"<span>Submitting makes it final. You can still cancel it later from the form.</span></div>" +
+			"<span>" +
+			note +
+			"</span></div>" +
 			'<div class="aiassist-draft-acts">' +
 			'<button type="button" class="aiassist-review" data-act="review">Review in form' +
 			ICONS.external +
 			"</button>" +
-			'<button type="button" data-act="discard">Discard</button>' +
-			'<button type="button" class="primary" data-act="submit">Submit</button></div>';
+			'<button type="button" data-act="discard">' +
+			(how === "no" ? "Delete" : "Discard") +
+			"</button>" +
+			(how === "yes"
+				? '<button type="button" class="primary" data-act="submit">Submit</button>'
+				: "") +
+			"</div>";
 		card.querySelector('[data-act="review"]').addEventListener("click", function () {
 			openDraftForm(d);
 		});
@@ -1106,6 +1286,11 @@
 		ta.setAttribute("aria-label", said.replace(/…$/, ""));
 		renderStaged();
 		attachBtn.style.display = tab.upload ? "" : "none";
+		scBtn.style.display = shortcutsFor(activeTab) ? "" : "none";
+		if (shortcutsOpen()) {
+			if (shortcutsFor(activeTab)) renderShortcuts();
+			else toggleShortcuts(false);
+		}
 		sendBtn.disabled = chats[activeTab].busy;
 		var typing = tab.liveHint && liveOn() && liveKit();
 		setHint(
@@ -1130,8 +1315,37 @@
 		renderDraftCard();
 	}
 
+	// Builder changes how the ERP itself works, and only somebody who runs the
+	// site may do that. Offered to everybody, a clerk could spend turns, and
+	// credits, describing a change that would then be refused.
+	function mayBuild() {
+		return !!((window.frappe && frappe.boot && frappe.boot.ai_assist_guide) || {}).can_build;
+	}
+
+	function offered(tab) {
+		return !!TABS[tab] && (tab !== "builder" || mayBuild());
+	}
+
+	function showOfferedTabs() {
+		// The account and the setup page are for whoever runs the site.
+		var runs = !!((window.frappe && frappe.boot && frappe.boot.ai_assist_guide) || {}).admin;
+		["account", "setup"].forEach(function (act) {
+			panel.querySelector('.aiassist-menu [data-act="' + act + '"]').hidden = !runs;
+		});
+		var shown = 0;
+		panel.querySelectorAll(".aiassist-tabs button").forEach(function (b) {
+			var ok = offered(b.getAttribute("data-tab"));
+			b.hidden = !ok;
+			if (ok) shown += 1;
+		});
+		// As many columns as there are tabs, so two are not squeezed for three.
+		var strip = panel.querySelector(".aiassist-tabs");
+		strip.style.setProperty("--aiassist-tabs", String(shown || 1));
+		strip.classList.toggle("aiassist-three", shown >= 3);
+	}
+
 	function setTab(tab) {
-		if (!TABS[tab]) return;
+		if (!offered(tab)) return;
 		activeTab = tab;
 		var b = panel.querySelector('.aiassist-tabs button[data-tab="' + tab + '"]');
 		if (b) b.classList.remove("aiassist-unread");
@@ -1147,6 +1361,9 @@
 		c.history = [];
 		c.state = null;
 		c.log = [];
+		// A bill read in the conversation that has just ended belongs to it.
+		// Kept, it would be attached to whatever this one drafts next.
+		c.upload = null;
 		saveChats();
 		renderTab(activeTab);
 		renderChrome();
@@ -1222,6 +1439,9 @@
 		});
 		var typed = liveKit().play(plan);
 		if (!upload || first.op !== "new" || !typed || !typed.then) return;
+		// From here the file belongs to the form being typed, and is attached
+		// when that form is saved. It is not also waiting for the next draft.
+		if (chats[tab].upload === upload) chats[tab].upload = null;
 		typed.then(function (out) {
 			var frm = window.cur_frm;
 			if (!out || out.problem || !frm || frm.doctype !== first.doctype || !frm.is_new())
@@ -1269,6 +1489,506 @@
 			var b = panel.querySelector('.aiassist-tabs button[data-tab="' + tab + '"]');
 			if (b) b.classList.add("aiassist-unread");
 		}
+	}
+
+	/* ── shortcuts ──────────────────────────────────────────────────────── */
+	// What a person asks often, one press away: their own, the company's, and
+	// the ready-made answers and entries. Their own are saved from whatever is
+	// in the box.
+	var USED_IN = { chat: "Chat", cowork: "CoWork" };
+
+	// Whether this tab has shortcuts at all. Builder is a conversation.
+	function shortcutsFor(tab) {
+		return !!USED_IN[tab];
+	}
+
+	function shortcutsOpen() {
+		return !!scBox && !scBox.hidden;
+	}
+
+	function savedShortcuts(usedIn) {
+		return ((shortcuts || {}).saved || []).filter(function (row) {
+			return !usedIn || row.used_in === usedIn;
+		});
+	}
+
+	function loadShortcuts(again) {
+		if (shortcutsAsked && !again) return;
+		shortcutsAsked = true;
+		frappe.call({
+			method: "ai_assist.shortcuts.listing",
+			callback: function (r) {
+				shortcuts = r.message || {};
+				shortcutsProblem = "";
+				shortcutsChanged();
+			},
+			error: function () {
+				shortcutsProblem = "Shortcuts could not be loaded just now.";
+				// Asked again the next time the list is opened.
+				shortcutsAsked = false;
+				if (shortcutsOpen()) renderShortcuts();
+			},
+		});
+	}
+
+	// Their own shortcuts are also offered on an empty tab and beside a waiting
+	// file, so both are drawn again when the list changes.
+	function shortcutsChanged() {
+		TAB_IDS.forEach(function (id) {
+			if (!chats[id].log.length && !chats[id].busy) renderTab(id);
+		});
+		renderStaged();
+		if (shortcutsOpen()) {
+			renderShortcuts();
+			// The button that was pressed has just been drawn over. Left
+			// nowhere, the keyboard would stop working on the list.
+			scBox.querySelector(".aiassist-sc-head input").focus();
+		}
+	}
+
+	// Up to three of their own, above the ready-made suggestions.
+	function welcomeShortcuts(tab) {
+		return savedShortcuts(USED_IN[tab])
+			.slice(0, 3)
+			.map(function (row) {
+				return (
+					'<button type="button" class="aiassist-sg aiassist-sg-mine" data-shortcut="' +
+					esc(row.name) +
+					'" title="' +
+					esc(row.prompt) +
+					'"><span class="aiassist-sg-icon">' +
+					ICONS.bolt +
+					"</span>" +
+					esc(row.label) +
+					'<span class="aiassist-sg-go">' +
+					ICONS.go +
+					"</span></button>"
+				);
+			})
+			.join("");
+	}
+
+	function toggleShortcuts(show) {
+		if (!scBox) return;
+		var open = show !== undefined ? show : scBox.hidden;
+		if (open && !shortcutsFor(activeTab)) open = false;
+		scBox.hidden = !open;
+		scBtn.setAttribute("aria-expanded", open ? "true" : "false");
+		if (!open) return;
+		toggleMenu(false);
+		loadShortcuts();
+		var find = scBox.querySelector(".aiassist-sc-head input");
+		find.value = "";
+		scSaving = false;
+		renderShortcuts();
+		find.focus();
+	}
+
+	// One blank to fill in: [customer], [amount].
+	var BLANK = /\[[^\[\]\n]{1,40}\]/g;
+
+	// Put a request in the box for them to finish, with its first blank selected.
+	function typeIntoBox(text) {
+		ta.value = text;
+		autosize();
+		ta.focus();
+		BLANK.lastIndex = 0;
+		var first = BLANK.exec(text);
+		if (first) ta.setSelectionRange(first.index, first.index + first[0].length);
+		else ta.setSelectionRange(text.length, text.length);
+	}
+
+	// Select the blank after (or before) where they are. False when there is none.
+	function nextBlank(step) {
+		var text = ta.value,
+			found = [],
+			m;
+		BLANK.lastIndex = 0;
+		while ((m = BLANK.exec(text))) found.push([m.index, m.index + m[0].length]);
+		if (!found.length) return false;
+		var at = step > 0 ? ta.selectionEnd : ta.selectionStart;
+		var next =
+			step > 0
+				? found.filter(function (b) {
+						return b[0] >= at;
+				  })[0]
+				: found
+						.filter(function (b) {
+							return b[1] <= at;
+						})
+						.pop();
+		if (!next) return false;
+		ta.setSelectionRange(next[0], next[1]);
+		return true;
+	}
+
+	// One of their own, or one of the company's.
+	function useShortcut(row) {
+		toggleShortcuts(false);
+		var st = staged[activeTab];
+		// Something to fill in, or a file waiting to be said something about:
+		// it goes in the box. With neither, picking it is asking it.
+		if (row.blanks || st || /[\s:]$/.test(row.prompt)) {
+			if (st) {
+				st.prompt = null;
+				st.typed = row.prompt;
+			}
+			return typeIntoBox(row.prompt);
+		}
+		if (chats[activeTab].busy) return typeIntoBox(row.prompt);
+		ta.value = "";
+		autosize();
+		sendText(activeTab, row.prompt);
+	}
+
+	// A ready-made answer: run as it is, for the flat price of one.
+	function runQuick(tab, q) {
+		var c = chats[tab];
+		if (c.busy) return;
+		toggleShortcuts(false);
+		dropBack(tab);
+		addEntry(tab, { t: "u", text: q.label });
+		startBusy(tab);
+		frappe.call({
+			method: "ai_assist.api.quick_query",
+			args: { query_id: q.id },
+			callback: function (r) {
+				var m = r.message || {};
+				endBusy(tab);
+				if (!m.success) {
+					addEntry(tab, {
+						t: "b",
+						text: m.error || "Couldn't run that just now.",
+						err: true,
+					});
+					return;
+				}
+				var res = m.result || {};
+				var lines = ["**" + (res.title || q.label) + "**"];
+				if (res.summary) lines.push(String(res.summary));
+				(res.kpis || []).forEach(function (k) {
+					if (k && k.label)
+						lines.push(k.label + ": " + (k.value == null ? "" : k.value));
+				});
+				var table = slimResult(res);
+				if (!table && lines.length === 1) lines.push("Nothing to show for that.");
+				if (typeof res.link === "string" && /^\/(app|desk)\//.test(res.link))
+					lines.push("[Open in ERPNext](" + res.link.replace(/[()\s]/g, "") + ")");
+				addEntry(tab, {
+					t: "b",
+					text: lines.join("\n"),
+					result: table,
+					cost: costOf(m),
+				});
+				saveChats();
+				markUnread(tab, q.label);
+			},
+			error: function () {
+				endBusy(tab);
+				addEntry(tab, { t: "b", text: "Something went wrong. Try again.", err: true });
+			},
+			always: function () {
+				if (chats[tab].busy) endBusy(tab);
+			},
+		});
+	}
+
+	// Everything the list can show on this tab, as sections of rows.
+	function shortcutSections() {
+		var tab = activeTab,
+			data = shortcuts || {},
+			out = [];
+		var withFile = !!staged[tab];
+		if (withFile) {
+			out.push({
+				title: "For this file",
+				rows: savedShortcuts("With a file")
+					.map(function (row) {
+						return { kind: "saved", row: row };
+					})
+					.concat(
+						uploadPrompts().map(function (p) {
+							return { kind: "upload", label: p.label, prompt: p.text, upload: p };
+						})
+					),
+			});
+		}
+		var mine = savedShortcuts(USED_IN[tab]);
+		out.push({
+			title: "Yours",
+			rows: mine
+				.filter(function (row) {
+					return !row.shared;
+				})
+				.map(function (row) {
+					return { kind: "saved", row: row };
+				}),
+		});
+		out.push({
+			title: "For everyone here",
+			rows: mine
+				.filter(function (row) {
+					return row.shared;
+				})
+				.map(function (row) {
+					return { kind: "saved", row: row };
+				}),
+		});
+		if (tab === "chat") {
+			(data.departments || []).forEach(function (d) {
+				out.push({
+					title: d.label,
+					rows: (d.queries || []).map(function (q) {
+						return { kind: "quick", label: q.label, q: q };
+					}),
+				});
+			});
+		} else if (tab === "cowork") {
+			var groups = {},
+				order = [];
+			(data.tasks || []).forEach(function (t) {
+				var g = t.group || "Other";
+				if (!groups[g]) {
+					groups[g] = [];
+					order.push(g);
+				}
+				groups[g].push({ kind: "entry", label: t.label, prompt: t.prompt });
+			});
+			order.forEach(function (g) {
+				out.push({ title: g, rows: groups[g] });
+			});
+		}
+		return out;
+	}
+
+	function shortcutRow(item, canShare) {
+		var row = item.row;
+		var label = row ? row.label : item.label;
+		var prompt = row ? row.prompt : item.prompt || "";
+		var how =
+			item.kind === "quick"
+				? "runs now"
+				: row && !row.blanks && !staged[activeTab] && !/[\s:]$/.test(row.prompt)
+				? "asks now"
+				: "you finish it";
+		var line = div("aiassist-sc-row", "");
+		line.setAttribute("role", "option");
+		var use = button(
+			"aiassist-sc-use",
+			"<b>" +
+				esc(label) +
+				"</b>" +
+				(prompt && prompt !== label ? "<small>" + esc(prompt) + "</small>" : ""),
+			"",
+			function () {
+				pickShortcut(item);
+			}
+		);
+		use.title = prompt || label;
+		line.appendChild(use);
+		line.appendChild(div("aiassist-sc-how", how));
+		if (row && (row.mine || (row.shared && canShare))) {
+			line.appendChild(
+				button("aiassist-sc-del", "&times;", "Remove this shortcut", function () {
+					removeShortcut(row);
+				})
+			);
+		}
+		line._item = item;
+		return line;
+	}
+
+	function pickShortcut(item) {
+		if (item.kind === "saved") return useShortcut(item.row);
+		if (item.kind === "quick") return runQuick(activeTab, item.q);
+		toggleShortcuts(false);
+		var st = staged[activeTab];
+		if (st) {
+			st.prompt = item.upload || null;
+			st.typed = item.prompt;
+		}
+		typeIntoBox(item.prompt);
+	}
+
+	var scSaving = false;
+
+	function renderShortcuts() {
+		var list = scBox.querySelector(".aiassist-sc-list");
+		var find = scBox.querySelector(".aiassist-sc-head input");
+		var want = find.value.trim().toLowerCase();
+		var canShare = !!(shortcuts || {}).can_share;
+		list.innerHTML = "";
+		var shown = 0;
+		shortcutSections().forEach(function (section) {
+			var rows = section.rows.filter(function (item) {
+				if (!want) return true;
+				var row = item.row || item;
+				return (
+					String(row.label || "")
+						.toLowerCase()
+						.indexOf(want) !== -1 ||
+					String(row.prompt || "")
+						.toLowerCase()
+						.indexOf(want) !== -1
+				);
+			});
+			if (!rows.length) return;
+			list.appendChild(div("aiassist-sc-title", esc(section.title)));
+			rows.forEach(function (item) {
+				list.appendChild(shortcutRow(item, canShare));
+				shown += 1;
+			});
+		});
+		if (!shown) {
+			list.appendChild(
+				div(
+					"aiassist-sc-empty",
+					esc(
+						shortcutsProblem ||
+							(!shortcuts
+								? "Loading…"
+								: want
+								? "Nothing matches that."
+								: "No shortcuts yet. Type a request in the box, then save it here.")
+					)
+				)
+			);
+		} else if ((shortcuts || {}).catalog_error && activeTab === "chat" && !want) {
+			list.appendChild(div("aiassist-sc-empty", esc(shortcuts.catalog_error)));
+		}
+		var first = list.querySelector(".aiassist-sc-row");
+		if (first) first.classList.add("aiassist-on");
+		// While a name is being typed for a new one, the form is left alone:
+		// drawn again it would lose the name and take the cursor from the search.
+		if (!scSaving) renderShortcutFoot();
+	}
+
+	// Where what is in the box is saved as a shortcut of their own.
+	function renderShortcutFoot() {
+		var foot = scBox.querySelector(".aiassist-sc-foot");
+		var typed = ta.value.trim();
+		var limits = (shortcuts || {}).limits || {};
+		foot.innerHTML = "";
+		if (!typed) {
+			foot.appendChild(
+				div("", "To keep one of your own, type it in the box and open this again.")
+			);
+			return;
+		}
+		if (!scSaving) {
+			foot.appendChild(
+				button(
+					"aiassist-sc-link",
+					ICONS.bolt + " Save what is in the box as a shortcut",
+					"",
+					function () {
+						scSaving = true;
+						renderShortcutFoot();
+					}
+				)
+			);
+			return;
+		}
+		var name = document.createElement("input");
+		name.type = "text";
+		name.maxLength = limits.label || 40;
+		name.placeholder = "Name it";
+		name.setAttribute("aria-label", "Name of the shortcut");
+		name.value = typed.replace(/\s+/g, " ").slice(0, limits.label || 40);
+		foot.appendChild(name);
+		var everyone = null;
+		if ((shortcuts || {}).can_share) {
+			var lab = document.createElement("label");
+			everyone = document.createElement("input");
+			everyone.type = "checkbox";
+			lab.appendChild(everyone);
+			lab.appendChild(document.createTextNode("For everyone"));
+			lab.title = "Show it to everybody who uses AI Assist on this site";
+			foot.appendChild(lab);
+		}
+		var said = div("aiassist-sc-said", "");
+		var save = button("aiassist-sc-save", "Save", "", function () {
+			save.disabled = true;
+			said.textContent = "";
+			frappe.call({
+				method: "ai_assist.shortcuts.save",
+				type: "POST",
+				args: {
+					label: name.value,
+					prompt: typed,
+					used_in: staged[activeTab] ? "With a file" : USED_IN[activeTab],
+					shared: everyone && everyone.checked ? 1 : 0,
+				},
+				callback: function (r) {
+					var m = r.message || {};
+					if (!m.saved) return;
+					shortcuts = shortcuts || {};
+					shortcuts.saved = m.saved;
+					scSaving = false;
+					shortcutsChanged();
+					if (window.frappe && frappe.show_alert)
+						frappe.show_alert({ message: "Shortcut saved.", indicator: "green" }, 3);
+				},
+				error: function () {
+					said.textContent = "That could not be saved. Check the message above.";
+				},
+				always: function () {
+					save.disabled = false;
+				},
+			});
+		});
+		foot.appendChild(save);
+		foot.appendChild(said);
+		name.addEventListener("keydown", function (e) {
+			if (e.key === "Enter" && !e.isComposing) {
+				e.preventDefault();
+				save.click();
+			}
+		});
+		name.focus();
+		name.select();
+	}
+
+	function removeShortcut(row) {
+		frappe.call({
+			method: "ai_assist.shortcuts.remove",
+			type: "POST",
+			args: { name: row.name },
+			callback: function (r) {
+				var m = r.message || {};
+				if (!m.saved) return;
+				shortcuts = shortcuts || {};
+				shortcuts.saved = m.saved;
+				shortcutsChanged();
+			},
+		});
+	}
+
+	// The list is used from the keyboard: type to narrow it, arrows to move,
+	// Enter to pick.
+	function bindShortcuts() {
+		var find = scBox.querySelector(".aiassist-sc-head input");
+		var list = scBox.querySelector(".aiassist-sc-list");
+		scBox.querySelector('[data-act="sc-close"]').addEventListener("click", function () {
+			toggleShortcuts(false);
+			ta.focus();
+		});
+		find.addEventListener("input", renderShortcuts);
+		find.addEventListener("keydown", function (e) {
+			var rows = Array.prototype.slice.call(list.querySelectorAll(".aiassist-sc-row"));
+			var at = rows.indexOf(list.querySelector(".aiassist-sc-row.aiassist-on"));
+			if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+				e.preventDefault();
+				if (!rows.length) return;
+				var to = (at + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
+				if (rows[at]) rows[at].classList.remove("aiassist-on");
+				rows[to].classList.add("aiassist-on");
+				if (rows[to].scrollIntoView) rows[to].scrollIntoView({ block: "nearest" });
+			} else if (e.key === "Enter" && !e.isComposing) {
+				e.preventDefault();
+				if (rows[at]) pickShortcut(rows[at]._item);
+			}
+		});
 	}
 
 	function send() {
@@ -1340,6 +2060,7 @@
 					result: slimResult(m.result),
 					open: slimAction(open),
 					err: !m.reply,
+					cost: costOf(m),
 				});
 				runActions(tab, m.actions);
 				typeOnScreen(tab, m.screen, c.upload);
@@ -1352,6 +2073,11 @@
 			error: function () {
 				endBusy(tab);
 				addEntry(tab, { t: "b", text: "Something went wrong. Try again.", err: true });
+			},
+			// Some failures the Desk handles itself and tells nobody else. Without
+			// this the box would stay locked until the page was reloaded.
+			always: function () {
+				if (chats[tab].busy) endBusy(tab);
 			},
 		});
 	}
@@ -1382,19 +2108,33 @@
 			id: "purchase_invoice",
 			label: "Purchase Invoice",
 			text: "Create a Purchase Invoice from this bill",
+			doctype: "Purchase Invoice",
 		},
 		{
 			id: "expense_claim",
 			label: "Expense Claim",
 			text: "Create an Expense Claim from this bill",
+			doctype: "Expense Claim",
 		},
 		{
 			id: "journal_entry",
 			label: "Journal Entry",
 			text: "Create a Journal Entry for this bill",
+			doctype: "Journal Entry",
 		},
 		{ id: "summary", label: "What does it say?", text: "Just show me what it says" },
 	];
+
+	// The ready-made requests this person can actually make. An Expense Claim
+	// is only a thing where the HR app is installed, and offered without it
+	// the bill was read, and paid for, to be told so.
+	function uploadPrompts() {
+		var can = window.frappe && frappe.boot && frappe.boot.user && frappe.boot.user.can_create;
+		if (!can || !can.length) return UPLOAD_PROMPTS;
+		return UPLOAD_PROMPTS.filter(function (p) {
+			return !p.doctype || can.indexOf(p.doctype) !== -1;
+		});
+	}
 
 	function renderStaged() {
 		var bar = panel.querySelector(".aiassist-staged");
@@ -1405,6 +2145,13 @@
 		var file = div("aiassist-staged-file", ICONS.file + "<span>" + esc(st.name) + "</span>");
 		file.appendChild(
 			button("aiassist-staged-x", "&times;", "Remove this file", function () {
+				// What was put in the box for this file goes with it. Left
+				// behind, "Create a Purchase Invoice from this bill" would be
+				// sent about a bill that is no longer there.
+				if (st.typed && ta.value === st.typed) {
+					ta.value = "";
+					autosize();
+				}
 				delete staged[activeTab];
 				renderChrome();
 				ta.focus();
@@ -1417,15 +2164,26 @@
 				"Not read yet. Say what to do with it, or start from one of these:"
 			)
 		);
-		UPLOAD_PROMPTS.forEach(function (prompt) {
+		uploadPrompts().forEach(function (prompt) {
 			bar.appendChild(
 				button("aiassist-pick", esc(prompt.label), prompt.text, function () {
 					// Put in the box, not sent: they may want to add to it.
 					st.prompt = prompt;
+					st.typed = prompt.text;
 					ta.value = prompt.text;
 					autosize();
 					ta.focus();
 					ta.setSelectionRange(ta.value.length, ta.value.length);
+				})
+			);
+		});
+		// And the requests they keep for a file of their own.
+		savedShortcuts("With a file").forEach(function (row) {
+			bar.appendChild(
+				button("aiassist-pick", ICONS.bolt + esc(row.label), row.prompt, function () {
+					st.prompt = null;
+					st.typed = row.prompt;
+					typeIntoBox(row.prompt);
 				})
 			);
 		});
@@ -1490,6 +2248,7 @@
 						text: m.error || "Couldn't read that document.",
 						err: true,
 					});
+					putBack(tab, st, txt);
 					return;
 				}
 				c.history = (c.history || []).concat([
@@ -1504,8 +2263,25 @@
 			error: function () {
 				endBusy(tab);
 				addEntry(tab, { t: "b", text: "Couldn't read that document.", err: true });
+				putBack(tab, st, txt);
+			},
+			always: function () {
+				if (chats[tab].busy) endBusy(tab);
 			},
 		});
+	}
+
+	// The file was not read. It goes back to waiting, with what they had typed,
+	// so that trying again is one press and not finding the file a second time.
+	function putBack(tab, st, txt) {
+		if (staged[tab]) return;
+		staged[tab] = st;
+		if (tab !== activeTab) return;
+		if (txt && !ta.value.trim()) {
+			ta.value = txt;
+			autosize();
+		}
+		renderChrome();
 	}
 
 	// One of the choices offered for an uploaded document was pressed.
@@ -1542,6 +2318,9 @@
 			error: function () {
 				endBusy(tab);
 				addEntry(tab, { t: "b", text: "Something went wrong. Try again.", err: true });
+			},
+			always: function () {
+				if (chats[tab].busy) endBusy(tab);
 			},
 		});
 	}
@@ -1580,7 +2359,9 @@
 			rec = null;
 			micBtn.classList.remove("aiassist-listening");
 			ta.focus();
-			if (heard && spokenOn === activeTab && screenFor(activeTab)) send();
+			// Not with a file waiting: that is read only when they send it.
+			if (heard && spokenOn === activeTab && screenFor(activeTab) && !staged[activeTab])
+				send();
 		};
 		rec.onerror = function () {
 			heard = false;
@@ -1736,8 +2517,13 @@
 			renderChrome();
 			scrollDown(activeTab);
 			ta.focus();
+			loadShortcuts();
+			// "Not connected" was true when the page loaded. If it has been
+			// connected since, say so without a reload.
+			if (agentsNotice) fetchAgents();
 		} else {
 			toggleMenu(false);
+			toggleShortcuts(false);
 			if (rec) rec.stop();
 		}
 		syncLayout();
@@ -2001,7 +2787,8 @@
 		buildPanel();
 		buildFloatingLauncher();
 		var st = loadState();
-		if (TABS[st.tab]) activeTab = st.tab;
+		if (offered(st.tab)) activeTab = st.tab;
+		showOfferedTabs();
 		TAB_IDS.forEach(renderTab);
 		applyDock(st.dock, st.left, st.top);
 		fetchAgents();

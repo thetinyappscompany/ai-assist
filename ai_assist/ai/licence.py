@@ -88,9 +88,12 @@ def ask(site, token):
 
 	from ai_assist.ai.control import server_url
 
-	r = requests.get(
+	# In the body, not in the address. An address is written into the access
+	# log of every server and proxy it passes, and this is asked every hour:
+	# the key that spends this site's credits would sit in those logs in clear.
+	r = requests.post(
 		f"{server_url()}/api/method/ai_assist_control.api.verify",
-		params={"site": site, "token": token},
+		json={"site": site, "token": token},
 		timeout=TIMEOUT,
 	)
 	r.raise_for_status()

@@ -322,7 +322,7 @@ def _call(rid, params):
 			)
 		return _error(rid, -32602, f"Unknown tool {name}.")
 
-	limited = _limited_doctype(args)
+	limited = _limited_doctype(args, tool=name)
 	if limited:
 		return _error(rid, -32006, limited)
 
@@ -343,23 +343,87 @@ def _call(rid, params):
 	return _result(rid, out)
 
 
+# Where a tool call can name a field: each of these can reach through a link,
+# or into a document's rows, and so read a document type nobody named.
+_NAMES_FIELDS = ("fields", "filters", "order_by", "group_by", "sum_fields")
+
+
+def _strings(value):
+	"""Every piece of text in a tool argument, keys included."""
+	if isinstance(value, str):
+		yield value
+	elif isinstance(value, dict):
+		for key, inner in value.items():
+			yield from _strings(key)
+			yield from _strings(inner)
+	elif isinstance(value, (list, tuple)):
+		for inner in value:
+			yield from _strings(inner)
+
+
+def _reaches_elsewhere(args, asked):  # nosemgrep: overusing-args
+	"""True when a field or filter reads some other document type than the one asked for."""
+	for key in _NAMES_FIELDS[:1] + _NAMES_FIELDS[2:]:
+		for text in _strings(args.get(key)):
+			# "customer.territory" follows a link, "items.item_code" and a
+			# backticked table name read the rows.
+			if "." in text or "`" in text:
+				return True
+	filters = args.get("filters")
+	if isinstance(filters, str) and filters.strip():
+		try:
+			filters = json.loads(filters)
+		except ValueError:
+			# Not something we can read, so not something we can vouch for.
+			return True
+	if isinstance(filters, dict):
+		return any("." in str(key) or "`" in str(key) for key in filters)
+	for row in filters if isinstance(filters, (list, tuple)) else []:
+		if not isinstance(row, (list, tuple)):
+			continue
+		# [doctype, field, operator, value] names its own document type.
+		if len(row) >= 4 and str(row[0]) != asked:
+			return True
+		named = row[1] if len(row) >= 4 else (row[0] if row else "")
+		if "." in str(named) or "`" in str(named):
+			return True
+	return False
+
+
 # `args` is the arguments object of a tool call, named the way the protocol names it.
-def _limited_doctype(args):  # nosemgrep: overusing-args
+def _limited_doctype(args, tool=None):  # nosemgrep: overusing-args
 	"""Why this site will not let the connector near that doctype, or None.
 
 	An allowlist is a blunter instrument than permissions and that is the point:
 	an admin can hand out a connector that only ever touches invoices and
 	payments, without rebuilding anybody's roles to achieve it.
+
+	So it has to hold for every way a document type can be read, not only for
+	the argument called `doctype`: a report reads the type it is about, and a
+	field or a filter can follow a link into another.
 	"""
 	allowed = catalogue._profile()["doctypes"]
 	if not allowed:
 		return None
+	listed = ", ".join(allowed)
 	asked = (args.get("doctype") or "").strip()
-	if not asked or asked in allowed:
-		return None
-	return _("This connector is limited to {0}, so it cannot read or change {1}.").format(
-		", ".join(allowed), asked
-	)
+	if asked and asked not in allowed:
+		return _("This connector is limited to {0}, so it cannot read or change {1}.").format(listed, asked)
+	if tool == "run_report":
+		report = (args.get("report_name") or "").strip()
+		about = frappe.db.get_value("Report", report, "ref_doctype") if report else None
+		if not about or about not in allowed:
+			return _("This connector is limited to {0}, so it cannot run the report {1}.").format(
+				listed, report or "?"
+			)
+	if tool == "list_reports" and not asked:
+		return _("This connector is limited to {0}. Ask for the reports of one of those.").format(listed)
+	if asked and _reaches_elsewhere(args, asked):
+		return _(
+			"This connector is limited to {0}, so a field or filter may not reach into another "
+			"document type. Use the fields of {1} itself."
+		).format(listed, asked)
+	return None
 
 
 def _parsed(text):

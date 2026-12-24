@@ -79,7 +79,7 @@ def _clean(doc):
 	"""One document as plain data, with the bookkeeping fields dropped."""
 	if doc is None:
 		return None
-	data = doc.as_dict() if hasattr(doc, "as_dict") else dict(doc)
+	data = _plain(doc)
 	out = {}
 	for key, value in data.items():
 		if key in NOISE or key.startswith("_"):
@@ -88,16 +88,26 @@ def _clean(doc):
 			out[key] = [
 				{
 					k: v
-					for k, v in (row.as_dict() if hasattr(row, "as_dict") else row).items()
+					for k, v in _plain(row).items()
 					if k not in NOISE
 					and not k.startswith("_")
-					and k not in ("parent", "parentfield", "parenttype")
+					and k not in ("parent", "parentfield", "parenttype", "doctype")
 				}
 				for row in value
 			]
 		else:
 			out[key] = value
 	return out
+
+
+def _plain(thing):
+	"""A document or a row as a plain mapping.
+
+	Asked by calling, not by looking: a row that is already plain data answers
+	"yes" to having any attribute at all, and hands back nothing to call.
+	"""
+	as_dict = getattr(thing, "as_dict", None)
+	return as_dict() if callable(as_dict) else dict(thing)
 
 
 def _snapshot(doctype, name):
@@ -231,8 +241,22 @@ def _revert_step(step):
 		doc = frappe.get_doc(step.target_doctype, step.target_name)
 		# Only the fields this step moved: anything else that changed since was
 		# somebody else's work and is not ours to undo.
-		doc.update({k: before.get(k) for k in catalogue.parse(step.payload)})
+		doc.update({k: _as_new_rows(before.get(k)) for k in catalogue.parse(step.payload)})
 		doc.save()
+
+
+def _as_new_rows(value):
+	"""A table from a snapshot, as rows to be put in rather than rows to be found.
+
+	The snapshot remembers each row by the name it had. The step that is being
+	undone replaced those rows, so the names are gone. Given back with them,
+	every row would be treated as one that exists: the rows the step added are
+	removed, nothing is found to update, and the table is left empty. A
+	workflow undone that way has no transitions and nobody can approve anything.
+	"""
+	if not isinstance(value, list):
+		return value
+	return [{k: v for k, v in row.items() if k != "name"} if isinstance(row, dict) else row for row in value]
 
 
 def apply_build(name, channel="Desk"):
@@ -253,10 +277,32 @@ def apply_build(name, channel="Desk"):
 	if not build.steps:
 		frappe.throw(_("This change has no steps."))
 
+	# What the steps are now, not what they were when the change was staged:
+	# a step can be edited in between.
+	risk = catalogue.worst(
+		[build.risk]
+		+ [
+			catalogue.risk_of(step.action, step.target_doctype, catalogue.parse(step.payload))
+			for step in build.steps
+		]
+	)
 	allowed = ceiling(channel)
 	if allowed is None:
 		frappe.throw(_("Changes cannot be approved over WhatsApp on this site."))
-	if not catalogue.at_most(build.risk, allowed):
+	from ai_assist import reach
+
+	if reach.changed_with_a_key() and not catalogue.at_most(risk, catalogue.SAFE):
+		# The assistant, or a connector, is asking. Wherever it says the person
+		# is, it is not a person at a screen reading what will move. It may
+		# apply what only adds a way of looking at things, and nothing else.
+		frappe.throw(
+			_(
+				"This one changes how the ERP works, so it has to be approved on screen "
+				"where you can see exactly what moves. Open the change and press Apply."
+			),
+			frappe.PermissionError,
+		)
+	if not catalogue.at_most(risk, allowed):
 		if str(channel).strip().lower() == "whatsapp":
 			frappe.throw(
 				_(
@@ -355,6 +401,7 @@ def revert_build(name):
 
 def discard_build(name):
 	"""Throw away a change nobody applied. Nothing to undo, nothing was done."""
+	require_build_rights()
 	build = frappe.get_doc("AI Build", name)
 	if build.status == "Applied":
 		frappe.throw(_("That one is live. Take it back instead of discarding it."))

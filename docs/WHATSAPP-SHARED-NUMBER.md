@@ -38,11 +38,14 @@ that line is how a person can see which one is speaking. It cannot be turned
 off or changed from your site. Documents go out as PDF.
 
 It is also slower than a number of your own when many companies are busy at
-once: one number sends about ten messages a minute in all.
+once: one number sends about ten messages a minute in all. A reply that
+finds it full is not lost: it waits, and is sent within a few minutes, as soon
+as there is room. (This needs the site's scheduler to be running, as it is on
+any production bench.)
 
 ## Switch it on
 
-1. Open **AI Assist → Guide** and press **Set up WhatsApp**. (Or: **WhatsApp →
+1. Open **AI Assist → Start Here** and press **Set up WhatsApp**. (Or: **WhatsApp →
    Numbers / Instances → Use The Shared Number**, and then add and invite people
    yourself.)
 2. You are shown what is about to happen: the shared number switched on, and

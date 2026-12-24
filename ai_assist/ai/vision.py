@@ -30,11 +30,14 @@ DPI = 150
 
 
 def _render_pdfium(data):
-	"""Page one as PNG bytes, in this process. None if the wheel isn't here."""
+	"""(page one as PNG bytes, how many pages there are), in this process.
+
+	(None, 0) if the wheel isn't here.
+	"""
 	try:
 		import pypdfium2
 	except ImportError:
-		return None
+		return None, 0
 
 	try:
 		pdf = pypdfium2.PdfDocument(data)
@@ -44,15 +47,21 @@ def _render_pdfium(data):
 	try:
 		if len(pdf) < 1:
 			frappe.throw(_("That PDF has no pages in it."))
+		pages = len(pdf)
 		bitmap = pdf[0].render(scale=DPI / 72)
 		buf = io.BytesIO()
 		bitmap.to_pil().convert("RGB").save(buf, format="PNG")
-		return buf.getvalue()
+		return buf.getvalue(), pages
 	finally:
 		pdf.close()
 
 
 def pdf_first_page_to_data_url(pdf_b64):
+	return first_page(pdf_b64)[0]
+
+
+def first_page(pdf_b64):
+	"""(page one as a picture, how many pages the PDF has)."""
 	try:
 		data = base64.b64decode(pdf_b64)
 	except Exception:
@@ -60,7 +69,7 @@ def pdf_first_page_to_data_url(pdf_b64):
 	if not data:
 		frappe.throw(_("That attachment arrived empty."))
 
-	png = _render_pdfium(data)
+	png, pages = _render_pdfium(data)
 	if not png:
 		frappe.throw(
 			_(
@@ -68,18 +77,28 @@ def pdf_first_page_to_data_url(pdf_b64):
 				"the bill instead, or ask whoever runs the site to install pypdfium2."
 			)
 		)
-	return "data:image/png;base64," + base64.b64encode(png).decode()
+	return "data:image/png;base64," + base64.b64encode(png).decode(), pages
 
 
 def read(image_data_url):
-	"""A data URL (image or PDF) → {extracted, message}, decided upstream."""
+	"""A data URL (image or PDF) → {extracted, message}, decided upstream.
+
+	Only the first page of a PDF is read. When there are more, `extracted`
+	says so in `pages`, so that nobody downstream presents the lines of page
+	one as the whole bill: the rest of the lines, and often the total, are on
+	the pages after it.
+	"""
 	from ai_assist.ai import brain
 
+	pages = 1
 	m = re.match(r"^data:application/pdf;base64,(.+)$", image_data_url or "", re.S)
 	if m:
-		image_data_url = pdf_first_page_to_data_url(m.group(1))
+		image_data_url, pages = first_page(m.group(1))
 	elif not re.match(r"^data:image/[a-zA-Z+]+;base64,", image_data_url or ""):
 		frappe.throw(_("Upload an image or PDF of the invoice/receipt."))
 
 	out = brain.read_document(image_data_url)
-	return out.get("extracted") or {}, out.get("message") or ""
+	extracted = out.get("extracted") or {}
+	if isinstance(extracted, dict) and pages and pages > 1:
+		extracted["pages"] = int(pages)
+	return extracted, out.get("message") or ""

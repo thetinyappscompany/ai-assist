@@ -62,7 +62,7 @@ def _autoreply(attachments=(), reply=ANSWER, voice="Never"):
 	)
 	inst = _Doc(name="sales", auto_reply=1, auto_reply_agent="analyst", voice_replies=voice)
 
-	def _compose(m, agent, gate, attach=None):
+	def _compose(m, agent, gate, attach=None, failed=None):
 		seen["asked_with"] = attach
 		if attach is not None:
 			attach.extend(attachments)

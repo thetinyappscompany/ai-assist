@@ -59,7 +59,11 @@ const STATES = {
 		title: __("Out of credits"),
 		note: __("Buy credits and AI Assist starts answering again straight away."),
 	},
-	credits_expired: { tone: "danger", title: __("Credits expired") },
+	credits_expired: {
+		tone: "danger",
+		title: __("Credits expired"),
+		note: __("Buy credits and AI Assist starts answering again straight away."),
+	},
 	unreachable: {
 		tone: "danger",
 		title: __("Cannot reach the licence server"),

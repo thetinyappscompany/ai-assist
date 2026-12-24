@@ -237,7 +237,11 @@ class AIAssistGuide {
 
 	hero_html() {
 		const s = this.state;
-		const next = this.steps.find((st) => st.state !== "done");
+		// The step the page is pointing at: the first one this person can act
+		// on now. Not simply the first that is not done. For somebody who does
+		// not run the site, that one is waiting on their administrator and has
+		// no button of its own, and the main button came out blank and dead.
+		const next = this.steps.find((st) => st.next && st.act && st.cta);
 		const hello = s.first_name ? __("Welcome, {0}", [this.esc(s.first_name)]) : __("Welcome");
 		const primary = next
 			? `<button class="aig-btn aig-btn-primary" data-act="${next.act}">${this.esc(
@@ -685,7 +689,9 @@ class AIAssistGuide {
 	places_html() {
 		const wa = this.state.whatsapp || {};
 		const waBody = wa.link
-			? `<p>${__("Save this number and message it like any other contact.")}</p>
+			? `<p>${__(
+					"Save this number and message it like any other contact. Send menu for a short list to pick from by number."
+			  )}</p>
 				<div class="aig-number">${this.esc(wa.number)}</div>
 				<button class="aig-btn aig-btn-wa" data-act="ask-wa">${__("Say hello")}</button>`
 			: this.state.admin
@@ -718,7 +724,7 @@ class AIAssistGuide {
 						<span class="aig-place-icon">${AIG_ICONS.desk}</span>
 						<h3>${__("On every Desk page")}</h3>
 						<p>${__(
-							"The round button at the bottom right of any page. It can open the right list or report for you."
+							"The round button at the bottom right of any page. It can open the right list or report for you. Press the bolt beside the box, or type / in it, for shortcuts: the ready-made answers, and any request you save to ask again."
 						)}</p>
 						<button class="aig-btn" data-act="ask-desk" data-q="">${__("Open it")}<kbd>Alt + A</kbd></button>
 					</div>
@@ -1129,8 +1135,12 @@ class AIAssistGuide {
 							: ""
 					}
 				</div>`);
-			d.fields_dict.body.$wrapper.find(".aig-remind").on("click", async function () {
-				$(this).prop("disabled", true);
+			d.fields_dict.body.$wrapper.find(".aig-remind").on("click", async (ev) => {
+				// An arrow function, so that `this` is still the page: the
+				// button is what was pressed. Written the other way, a problem
+				// sending the emails was itself an error and nothing was shown.
+				const pressed = $(ev.currentTarget);
+				pressed.prop("disabled", true);
 				try {
 					const r = (await frappe.call({ method: ONBOARD + "remind" })).message || {};
 					frappe.show_alert({
@@ -1144,7 +1154,7 @@ class AIAssistGuide {
 					res = Object.assign(res, r);
 					draw(res);
 				} catch (e) {
-					$(this).prop("disabled", false);
+					pressed.prop("disabled", false);
 				}
 			});
 		};

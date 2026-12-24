@@ -53,7 +53,7 @@ class TestTheHourlyPullAdoptsLoggingOnly(unittest.TestCase):
 		conf = {"url": "https://control.invalid", "site": "s", "token": "t"}
 		with (
 			mock.patch.object(federation, "_conf", return_value=conf),
-			mock.patch("requests.get", return_value=response),
+			mock.patch("requests.post", return_value=response),
 		):
 			return federation.pull_config()
 
@@ -93,7 +93,7 @@ class TestTheHourlyPullAdoptsLoggingOnly(unittest.TestCase):
 		conf = {"url": "https://control.invalid", "site": "s", "token": "t"}
 		with (
 			mock.patch.object(federation, "_conf", return_value=conf),
-			mock.patch("requests.get", side_effect=OSError("down")),
+			mock.patch("requests.post", side_effect=OSError("down")),
 			mock.patch.object(frappe, "log_error"),
 		):
 			self.assertIsNone(federation.pull_config())

@@ -461,6 +461,11 @@ button.aa-group-title:hover { background: var(--hue-soft, var(--aa-raised)); }
 }
 .aa-chip:hover { background: var(--hue-bg, var(--aa-raised)); transform: translateY(-1px); }
 .aa-links, .aa-follow, .aa-pick { margin-top: 10px; }
+/* What an answer took, under it. Quiet: it is a receipt, not a headline. */
+.aa-cost { margin-top: 6px; font-size: 11.5px; line-height: 1.4; color: var(--aa-muted); }
+.aa-cost a { color: inherit; text-decoration: underline; }
+.aa-cost .aa-low { color: #b45309; }
+[data-theme="dark"] .aa-cost .aa-low { color: #fbbf24; }
 .aa-staged { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .aa-staged[hidden] { display: none; }
 .aa-staged-file {
@@ -629,6 +634,110 @@ button.aa-group-title:hover { background: var(--hue-soft, var(--aa-raised)); }
 	box-shadow: var(--aa-shadow);
 	transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
+/* ── shortcuts: the list above the box it types into ──────────────────── */
+.aa-compose { position: relative; }
+.aa-sc {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: calc(100% + 8px);
+	z-index: 6;
+	display: flex;
+	flex-direction: column;
+	max-height: min(440px, 58vh);
+	border: 1px solid var(--aa-border-strong);
+	border-radius: 14px;
+	background: var(--aa-surface);
+	box-shadow: var(--aa-shadow);
+	overflow: hidden;
+}
+.aa-sc[hidden] { display: none; }
+.aa-sc-head { display: flex; align-items: center; gap: 6px; padding: 8px; border-bottom: 1px solid var(--aa-border); }
+.aa-sc-head input, .aa-sc-foot input[type="text"] {
+	height: 32px;
+	padding: 0 10px;
+	border: 1px solid var(--aa-border-strong);
+	border-radius: 9px;
+	background: var(--aa-surface);
+	color: var(--aa-text);
+	font-size: 13px;
+}
+.aa-sc-head input:focus, .aa-sc-foot input[type="text"]:focus { outline: 0; border-color: var(--tint-b); box-shadow: 0 0 0 3px var(--tint-bg); }
+.aa-sc-head input { flex: 1; min-width: 0; }
+.aa-sc-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 6px; }
+.aa-sc-title {
+	padding: 10px 8px 3px;
+	color: var(--aa-faint);
+	font-size: 11px;
+	font-weight: 650;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+.aa-sc-row { display: flex; align-items: center; gap: 4px; border-radius: 9px; }
+.aa-sc-row:hover, .aa-sc-row.aa-on { background: var(--tint-bg, var(--aa-raised)); }
+.aa-sc-use {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	padding: 7px 8px;
+	border: 0;
+	background: none;
+	color: var(--aa-text);
+	font-size: 13.5px;
+	line-height: 1.3;
+	text-align: left;
+}
+.aa-sc-use b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.aa-sc-use small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--aa-muted); font-size: 12px; }
+.aa-sc-how { flex: none; padding: 0 4px; color: var(--aa-faint); font-size: 11px; white-space: nowrap; }
+.aa-sc-del {
+	flex: none;
+	width: 26px;
+	height: 26px;
+	border: 0;
+	border-radius: 7px;
+	background: none;
+	color: var(--aa-faint);
+	font-size: 16px;
+	line-height: 1;
+}
+.aa-sc-del:hover { background: var(--aa-raised); color: var(--aa-danger); }
+.aa-sc-empty { padding: 16px 10px; color: var(--aa-muted); font-size: 13px; text-align: center; }
+.aa-sc-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border-top: 1px solid var(--aa-border);
+	color: var(--aa-muted);
+	font-size: 12.5px;
+}
+.aa-sc-foot input[type="text"] { flex: 1; min-width: 140px; }
+.aa-sc-foot label { display: flex; align-items: center; gap: 5px; margin: 0; }
+.aa-sc-save {
+	height: 30px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 9px;
+	background: linear-gradient(135deg, var(--tint-a), var(--tint-b));
+	color: #fff;
+	font-size: 12.5px;
+	font-weight: 600;
+}
+.aa-sc-save:disabled { opacity: 0.55; cursor: default; }
+.aa-sc-link { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--tint-ink, var(--aa-text)); font-size: 12.5px; font-weight: 600; }
+.aa-sc-said { flex-basis: 100%; color: var(--aa-danger); }
+.aa-sc-said:empty { display: none; }
+.aa-chip-mine { display: inline-flex; align-items: center; gap: 5px; }
+.aa-sc-tip { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 10px; }
+.aa-sc-tip svg { flex: none; margin-top: 2px; }
+/* The remove button of a saved shortcut sits where a favourite's star does. */
+.aa-sc-x { font-size: 16px; line-height: 1; }
+.aa-sc-x:hover { color: var(--aa-danger); }
+
 .aa-composer:focus-within { border-color: var(--tint-b); box-shadow: 0 0 0 4px var(--tint-bg), var(--aa-shadow); }
 .aa-composer textarea {
 	flex: 1;
@@ -691,10 +800,23 @@ button.aa-group-title:hover { background: var(--hue-soft, var(--aa-raised)); }
 	.aa-card-head { flex-wrap: wrap; }
 	.aa-card-title { flex-basis: calc(100% - 48px); }
 	.aa-composer textarea { font-size: 16px; }
+	.aa-sc-head input, .aa-sc-foot input[type="text"] { font-size: 16px; }
+	.aa-sc { max-height: min(380px, 52vh); }
 }
-@media (max-width: 420px) {
-	.aa-tabs button { padding: 5px 9px; }
+@media (max-width: 480px) {
+	/* The bar holds a menu button, the mark, up to three tabs and four
+	   controls. With the third tab on a phone it ran off the right edge and
+	   the whole page slid sideways. The tabs give way first: they shrink, and
+	   scroll within their own strip if they still do not fit. The settings
+	   link is one tap away on the Desk, so it is the control that goes. */
+	.aa-top { gap: 6px; padding: 0 8px; }
+	.aa-tabs { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+	.aa-tabs::-webkit-scrollbar { display: none; }
+	.aa-tabs button { flex: none; padding: 5px 8px; font-size: 13px; }
 	.aa-tabs button::before { display: none; }
+	.aa-top-actions { flex: none; gap: 4px; }
+	.aa-top-actions [data-act="settings"] { display: none; }
+	.aa-top-actions .aa-btn { padding: 0 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
 	.aa-side, .aa-group-title .aa-chev, .aa-chip, .aa-composer { transition: none; }
