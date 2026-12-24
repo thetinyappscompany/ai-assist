@@ -263,6 +263,13 @@ def _email_body(member, number, by):
 		)
 	lines.append("<p>{0}</p>".format(_("Then just ask. For example:")))
 	lines.append("<ul>" + "".join(f"<li>{escape_html(q)}</li>" for q in first_questions()) + "</ul>")
+	lines.append(
+		"<p>{0}</p>".format(
+			_(
+				"Send <b>menu</b> at any time for a short list of things to ask. You reply with a number instead of typing."
+			)
+		)
+	)
 	if cint(member.allow_create):
 		lines.append(
 			"<p>{0}</p>".format(

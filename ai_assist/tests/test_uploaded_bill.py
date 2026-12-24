@@ -831,7 +831,10 @@ class TestTheScreensPassItAlong(unittest.TestCase):
 	def test_the_widget_never_stays_locked_after_a_failure(self):
 		# The Desk handles some failures itself and calls nobody's error handler.
 		script = self._script("assist_widget.bundle.js")
-		self.assertEqual(script.count("if (chats[tab].busy) endBusy(tab);"), 3)
+		# Every call that locks the box unlocks it this way: a question, a file,
+		# a choice made for a file, and a ready-made answer run from the shortcuts.
+		self.assertEqual(script.count("if (chats[tab].busy) endBusy(tab);"), 4)
+		self.assertEqual(script.count("startBusy(tab);"), 4)
 
 	def test_enter_while_composing_a_word_is_not_a_send(self):
 		self.assertIn("!e.isComposing", self._script("assist_widget.bundle.js"))

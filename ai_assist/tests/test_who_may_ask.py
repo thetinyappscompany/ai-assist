@@ -277,6 +277,13 @@ class TestOutOfCreditsSaysWhatToDo(_People):
 		self.assertIn("ask whoever runs this site", said)
 		self.assertNotIn("/app/", said)
 
+	def test_a_trial_that_has_ended_is_given_the_same_next_step(self):
+		ended = "This site's free trial ended on 19-12-2026. Buy AI Assist credits to carry on."
+		with mock.patch.object(api, "_runs_the_site", return_value=True):
+			self.assertIn("(/app/ai-assist-account)", api._with_what_to_do(ended))
+		with mock.patch.object(api, "_runs_the_site", return_value=False):
+			self.assertIn("ask whoever runs this site", api._with_what_to_do(ended))
+
 	def test_any_other_refusal_is_left_as_it_was(self):
 		for other in (
 			"This site's AI Assist subscription is suspended.",

@@ -101,6 +101,12 @@ is left to do and does each step from its own button:
 Everybody else is offered the same guide once, as a tour of what they can ask and where. It stays in the AI Assist
 menu for later. See [docs/WHATSAPP-TEAM.md](docs/WHATSAPP-TEAM.md) for the team list.
 
+### Shortcuts
+
+What you ask often is one press away: the bolt beside the box, or `/` in an empty box. Keep your own from whatever
+you have typed, put `[blanks]` in for the parts that change, and send `menu` on WhatsApp to pick by number. See
+[docs/SHORTCUTS.md](docs/SHORTCUTS.md).
+
 ### Contributing
 
 This app uses `pre-commit` for code formatting and linting. Please [install pre-commit](https://pre-commit.com/#installation) and enable it for this repository:

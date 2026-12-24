@@ -118,6 +118,7 @@
 		),
 		download: svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', 13),
 		bolt: svg('<path d="M13 3L5 13h6l-1 8 8-10h-6l1-8z"/>', 13),
+		boltbig: svg('<path d="M13 3L5 13h6l-1 8 8-10h-6l1-8z"/>', 17),
 		file: svg(
 			'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9.5 14.5L12 12l2.5 2.5"/>',
 			17
@@ -368,6 +369,10 @@
 	// say about it first.
 	var staged = {};
 	var stagedBar;
+	// The shortcuts list above the box, and whether a new one is being named.
+	var scBox,
+		scBtn,
+		scSaving = false;
 	// Requests they can start from, as text put in the box for them to add to.
 	// Sent unchanged, one of these is carried out like the button of that name.
 	var UPLOAD_PROMPTS = [
@@ -728,6 +733,23 @@
 				esc(t.greeting) +
 				"</p>" +
 				'<div class="aa-chips">' +
+				savedShortcuts(USED_IN[tab])
+					.slice(0, 3)
+					.map(function (row, i) {
+						return (
+							'<button type="button" class="aa-chip aa-chip-mine aa-hue-' +
+							PAIR[i % 2] +
+							'" data-shortcut="' +
+							esc(row.name) +
+							'" title="' +
+							esc(row.prompt) +
+							'">' +
+							ICONS.bolt +
+							esc(row.label) +
+							"</button>"
+						);
+					})
+					.join("") +
 				t.suggestions
 					.map(function (s, i) {
 						return (
@@ -1174,6 +1196,21 @@
 						"</button>"
 					);
 			  }).join("") +
+			  // And the requests they keep for a file of their own.
+			  savedShortcuts("With a file")
+					.map(function (row) {
+						return (
+							'<button type="button" class="aa-chip aa-chip-mine" data-shortcut="' +
+							esc(row.name) +
+							'" title="' +
+							esc(row.prompt) +
+							'">' +
+							ICONS.bolt +
+							esc(row.label) +
+							"</button>"
+						);
+					})
+					.join("") +
 			  "</span>";
 	}
 
@@ -1185,6 +1222,7 @@
 		})[0];
 		if (!st || !prompt) return;
 		st.prompt = prompt;
+		st.typed = prompt.text;
 		ta.value = prompt.text;
 		autosize();
 		ta.focus();
@@ -1466,6 +1504,7 @@
 					ICONS.search +
 					'<input type="search" placeholder="Find a quick query" aria-label="Find a quick query"><kbd>/</kbd></div>';
 			}
+			html += shortcutGroupHtml("Chat");
 			html += "<div data-list></div>";
 			sideBody.innerHTML = html;
 			sideList = sideBody.querySelector("[data-list]");
@@ -1495,6 +1534,7 @@
 			ICONS.file +
 			"</span>" +
 			"<span><b>Read a bill</b><span>Upload a photo or PDF and get a draft to check</span></span></button>" +
+			shortcutGroupHtml("CoWork") +
 			groups
 				.map(function (g) {
 					return (
@@ -1574,6 +1614,471 @@
 		app.querySelector(".aa-scrim").hidden = true;
 	}
 
+	/* ── shortcuts ──────────────────────────────────────────────────────── */
+	// What a person asks often, one press away: their own, the company's, and
+	// the ready-made answers and entries. Their own are saved from whatever is
+	// in the box.
+	var USED_IN = { chat: "Chat", cowork: "CoWork" };
+
+	// Whether this tab has shortcuts at all. Builder is a conversation.
+	function shortcutsFor(tab) {
+		return !!USED_IN[tab];
+	}
+
+	function shortcutsOpen() {
+		return !!scBox && !scBox.hidden;
+	}
+
+	function savedShortcuts(usedIn) {
+		return ((B || {}).shortcuts || []).filter(function (row) {
+			return !usedIn || row.used_in === usedIn;
+		});
+	}
+
+	function shortcutNamed(name) {
+		return savedShortcuts().filter(function (row) {
+			return row.name === name;
+		})[0];
+	}
+
+	// Their own are also offered on an empty tab, in the side panel and beside
+	// a waiting file, so all three are drawn again when the list changes.
+	function shortcutsChanged(saved) {
+		if (!B) return;
+		B.shortcuts = saved || [];
+		TAB_IDS.forEach(function (id) {
+			if (!chats[id].log.length && !chats[id].busy) renderThread(id);
+		});
+		renderStaged();
+		renderSide();
+		if (shortcutsOpen()) {
+			renderShortcuts();
+			// The button that was pressed has just been drawn over. Left
+			// nowhere, the keyboard would stop working on the list.
+			scBox.querySelector(".aa-sc-head input").focus();
+		}
+	}
+
+	function toggleShortcuts(show) {
+		if (!scBox) return;
+		var open = show !== undefined ? show : scBox.hidden;
+		if (open && !shortcutsFor(activeTab)) open = false;
+		scBox.hidden = !open;
+		scBtn.setAttribute("aria-expanded", open ? "true" : "false");
+		if (!open) return;
+		scSaving = false;
+		var find = scBox.querySelector(".aa-sc-head input");
+		find.value = "";
+		renderShortcuts();
+		find.focus();
+	}
+
+	// One blank to fill in: [customer], [amount].
+	var BLANK = /\[[^\[\]\n]{1,40}\]/g;
+
+	// Put a request in the box for them to finish, with its first blank selected.
+	function typeIntoBox(text) {
+		closePanel();
+		ta.value = text;
+		autosize();
+		ta.focus();
+		BLANK.lastIndex = 0;
+		var first = BLANK.exec(text);
+		if (first) ta.setSelectionRange(first.index, first.index + first[0].length);
+		else ta.setSelectionRange(text.length, text.length);
+	}
+
+	// Select the blank after (or before) where they are. False when there is none.
+	function nextBlank(step) {
+		var text = ta.value,
+			found = [],
+			m;
+		BLANK.lastIndex = 0;
+		while ((m = BLANK.exec(text))) found.push([m.index, m.index + m[0].length]);
+		if (!found.length) return false;
+		var at = step > 0 ? ta.selectionEnd : ta.selectionStart;
+		var next =
+			step > 0
+				? found.filter(function (b) {
+						return b[0] >= at;
+				  })[0]
+				: found
+						.filter(function (b) {
+							return b[1] <= at;
+						})
+						.pop();
+		if (!next) return false;
+		ta.setSelectionRange(next[0], next[1]);
+		return true;
+	}
+
+	// One of their own, or one of the company's.
+	function useShortcut(row) {
+		if (!row) return;
+		toggleShortcuts(false);
+		var st = staged[activeTab];
+		// Something to fill in, or a file waiting to be said something about:
+		// it goes in the box. With neither, picking it is asking it.
+		if (row.blanks || st || /[\s:]$/.test(row.prompt) || !shortcutsFor(activeTab)) {
+			if (st) {
+				st.prompt = null;
+				st.typed = row.prompt;
+			}
+			return typeIntoBox(row.prompt);
+		}
+		var tab = row.used_in === "CoWork" ? "cowork" : "chat";
+		if (tab !== activeTab) setTab(tab);
+		if (chats[tab].busy) {
+			flashHint("Still answering the last question. One moment.");
+			return typeIntoBox(row.prompt);
+		}
+		closePanel();
+		ta.value = "";
+		autosize();
+		sendText(tab, row.prompt);
+	}
+
+	function removeShortcut(name) {
+		call("ai_assist.shortcuts.remove", { name: name }).then(
+			function (m) {
+				if (m && m.saved) shortcutsChanged(m.saved);
+			},
+			function (err) {
+				flashHint(err.message);
+			}
+		);
+	}
+
+	// Their own, as a group at the top of the side panel.
+	function shortcutGroupHtml(usedIn) {
+		var rows = savedShortcuts(usedIn);
+		if (!rows.length) {
+			return (
+				'<div class="aa-side-note aa-sc-tip">' +
+				ICONS.bolt +
+				" Keep what you ask often: type it in the box, then press the bolt beside it.</div>"
+			);
+		}
+		return (
+			'<div class="aa-group"><div class="aa-static-title"><span class="aa-dept-ic">' +
+			ICONS.bolt +
+			'</span>Your shortcuts</div><ul class="aa-items aa-flat">' +
+			rows
+				.map(function (row) {
+					var mayRemove = row.mine || (row.shared && B.can_share);
+					return (
+						'<li class="aa-item"><button type="button" class="aa-item-run" data-shortcut="' +
+						esc(row.name) +
+						'" title="' +
+						esc(row.prompt) +
+						'"><span>' +
+						esc(row.label) +
+						"</span>" +
+						(row.shared ? "<small>everyone</small>" : "") +
+						"</button>" +
+						(mayRemove
+							? '<button type="button" class="aa-star aa-sc-x" data-unshortcut="' +
+							  esc(row.name) +
+							  '" aria-label="Remove this shortcut: ' +
+							  esc(row.label) +
+							  '" title="Remove this shortcut">&times;</button>'
+							: "") +
+						"</li>"
+					);
+				})
+				.join("") +
+			"</ul></div>"
+		);
+	}
+
+	// Everything the list can show on this tab, as sections of rows.
+	function shortcutSections() {
+		var tab = activeTab,
+			out = [];
+		if (staged[tab]) {
+			out.push({
+				title: "For this file",
+				rows: savedShortcuts("With a file")
+					.map(function (row) {
+						return { kind: "saved", row: row };
+					})
+					.concat(
+						UPLOAD_PROMPTS.map(function (p) {
+							return { kind: "upload", label: p.label, prompt: p.text, upload: p };
+						})
+					),
+			});
+		}
+		var mine = savedShortcuts(USED_IN[tab]);
+		out.push({
+			title: "Yours",
+			rows: mine
+				.filter(function (row) {
+					return !row.shared;
+				})
+				.map(function (row) {
+					return { kind: "saved", row: row };
+				}),
+		});
+		out.push({
+			title: "For everyone here",
+			rows: mine
+				.filter(function (row) {
+					return row.shared;
+				})
+				.map(function (row) {
+					return { kind: "saved", row: row };
+				}),
+		});
+		if (tab === "chat") {
+			((B || {}).departments || []).forEach(function (d) {
+				out.push({
+					title: d.label,
+					rows: (d.queries || []).map(function (q) {
+						return { kind: "quick", label: q.label, q: q };
+					}),
+				});
+			});
+		} else if (tab === "cowork") {
+			var groups = {},
+				order = [];
+			((B || {}).tasks || []).forEach(function (t) {
+				var g = t.group || "Other";
+				if (!groups[g]) {
+					groups[g] = [];
+					order.push(g);
+				}
+				groups[g].push({ kind: "entry", label: t.label, prompt: t.prompt });
+			});
+			order.forEach(function (g) {
+				out.push({ title: g, rows: groups[g] });
+			});
+		}
+		return out;
+	}
+
+	function shortcutRow(item) {
+		var row = item.row;
+		var label = row ? row.label : item.label;
+		var prompt = row ? row.prompt : item.prompt || "";
+		var how =
+			item.kind === "quick"
+				? "runs now"
+				: row && !row.blanks && !staged[activeTab] && !/[\s:]$/.test(row.prompt)
+				? "asks now"
+				: "you finish it";
+		var line = el("div", "aa-sc-row");
+		line.setAttribute("role", "option");
+		var use = el(
+			"button",
+			"aa-sc-use",
+			"<b>" +
+				esc(label) +
+				"</b>" +
+				(prompt && prompt !== label ? "<small>" + esc(prompt) + "</small>" : "")
+		);
+		use.type = "button";
+		use.title = prompt || label;
+		use.addEventListener("click", function () {
+			pickShortcut(item);
+		});
+		line.appendChild(use);
+		line.appendChild(el("span", "aa-sc-how", how));
+		if (row && (row.mine || (row.shared && (B || {}).can_share))) {
+			var del = el("button", "aa-sc-del", "&times;");
+			del.type = "button";
+			del.title = "Remove this shortcut";
+			del.setAttribute("aria-label", "Remove this shortcut");
+			del.addEventListener("click", function () {
+				removeShortcut(row.name);
+			});
+			line.appendChild(del);
+		}
+		line._item = item;
+		return line;
+	}
+
+	function pickShortcut(item) {
+		if (item.kind === "saved") return useShortcut(item.row);
+		toggleShortcuts(false);
+		if (item.kind === "quick") return runQuery(item.q.id, item.q.label);
+		var st = staged[activeTab];
+		if (st) {
+			st.prompt = item.upload || null;
+			st.typed = item.prompt;
+		}
+		typeIntoBox(item.prompt);
+	}
+
+	function renderShortcuts() {
+		var list = scBox.querySelector(".aa-sc-list");
+		var want = scBox.querySelector(".aa-sc-head input").value.trim().toLowerCase();
+		list.innerHTML = "";
+		var shown = 0;
+		shortcutSections().forEach(function (section) {
+			var rows = section.rows.filter(function (item) {
+				if (!want) return true;
+				var row = item.row || item;
+				return (
+					String(row.label || "")
+						.toLowerCase()
+						.indexOf(want) !== -1 ||
+					String(row.prompt || "")
+						.toLowerCase()
+						.indexOf(want) !== -1
+				);
+			});
+			if (!rows.length) return;
+			list.appendChild(el("div", "aa-sc-title", esc(section.title)));
+			rows.forEach(function (item) {
+				list.appendChild(shortcutRow(item));
+				shown += 1;
+			});
+		});
+		if (!shown) {
+			list.appendChild(
+				el(
+					"div",
+					"aa-sc-empty",
+					esc(
+						!B
+							? "Loading…"
+							: want
+							? "Nothing matches that."
+							: "No shortcuts yet. Type a request in the box, then save it here."
+					)
+				)
+			);
+		}
+		var first = list.querySelector(".aa-sc-row");
+		if (first) first.classList.add("aa-on");
+		// While a name is being typed for a new one, the form is left alone:
+		// drawn again it would lose the name and take the cursor from the search.
+		if (!scSaving) renderShortcutFoot();
+	}
+
+	// Where what is in the box is saved as a shortcut of their own.
+	function renderShortcutFoot() {
+		var foot = scBox.querySelector(".aa-sc-foot");
+		var typed = ta.value.trim();
+		var limits = (B || {}).shortcut_limits || {};
+		foot.innerHTML = "";
+		if (!typed) {
+			foot.appendChild(
+				el("span", "", "To keep one of your own, type it in the box and open this again.")
+			);
+			return;
+		}
+		if (!scSaving) {
+			var start = el(
+				"button",
+				"aa-sc-link",
+				ICONS.bolt + " Save what is in the box as a shortcut"
+			);
+			start.type = "button";
+			start.addEventListener("click", function () {
+				scSaving = true;
+				renderShortcutFoot();
+			});
+			foot.appendChild(start);
+			return;
+		}
+		var name = el("input");
+		name.type = "text";
+		name.maxLength = limits.label || 40;
+		name.placeholder = "Name it";
+		name.setAttribute("aria-label", "Name of the shortcut");
+		name.value = typed.replace(/\s+/g, " ").slice(0, limits.label || 40);
+		foot.appendChild(name);
+		var everyone = null;
+		if ((B || {}).can_share) {
+			var lab = el("label");
+			everyone = el("input");
+			everyone.type = "checkbox";
+			lab.appendChild(everyone);
+			lab.appendChild(document.createTextNode("For everyone"));
+			lab.title = "Show it to everybody who uses AI Assist on this site";
+			foot.appendChild(lab);
+		}
+		var said = el("span", "aa-sc-said");
+		var save = el("button", "aa-sc-save", "Save");
+		save.type = "button";
+		save.addEventListener("click", function () {
+			save.disabled = true;
+			said.textContent = "";
+			call("ai_assist.shortcuts.save", {
+				label: name.value,
+				prompt: typed,
+				used_in: staged[activeTab] ? "With a file" : USED_IN[activeTab],
+				shared: everyone && everyone.checked ? 1 : 0,
+			}).then(
+				function (m) {
+					save.disabled = false;
+					if (!m || !m.saved) return;
+					scSaving = false;
+					shortcutsChanged(m.saved);
+					flashHint("Shortcut saved.");
+				},
+				function (err) {
+					save.disabled = false;
+					said.textContent = err.message;
+				}
+			);
+		});
+		foot.appendChild(save);
+		foot.appendChild(said);
+		name.addEventListener("keydown", function (e) {
+			if (e.key === "Enter" && !e.isComposing) {
+				e.preventDefault();
+				save.click();
+			}
+		});
+		name.focus();
+		name.select();
+	}
+
+	// The list is used from the keyboard: type to narrow it, arrows to move,
+	// Enter to pick, Escape to close.
+	function bindShortcuts() {
+		var find = scBox.querySelector(".aa-sc-head input");
+		var list = scBox.querySelector(".aa-sc-list");
+		scBox.querySelector("[data-sc-close]").addEventListener("click", function () {
+			toggleShortcuts(false);
+			ta.focus();
+		});
+		find.addEventListener("input", renderShortcuts);
+		scBox.addEventListener("keydown", function (e) {
+			if (e.key !== "Escape") return;
+			e.preventDefault();
+			e.stopPropagation();
+			toggleShortcuts(false);
+			ta.focus();
+		});
+		find.addEventListener("keydown", function (e) {
+			var rows = Array.prototype.slice.call(list.querySelectorAll(".aa-sc-row"));
+			var at = rows.indexOf(list.querySelector(".aa-sc-row.aa-on"));
+			if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+				e.preventDefault();
+				if (!rows.length) return;
+				var to = (at + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
+				if (rows[at]) rows[at].classList.remove("aa-on");
+				rows[to].classList.add("aa-on");
+				if (rows[to].scrollIntoView) rows[to].scrollIntoView({ block: "nearest" });
+			} else if (e.key === "Enter" && !e.isComposing) {
+				e.preventDefault();
+				if (rows[at]) pickShortcut(rows[at]._item);
+			}
+		});
+		document.addEventListener("pointerdown", function (e) {
+			if (
+				shortcutsOpen() &&
+				!e.target.closest(".aa-sc") &&
+				!e.target.closest('[data-act="shortcuts"]')
+			)
+				toggleShortcuts(false);
+		});
+	}
+
 	/* ── tabs, theme, chrome ────────────────────────────────────────────── */
 	function setTab(tab) {
 		if (!TABS[tab] || !threads[tab]) return;
@@ -1589,6 +2094,8 @@
 		});
 		renderStaged();
 		attachBtn.hidden = !TABS[tab].upload;
+		if (scBtn) scBtn.hidden = !shortcutsFor(tab);
+		toggleShortcuts(false);
 		sendBtn.disabled = chats[tab].busy;
 		renderHint();
 		renderDraft();
@@ -1671,11 +2178,23 @@
 	function bind() {
 		app.addEventListener("click", function (e) {
 			var t = e.target.closest(
-				"[data-tab],[data-act],[data-say],[data-q],[data-star],[data-dept],[data-task],[data-pick],[data-unstage],[data-prefill]"
+				"[data-tab],[data-act],[data-say],[data-q],[data-star],[data-dept],[data-task],[data-pick],[data-unstage],[data-prefill],[data-shortcut],[data-unshortcut]"
 			);
 			if (!t) return;
 			if (t.hasAttribute("data-tab")) return setTab(t.getAttribute("data-tab"));
+			if (t.hasAttribute("data-unshortcut"))
+				return removeShortcut(t.getAttribute("data-unshortcut"));
+			if (t.hasAttribute("data-shortcut"))
+				return useShortcut(shortcutNamed(t.getAttribute("data-shortcut")));
 			if (t.hasAttribute("data-unstage")) {
+				// What was put in the box for this file goes with it. Left
+				// behind, "Create a Purchase Invoice from this bill" would be
+				// sent about a bill that is no longer there.
+				var gone = staged[activeTab];
+				if (gone && gone.typed && ta.value === gone.typed) {
+					ta.value = "";
+					autosize();
+				}
 				delete staged[activeTab];
 				renderStaged();
 				return ta.focus();
@@ -1709,6 +2228,7 @@
 				closePanel();
 				fileInp.click();
 			} else if (act === "mic") toggleVoice();
+			else if (act === "shortcuts") toggleShortcuts();
 			else if (act === "panel")
 				(app.classList.contains("aa-panel-open") ? closePanel : openPanel)();
 			else if (act === "close-panel") closePanel();
@@ -1746,14 +2266,34 @@
 		});
 		ta.addEventListener("input", autosize);
 		ta.addEventListener("keydown", function (e) {
-			if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+			// Enter that finishes a word in an input method (Hindi, Gujarati and
+			// others are typed this way) is not the person sending.
+			if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
 				e.preventDefault();
 				send();
+				return;
+			}
+			// "/" in an empty box asks for the shortcuts. Anywhere else it is
+			// only a slash.
+			if (e.key === "/" && !ta.value && !e.ctrlKey && !e.metaKey && !e.altKey) {
+				if (!shortcutsFor(activeTab)) return;
+				e.preventDefault();
+				toggleShortcuts(true);
+				return;
+			}
+			// Tab goes to the next blank of a shortcut, while there is one.
+			if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+				if (nextBlank(e.shiftKey ? -1 : 1)) e.preventDefault();
 			}
 		});
+		bindShortcuts();
 		fileInp.addEventListener("change", uploadFile);
 
 		document.addEventListener("keydown", function (e) {
+			if (e.key === "Escape" && shortcutsOpen()) {
+				toggleShortcuts(false);
+				return ta.focus();
+			}
 			if (e.key === "Escape" && app.classList.contains("aa-panel-open")) return closePanel();
 			var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "");
 			if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -1789,9 +2329,27 @@
 			return threads[id];
 		});
 		form = app.querySelector(".aa-composer");
+		// The composer gets a wrapper to hang the shortcuts list from, so the
+		// list opens above the box it types into.
+		var wrap = el("div", "aa-compose");
+		form.parentNode.insertBefore(wrap, form);
+		wrap.appendChild(form);
+		scBox = el(
+			"div",
+			"aa-sc",
+			'<div class="aa-sc-head"><input type="search" placeholder="Find a shortcut" aria-label="Find a shortcut" autocomplete="off">' +
+				'<button type="button" class="aa-sc-del" data-sc-close="1" aria-label="Close shortcuts" title="Close (Esc)">&times;</button></div>' +
+				'<div class="aa-sc-list" role="listbox" aria-label="Shortcuts"></div>' +
+				'<div class="aa-sc-foot"></div>'
+		);
+		scBox.setAttribute("role", "dialog");
+		scBox.setAttribute("aria-label", "Shortcuts");
+		scBox.hidden = true;
+		wrap.insertBefore(scBox, form);
+		scBtn = form.querySelector('[data-act="shortcuts"]');
 		stagedBar = el("div", "aa-staged");
 		stagedBar.hidden = true;
-		form.parentNode.insertBefore(stagedBar, form);
+		wrap.parentNode.insertBefore(stagedBar, wrap);
 		ta = form.querySelector("textarea");
 		sendBtn = form.querySelector(".aa-send");
 		attachBtn = form.querySelector('[data-act="attach"]');
@@ -1826,6 +2384,11 @@
 				if (!B.can_build && activeTab === "builder") setTab("chat");
 				renderUser();
 				renderSide();
+				// Their own shortcuts are offered on an empty tab as well.
+				TAB_IDS.forEach(function (id) {
+					if (!chats[id].log.length && !chats[id].busy) renderThread(id);
+				});
+				renderStaged();
 			},
 			function (err) {
 				sideBody.innerHTML =

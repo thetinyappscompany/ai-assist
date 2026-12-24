@@ -71,7 +71,7 @@ Somebody is answered only once an administrator has saved their entry here.
 
 ## Set up WhatsApp in one press
 
-**AI Assist → Guide → Set up WhatsApp** does the three things above together,
+**AI Assist → Start Here → Set up WhatsApp** does the three things above together,
 for whoever administers the site:
 
 1. **A number that answers.** Your own linked number if you have one. If you
@@ -291,3 +291,9 @@ Earlier releases kept these settings on each contact (AI Replies, Answer As,
 Allow Creating Records). On upgrade every contact that was being answered is
 added to the whitelist with exactly the rights it had. Nobody loses access and
 nobody gains a right they did not have.
+
+## Asking by number
+
+Anybody on the list can send `menu` (or `help`) to get a short numbered list of things to ask: their own
+shortcuts, the company's, and a few questions everybody asks. They reply with the number. The list costs nothing;
+picking from it costs what typing the same question would. See [SHORTCUTS.md](SHORTCUTS.md).

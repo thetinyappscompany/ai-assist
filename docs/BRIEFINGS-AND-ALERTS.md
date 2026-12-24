@@ -19,8 +19,9 @@ What to expect:
 - The answer is built with the permissions of the person it is sent to. Two people sent the same briefing each get
   the figures they could have looked up themselves.
 - A briefing only reads. It cannot draft a document or change the ERP, however the question is worded.
-- Each answer uses credits like any other question. The instant ones (today's activity, low stock, what is
-  overdue and the rest of the quick list) are free. **Credits It Cost** shows what the last one used.
+- Each answer uses credits like any other question. The ready-made ones (today's activity, low stock, what is
+  overdue and the rest of the quick list) cost a small flat amount, far less than a question that has to be
+  thought about. **Credits It Cost** shows what the last one used.
 - It goes once. If the site was down when it was due, it is marked **Missed** and not sent hours late.
 - If it could not be sent, **Why Not** says so in words: the number is not connected, the person has left, there
   are no credits. Nothing is retried in a loop.

@@ -689,7 +689,9 @@ class AIAssistGuide {
 	places_html() {
 		const wa = this.state.whatsapp || {};
 		const waBody = wa.link
-			? `<p>${__("Save this number and message it like any other contact.")}</p>
+			? `<p>${__(
+					"Save this number and message it like any other contact. Send menu for a short list to pick from by number."
+			  )}</p>
 				<div class="aig-number">${this.esc(wa.number)}</div>
 				<button class="aig-btn aig-btn-wa" data-act="ask-wa">${__("Say hello")}</button>`
 			: this.state.admin
@@ -722,7 +724,7 @@ class AIAssistGuide {
 						<span class="aig-place-icon">${AIG_ICONS.desk}</span>
 						<h3>${__("On every Desk page")}</h3>
 						<p>${__(
-							"The round button at the bottom right of any page. It can open the right list or report for you."
+							"The round button at the bottom right of any page. It can open the right list or report for you. Press the bolt beside the box, or type / in it, for shortcuts: the ready-made answers, and any request you save to ask again."
 						)}</p>
 						<button class="aig-btn" data-act="ask-desk" data-q="">${__("Open it")}<kbd>Alt + A</kbd></button>
 					</div>

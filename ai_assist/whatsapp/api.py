@@ -764,6 +764,30 @@ def _answer(message_name):
 			)
 		return
 
+	# MENU, and a number in reply to it. Counted as a turn above like any other
+	# message: the list is made here and costs nothing, but it is still a
+	# message sent to a phone, and nobody is to be able to have many sent.
+	picked = None
+	if msg.message_type == "text":
+		from ai_assist.whatsapp import menu
+
+		typed = (msg.body or "").strip()
+		if menu.asked_for(typed):
+			_set_typing(inst, msg.from_number, False)
+			# Answered by this site, so a yes no longer means the last proposal.
+			_nothing_is_waiting_now(msg, as_user)
+			listed, items = menu.build(as_user, bool(gate.get("allow_create")))
+			_send_reply(inst, msg, listed)
+			menu.remember(msg, listed, items)
+			return
+		picked = menu.chosen(msg, typed)
+		if picked:
+			# Kept as what they sent and what it stood for, so that the record
+			# and the next turn's memory both say what was asked. Answered as
+			# if they had typed it.
+			msg.db_set("body", f"{typed}. {picked['prompt']}"[:1500], update_modified=False)
+			msg.body = picked["prompt"]
+
 	# A voice note has no text until we make some, and making some is a call to
 	# the control plane, which answers for a person rather than for a site. This
 	# job runs as Guest, who holds no key there, so the transcript is fetched as
@@ -827,6 +851,9 @@ def _answer(message_name):
 		answer = reply
 		if msg.get("transcript"):
 			reply = f"\u201c{msg.transcript}\u201d\n\n{reply}"
+		elif picked:
+			# A number is easy to mistype. What it stood for is said first.
+			reply = f"\u201c{picked['prompt'][:200]}\u201d\n\n{reply}"
 		_send_reply(inst, msg, reply)
 		# The documents the answer said it was sending, each printed as the same
 		# person the answer was built for.

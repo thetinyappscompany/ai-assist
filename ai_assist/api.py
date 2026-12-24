@@ -114,6 +114,8 @@ def _with_what_to_do(reply):
 	which is the one thing they can do about it.
 	"""
 	text = str(reply or "")
+	# Every refusal that buying credits would end names them: run out, expired,
+	# and a free trial that is over.
 	if "AI Assist credits" not in text:
 		return reply
 	if _runs_the_site():
@@ -268,20 +270,22 @@ def _can_build():
 		return False
 
 
-@frappe.whitelist()
-def boot():
-	"""Everything the /assist page draws before the first question, in one call."""
-	only_staff()
+def quick_departments():
+	"""The ready-made answers this person may run, by department.
+
+	Returns (departments, catalogue, problem). `problem` is a sentence for the
+	person when the catalogue could not be fetched; typed questions still work.
+	"""
 	from ai_assist.ai import brain
 
-	catalog, catalog_error = [], None
+	catalog, problem = [], None
 	try:
 		catalog = brain.quick_catalog()
 	except brain.BrainError as e:
-		catalog_error = str(e)
+		problem = str(e)
 	except Exception:
 		frappe.log_error(title="AI Assist quick query catalogue")
-		catalog_error = _("Quick queries could not be loaded just now.")
+		problem = _("Quick queries could not be loaded just now.")
 
 	by_dept = {}
 	for q in catalog:
@@ -301,8 +305,32 @@ def boot():
 		and (d["id"] not in known or cint(settings.get("quick_" + d["id"])))
 		and _can(d["doctype"])
 	]
+	return departments, catalog, problem
 
+
+def quick_entries():
+	"""CoWork's quick entries, for what this person may create."""
 	dept_label = {d["id"]: d["label"] for d in DEPARTMENTS}
+	return [
+		{
+			"id": t["id"],
+			"label": t["label"],
+			"prompt": t["prompt"],
+			"department": t["department"],
+			"group": dept_label.get(t["department"], ""),
+		}
+		for t in COWORK_TASKS
+		if _can(t["doctype"], t.get("ptype", "create"))
+	]
+
+
+@frappe.whitelist()
+def boot():
+	"""Everything the /assist page draws before the first question, in one call."""
+	only_staff()
+	from ai_assist import shortcuts
+
+	departments, catalog, catalog_error = quick_departments()
 	user = frappe.get_doc("User", frappe.session.user)
 	companies = frappe.get_list("Company", pluck="name", order_by="name asc")
 	company = _company()
@@ -322,17 +350,11 @@ def boot():
 		"labels": {q["id"]: q["label"] for q in catalog},
 		"query_departments": {q["id"]: q.get("department") or "" for q in catalog},
 		"catalog_error": catalog_error,
-		"tasks": [
-			{
-				"id": t["id"],
-				"label": t["label"],
-				"prompt": t["prompt"],
-				"department": t["department"],
-				"group": dept_label.get(t["department"], ""),
-			}
-			for t in COWORK_TASKS
-			if _can(t["doctype"], t.get("ptype", "create"))
-		],
+		"tasks": quick_entries(),
+		# What they have saved, and what has been saved for everybody.
+		"shortcuts": shortcuts.saved(),
+		"can_share": shortcuts.may_share(),
+		"shortcut_limits": shortcuts._limits(),
 	}
 
 
