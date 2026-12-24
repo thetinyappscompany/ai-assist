@@ -698,6 +698,16 @@
 			'<a role="menuitem" data-act="full" href="/assist#chat" target="_blank" rel="noopener">' +
 			ICONS.full +
 			"Open full page</a>" +
+			// Where to go for more, from the place people already are.
+			'<a role="menuitem" data-act="guide" href="/app/ai-assist-guide" data-aiassist-route="1">' +
+			ICONS.info +
+			"What it can do</a>" +
+			'<a role="menuitem" data-act="account" href="/app/ai-assist-account" data-aiassist-route="1" hidden>' +
+			ICONS.wallet +
+			"Account &amp; credits</a>" +
+			'<a role="menuitem" data-act="setup" href="/app/ai-assist-setup" data-aiassist-route="1" hidden>' +
+			ICONS.shield +
+			"Setup &amp; status</a>" +
 			"</div></div>" +
 			'<button type="button" class="aiassist-ib" data-act="min" title="Minimise (Esc)" aria-label="Minimise">' +
 			ICONS.min +
@@ -840,6 +850,7 @@
 			var a = e.target.closest && e.target.closest("a[data-aiassist-route]");
 			if (a) {
 				e.preventDefault();
+				toggleMenu(false);
 				routeTo(a.getAttribute("href"));
 				return;
 			}
@@ -1310,6 +1321,11 @@
 	}
 
 	function showOfferedTabs() {
+		// The account and the setup page are for whoever runs the site.
+		var runs = !!((window.frappe && frappe.boot && frappe.boot.ai_assist_guide) || {}).admin;
+		["account", "setup"].forEach(function (act) {
+			panel.querySelector('.aiassist-menu [data-act="' + act + '"]').hidden = !runs;
+		});
 		var shown = 0;
 		panel.querySelectorAll(".aiassist-tabs button").forEach(function (b) {
 			var ok = offered(b.getAttribute("data-tab"));
@@ -1685,7 +1701,7 @@
 						return { kind: "saved", row: row };
 					})
 					.concat(
-						UPLOAD_PROMPTS.map(function (p) {
+						uploadPrompts().map(function (p) {
 							return { kind: "upload", label: p.label, prompt: p.text, upload: p };
 						})
 					),
@@ -2086,19 +2102,33 @@
 			id: "purchase_invoice",
 			label: "Purchase Invoice",
 			text: "Create a Purchase Invoice from this bill",
+			doctype: "Purchase Invoice",
 		},
 		{
 			id: "expense_claim",
 			label: "Expense Claim",
 			text: "Create an Expense Claim from this bill",
+			doctype: "Expense Claim",
 		},
 		{
 			id: "journal_entry",
 			label: "Journal Entry",
 			text: "Create a Journal Entry for this bill",
+			doctype: "Journal Entry",
 		},
 		{ id: "summary", label: "What does it say?", text: "Just show me what it says" },
 	];
+
+	// The ready-made requests this person can actually make. An Expense Claim
+	// is only a thing where the HR app is installed, and offered without it
+	// the bill was read, and paid for, to be told so.
+	function uploadPrompts() {
+		var can = window.frappe && frappe.boot && frappe.boot.user && frappe.boot.user.can_create;
+		if (!can || !can.length) return UPLOAD_PROMPTS;
+		return UPLOAD_PROMPTS.filter(function (p) {
+			return !p.doctype || can.indexOf(p.doctype) !== -1;
+		});
+	}
 
 	function renderStaged() {
 		var bar = panel.querySelector(".aiassist-staged");
@@ -2128,7 +2158,7 @@
 				"Not read yet. Say what to do with it, or start from one of these:"
 			)
 		);
-		UPLOAD_PROMPTS.forEach(function (prompt) {
+		uploadPrompts().forEach(function (prompt) {
 			bar.appendChild(
 				button("aiassist-pick", esc(prompt.label), prompt.text, function () {
 					// Put in the box, not sent: they may want to add to it.
@@ -2482,6 +2512,9 @@
 			scrollDown(activeTab);
 			ta.focus();
 			loadShortcuts();
+			// "Not connected" was true when the page loaded. If it has been
+			// connected since, say so without a reload.
+			if (agentsNotice) fetchAgents();
 		} else {
 			toggleMenu(false);
 			toggleShortcuts(false);

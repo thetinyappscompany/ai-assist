@@ -298,6 +298,59 @@ class TestTheScreens(unittest.TestCase):
 		self.assertIn("showOfferedTabs();", widget)
 		self.assertIn("repeat(var(--aiassist-tabs,2),minmax(0,1fr))", widget)
 
+	def test_a_bill_is_only_offered_as_a_document_that_can_be_made_here(self):
+		# An Expense Claim exists only where the HR app is installed. Offered
+		# without it, the bill was read, and paid for, to be told so.
+		for name in ("assist_widget.bundle.js", "assist_page.bundle.js"):
+			script = self._read("public", "js", name)
+			with self.subTest(script=name):
+				self.assertIn('doctype: "Expense Claim",', script)
+				self.assertIn("function uploadPrompts() {", script)
+				self.assertIn("return !p.doctype || can.indexOf(p.doctype) !== -1;", script)
+				# Neither place they are offered reads the whole list any more.
+				self.assertNotIn("UPLOAD_PROMPTS.map(", script)
+				self.assertNotIn("UPLOAD_PROMPTS.forEach(", script)
+
+	def test_the_full_page_is_told_which_of_them_this_person_may_make(self):
+		from ai_assist.ai import brain as supplier
+
+		real = frappe.get_list
+
+		def listed(doctype, *args, **kwargs):
+			return [] if doctype == "Company" else real(doctype, *args, **kwargs)
+
+		def may(doctype, ptype="read"):
+			return doctype != "Expense Claim"
+
+		frappe.set_user("Administrator")
+		with (
+			mock.patch.object(supplier, "quick_catalog", return_value=[]),
+			mock.patch.object(frappe, "get_list", side_effect=listed),
+			mock.patch.object(api, "_can", side_effect=may),
+		):
+			out = api.boot()
+		self.assertEqual(out["can_create"], ["Purchase Invoice", "Journal Entry"])
+
+	def test_the_assistants_own_menu_says_where_the_rest_is(self):
+		widget = self._read("public", "js", "assist_widget.bundle.js")
+		for link in (
+			'href="/app/ai-assist-guide"',
+			'href="/app/ai-assist-account"',
+			'href="/app/ai-assist-setup"',
+		):
+			self.assertIn(link, widget)
+		# The account and the setup page are for whoever runs the site.
+		self.assertIn(
+			'data-act="account" href="/app/ai-assist-account" data-aiassist-route="1" hidden>', widget
+		)
+		self.assertIn('data-act="setup" href="/app/ai-assist-setup" data-aiassist-route="1" hidden>', widget)
+		self.assertIn("[data-act=\"' + act + '\"]').hidden = !runs;", widget)
+
+	def test_not_connected_is_checked_again_when_the_window_is_opened(self):
+		widget = self._read("public", "js", "assist_widget.bundle.js")
+		opening = widget.split("\tfunction togglePanel(show) {", 1)[1].split("\n\t}\n", 1)[0]
+		self.assertIn("if (agentsNotice) fetchAgents();", opening)
+
 	def test_the_full_pages_top_bar_fits_a_phone(self):
 		css = self._read("public", "css", "assist_page.bundle.css")
 		phone = css.split("@media (max-width: 480px) {", 1)[1].split("@media", 1)[0]

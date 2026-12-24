@@ -380,19 +380,33 @@
 			id: "purchase_invoice",
 			label: "Purchase Invoice",
 			text: "Create a Purchase Invoice from this bill",
+			doctype: "Purchase Invoice",
 		},
 		{
 			id: "expense_claim",
 			label: "Expense Claim",
 			text: "Create an Expense Claim from this bill",
+			doctype: "Expense Claim",
 		},
 		{
 			id: "journal_entry",
 			label: "Journal Entry",
 			text: "Create a Journal Entry for this bill",
+			doctype: "Journal Entry",
 		},
 		{ id: "summary", label: "What does it say?", text: "Just show me what it says" },
 	];
+
+	// The ready-made requests this person can actually make. An Expense Claim
+	// is only a thing where the HR app is installed, and offered without it
+	// the bill was read, and paid for, to be told so.
+	function uploadPrompts() {
+		var can = (B || {}).can_create;
+		if (!can) return UPLOAD_PROMPTS;
+		return UPLOAD_PROMPTS.filter(function (p) {
+			return !p.doctype || can.indexOf(p.doctype) !== -1;
+		});
+	}
 	var agentsNotice = "";
 	var app,
 		side,
@@ -1185,17 +1199,19 @@
 			  '<button type="button" data-unstage="1" aria-label="Remove this file" title="Remove this file">&times;</button></span>' +
 			  '<span class="aa-staged-say">Not read yet. Say what to do with it, or start from one of these:</span>' +
 			  '<span class="aa-chips">' +
-			  UPLOAD_PROMPTS.map(function (prompt) {
-					return (
-						'<button type="button" class="aa-chip" data-prefill="' +
-						esc(prompt.id) +
-						'" title="' +
-						esc(prompt.text) +
-						'">' +
-						esc(prompt.label) +
-						"</button>"
-					);
-			  }).join("") +
+			  uploadPrompts()
+					.map(function (prompt) {
+						return (
+							'<button type="button" class="aa-chip" data-prefill="' +
+							esc(prompt.id) +
+							'" title="' +
+							esc(prompt.text) +
+							'">' +
+							esc(prompt.label) +
+							"</button>"
+						);
+					})
+					.join("") +
 			  // And the requests they keep for a file of their own.
 			  savedShortcuts("With a file")
 					.map(function (row) {
@@ -1803,7 +1819,7 @@
 						return { kind: "saved", row: row };
 					})
 					.concat(
-						UPLOAD_PROMPTS.map(function (p) {
+						uploadPrompts().map(function (p) {
 							return { kind: "upload", label: p.label, prompt: p.text, upload: p };
 						})
 					),

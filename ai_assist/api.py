@@ -270,6 +270,10 @@ def _can_build():
 		return False
 
 
+# The documents a bill is offered as before it has been read.
+BILL_DOCTYPES = ("Purchase Invoice", "Expense Claim", "Journal Entry")
+
+
 def quick_departments():
 	"""The ready-made answers this person may run, by department.
 
@@ -351,6 +355,9 @@ def boot():
 		"query_departments": {q["id"]: q.get("department") or "" for q in catalog},
 		"catalog_error": catalog_error,
 		"tasks": quick_entries(),
+		# Which documents a bill may become here, for this person. One that
+		# cannot be made is not offered for a file that has yet to be read.
+		"can_create": [d for d in BILL_DOCTYPES if _can(d, "create")],
 		# What they have saved, and what has been saved for everybody.
 		"shortcuts": shortcuts.saved(),
 		"can_share": shortcuts.may_share(),
