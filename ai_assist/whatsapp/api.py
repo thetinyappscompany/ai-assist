@@ -19,7 +19,7 @@ import time
 import frappe
 import requests
 from frappe import _
-from frappe.utils import cint, now_datetime
+from frappe.utils import add_to_date, cint, now_datetime
 
 from ai_assist import sealed
 from ai_assist.acting import acting_as
@@ -145,11 +145,25 @@ def _direct():
 	return bool(frappe.conf.get("wa_gateway_node_url"))
 
 
-def _node(action, instance=None, payload=None, method="POST"):
+class SharedNumberBusy(frappe.ValidationError):
+	"""The shared number has no room for another message this minute."""
+
+
+# What a reply says of itself while it waits for the shared number to have room.
+WAITING = "Waiting to be sent: the shared number was busy."
+# How long it goes on being tried, and how many are tried in one go.
+RESEND_FOR_SECONDS = 30 * 60
+RESEND_AT_ONCE = 20
+
+
+def _node(action, instance=None, payload=None, method="POST", wait=True):
 	"""One gateway action, by whichever route this site has.
 
 	The supplier scopes the call to this site before it reaches the node, so
 	naming an instance here can only ever name one of our own.
+
+	`wait` is whether a busy shared number is waited for. The job that sends
+	what is already waiting does not wait again: it comes back in two minutes.
 	"""
 	if _direct():
 		path = "/health" if action == "health" else f"/session/{instance}/{action}"
@@ -170,8 +184,8 @@ def _node(action, instance=None, payload=None, method="POST"):
 			# The shared number sends a few messages a minute for everybody
 			# together, and this minute is full. A reply being written in the
 			# background waits its turn. Somebody at a screen is told instead.
-			if frappe.request or tried >= BUSY_TRIES:
-				frappe.throw(_("The shared number is busy. Please try again in a minute."))
+			if frappe.request or not wait or tried >= BUSY_TRIES:
+				frappe.throw(_("The shared number is busy. Please try again in a minute."), SharedNumberBusy)
 			time.sleep(max(2, min(cint(out.get("retry_in")), BUSY_WAIT_SECONDS)))
 			out = brain._call("ai_assist_control.whatsapp.wa_node", asked)
 			tried += 1
@@ -1129,10 +1143,99 @@ def _send_reply(inst, msg, text):
 				msg.chat,
 				{"last_message": text[:140], "last_message_on": now_datetime()},
 			)
+	except SharedNumberBusy:
+		# The answer is made, and has been paid for. It used to be thrown away
+		# here. It waits, and goes out when the number has room.
+		out.db_set({"status": "Queued", "error": WAITING})
+		_something_is_waiting()
 	except Exception as e:
 		out.db_set({"status": "Failed", "error": str(e)[:500]})
 	# The reply has left for the phone and cannot be recalled, so the record of
 	# it is kept even if a later step of the same job fails and rolls back.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
+
+
+_WAITING_FLAG = "ai_assist:wa:replies-waiting"
+
+
+def _something_is_waiting():
+	"""Leave word for the job that sends what is waiting. Without it that job does nothing at all."""
+	try:
+		frappe.cache().set_value(_WAITING_FLAG, 1, expires_in_sec=RESEND_FOR_SECONDS + 600)
+	except Exception:
+		pass
+
+
+def send_waiting():
+	"""Send the replies that were made while the shared number was busy. Every two minutes.
+
+	Each is tried once. If the number is still busy the rest wait as well, and
+	a reply that has waited half an hour is given up on and marked so, with
+	the reason. Whoever it was for must still be somebody this site answers:
+	a person taken off the list while their answer waited is not sent it.
+	"""
+	cache = frappe.cache()
+	try:
+		if not cache.get_value(_WAITING_FLAG, use_local_cache=False):
+			return
+	except Exception:
+		return
+	rows = frappe.get_all(
+		"AI Assist WhatsApp Message",
+		filters={
+			"direction": "Outgoing",
+			"status": "Queued",
+			"message_type": "text",
+			"error": WAITING,
+			"creation": (">", add_to_date(now_datetime(), seconds=-(RESEND_FOR_SECONDS + 600))),
+		},
+		fields=["name", "instance", "contact", "chat", "to_number", "body", "creation"],
+		order_by="creation asc",
+		limit=RESEND_AT_ONCE,
+	)
+	if not rows:
+		cache.delete_value(_WAITING_FLAG)
+		return
+	for row in rows:
+		# One sender at a time for each reply, however the runs overlap.
+		if not _once(f"ai_assist:wa:resending:{row.name}", 110):
+			continue
+		waited = (now_datetime() - row.creation).total_seconds()
+		gate = _contact_gate(row.contact)
+		if gate["blocked"] or not gate["user"]:
+			_gave_up(row.name, "Not sent: this number is no longer one this site answers.")
+			continue
+		if waited > RESEND_FOR_SECONDS:
+			_gave_up(row.name, "Not sent: the shared number stayed busy for half an hour.")
+			continue
+		try:
+			res = _node(
+				"send", row.instance, {"to": row.to_number, "type": "text", "text": row.body}, wait=False
+			)
+		except SharedNumberBusy:
+			# Still no room. This one and the rest wait for the next run.
+			frappe.cache().delete_value(f"ai_assist:wa:resending:{row.name}")
+			break
+		except Exception as e:
+			_gave_up(row.name, str(e)[:500])
+			continue
+		frappe.db.set_value(
+			"AI Assist WhatsApp Message",
+			row.name,
+			{"status": "Sent", "wa_message_id": (res or {}).get("id"), "error": None},
+		)
+		if row.chat:
+			frappe.db.set_value(
+				"AI Assist WhatsApp Chat",
+				row.chat,
+				{"last_message": (row.body or "")[:140], "last_message_on": now_datetime()},
+			)
+		# It has left for the phone. Kept whatever happens to the next one.
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+
+
+def _gave_up(name, why):
+	frappe.db.set_value("AI Assist WhatsApp Message", name, {"status": "Failed", "error": why})
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 
