@@ -81,6 +81,18 @@ class TestABusyNumberIsNotAFailure(unittest.TestCase):
 		self.assertEqual(asked.call_count, 1)
 		slept.assert_not_called()
 
+	def test_a_number_of_the_sites_own_can_be_busy_too_and_is_named_rightly(self):
+		for shared, said in ((True, "The shared number is busy."), (False, "This WhatsApp number is busy.")):
+			with (
+				mock.patch.object(wa, "_direct", return_value=False),
+				mock.patch("ai_assist.whatsapp.shared.is_shared", return_value=shared),
+				mock.patch("ai_assist.ai.brain._call", return_value={"busy": 1, "retry_in": 5}),
+				mock.patch.object(wa.frappe, "request", None, create=True),
+				self.assertRaises(wa.SharedNumberBusy) as busy,
+			):
+				wa._node("send", "main", {"to": PHONE}, wait=False)
+			self.assertIn(said, str(busy.exception))
+
 	def test_it_runs_every_two_minutes(self):
 		self.assertIn("ai_assist.whatsapp.api.send_waiting", hooks.scheduler_events["cron"]["*/2 * * * *"])
 

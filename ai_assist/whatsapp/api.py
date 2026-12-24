@@ -146,11 +146,16 @@ def _direct():
 
 
 class SharedNumberBusy(frappe.ValidationError):
-	"""The shared number has no room for another message this minute."""
+	"""The number has no room for another message just now.
+
+	Named for the shared number, where it happens most: that one sends a few
+	messages a minute for every company together. A number of a site's own
+	can say the same when several replies are waiting to leave it.
+	"""
 
 
-# What a reply says of itself while it waits for the shared number to have room.
-WAITING = "Waiting to be sent: the shared number was busy."
+# What a reply says of itself while it waits for the number to have room.
+WAITING = "Waiting to be sent: the number was busy."
 # How long it goes on being tried, and how many are tried in one go.
 RESEND_FOR_SECONDS = 30 * 60
 RESEND_AT_ONCE = 20
@@ -185,7 +190,12 @@ def _node(action, instance=None, payload=None, method="POST", wait=True):
 			# together, and this minute is full. A reply being written in the
 			# background waits its turn. Somebody at a screen is told instead.
 			if frappe.request or not wait or tried >= BUSY_TRIES:
-				frappe.throw(_("The shared number is busy. Please try again in a minute."), SharedNumberBusy)
+				frappe.throw(
+					_("The shared number is busy. Please try again in a minute.")
+					if asked.get("shared")
+					else _("This WhatsApp number is busy. Please try again in a minute."),
+					SharedNumberBusy,
+				)
 			time.sleep(max(2, min(cint(out.get("retry_in")), BUSY_WAIT_SECONDS)))
 			out = brain._call("ai_assist_control.whatsapp.wa_node", asked)
 			tried += 1
