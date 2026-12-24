@@ -297,6 +297,9 @@ class TestTheScreens(unittest.TestCase):
 		self.assertIn("if (!offered(tab)) return;", widget)
 		self.assertIn("showOfferedTabs();", widget)
 		self.assertIn("repeat(var(--aiassist-tabs,2),minmax(0,1fr))", widget)
+		# With all three, each tab's two lines stay one line each.
+		self.assertIn('strip.classList.toggle("aiassist-three", shown >= 3);', widget)
+		self.assertIn(".aiassist-tabs.aiassist-three small{font-size:10.5px;letter-spacing:-.1px}", widget)
 
 	def test_a_bill_is_only_offered_as_a_document_that_can_be_made_here(self):
 		# An Expense Claim exists only where the HR app is installed. Offered

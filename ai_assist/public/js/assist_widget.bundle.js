@@ -319,6 +319,12 @@
 		".aiassist-tabs button.aiassist-on svg{color:var(--aiassist-accent)}",
 		".aiassist-tabs b{display:block;font-size:13px;font-weight:600;line-height:1.25}",
 		".aiassist-tabs small{display:block;font-size:11.5px;line-height:1.25;color:var(--text-muted,#5b5f6e)}",
+		// Three tabs, for somebody who may build: each has a third of the row, so
+		// its two lines are kept to one line each instead of breaking mid-phrase.
+		".aiassist-tabs.aiassist-three button{padding:7px 6px;gap:6px}",
+		".aiassist-tabs.aiassist-three button>span{min-width:0}",
+		".aiassist-tabs.aiassist-three b,.aiassist-tabs.aiassist-three small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+		".aiassist-tabs.aiassist-three small{font-size:10.5px;letter-spacing:-.1px}",
 		".aiassist-tabs button.aiassist-unread b::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#e5484d;margin-left:5px;vertical-align:middle}",
 		".aiassist-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}",
 		/* empty conversation */
@@ -1333,9 +1339,9 @@
 			if (ok) shown += 1;
 		});
 		// As many columns as there are tabs, so two are not squeezed for three.
-		panel
-			.querySelector(".aiassist-tabs")
-			.style.setProperty("--aiassist-tabs", String(shown || 1));
+		var strip = panel.querySelector(".aiassist-tabs");
+		strip.style.setProperty("--aiassist-tabs", String(shown || 1));
+		strip.classList.toggle("aiassist-three", shown >= 3);
 	}
 
 	function setTab(tab) {
